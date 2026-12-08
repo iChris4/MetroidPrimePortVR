@@ -574,6 +574,45 @@ static void ApplyContinuePressAndShots(unsigned frame) {
 // MP_SMOKE_STICK=1: hold the right stick and report the aim yaw change, to
 // verify twin-stick aiming (run with MP_TWIN_STICK=1).
 void PortSmokeStick(CStateManager& mgr) {
+    // Manual setup grants equipment once without injecting inputs or faults.
+    if (port::EnvFlag("MP_SMOKE_MANUAL_BEAM_SETUP") && mgr.GetGameState() == CStateManager::kGS_Running &&
+        mgr.GetCameraManager()->IsInFPCamera() && !mgr.GetCameraManager()->IsInCinematicCamera()) {
+      static unsigned manualTicks = 0;
+      if (++manualTicks == 120) {
+        for (const char* cmd : {"give icebeam", "give wavebeam", "give plasmabeam", "give chargebeam",
+                                "give morphball", "give morphballbombs", "give missiles 50"})
+          PortConsoleRun(cmd);
+        mgr.GetPlayer()->GetPlayerGun()->PortLogSwitchState("manual reproduction equipment granted");
+      }
+    }
+
+  if (port::EnvFlag("MP_SMOKE_BEAM_SWITCH") && mgr.GetGameState() == CStateManager::kGS_Running &&
+      mgr.GetCameraManager()->IsInFPCamera() && !mgr.GetCameraManager()->IsInCinematicCamera()) {
+    static unsigned tick = 0;
+    ++tick;
+    if (tick == 120) {
+      for (const char* cmd : {"give icebeam", "give wavebeam", "give plasmabeam", "give chargebeam", "god on"})
+        PortConsoleRun(cmd);
+    }
+    if (tick >= 300 && tick < 3900 && (tick - 300) % 180 == 0) {
+      mgr.GetPlayer()->GetPlayerGun()->PortLogSwitchState("before selection");
+      const char* beams[] = {"beam ice", "beam wave", "beam plasma", "beam power"};
+      PortConsoleRun(beams[((tick - 300) / 180) % 4]);
+      if (!port::EnvFlag("MP_SMOKE_BEAM_SWITCH_HOLD")) PortConsoleRun("press a 0");
+    }
+    if (tick >= 390 && tick < 3990 && (tick - 390) % 180 == 0) {
+      mgr.GetPlayer()->GetPlayerGun()->PortLogSwitchState("90 ticks after selection");
+      if (!port::EnvFlag("MP_SMOKE_BEAM_SWITCH_HOLD")) PortConsoleRun("press a 45");
+    }
+    if (port::EnvFlag("MP_SMOKE_BEAM_SWITCH_HOLD") && tick >= 120 && tick < 3990) {
+      PADStatus held{};
+      held.err = PAD_ERR_NONE;
+      held.button = PAD_BUTTON_A;
+      PADSetVirtualStatus(0, &held);
+    } else if (port::EnvFlag("MP_SMOKE_BEAM_SWITCH_HOLD") && tick == 3990) {
+      PADClearVirtualStatus(0);
+    }
+  }
   static const bool enabled = port::EnvFlag("MP_SMOKE_STICK");
   if (!enabled) return;
   static unsigned sTicks = 0;
@@ -651,7 +690,7 @@ bool PortSmokeScriptedInput() {
     // MP_CONSOLE carries a port, so it is on by the console's own rule (PortConsole::Start):
     // set, not empty and not 0.
     const char* const console = port::EnvString("MP_CONSOLE");
-    return port::EnvString("MP_SMOKE_SCRIPT") != nullptr ||
+    return port::EnvFlag("MP_SMOKE_BEAM_SWITCH") || port::EnvString("MP_SMOKE_SCRIPT") != nullptr ||
            port::EnvString("MP_SMOKE_FRONTEND") != nullptr || port::EnvFlag("MP_SMOKE_DASH") ||
            (console != nullptr && console[0] != '\0' && std::strcmp(console, "0") != 0) ||
            PortSmokeContinueEnabled();

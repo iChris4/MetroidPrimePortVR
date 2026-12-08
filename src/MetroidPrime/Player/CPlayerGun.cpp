@@ -7,6 +7,7 @@
 #include "port_synthetic_effect.h"
 #ifdef TARGET_PC
 #include "port_log.h"
+#include "port_env.h"
 #include "vr/vr_view.h"
 #include "vr/vr_model_mirror.h"
 #endif
@@ -1395,6 +1396,62 @@ void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateM
   }
 #endif
   ProcessGunMorph(switchDt, mgr);
+#ifdef TARGET_PC
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  // Opt-in fault injection for a real-disc recovery regression, never a setting.
+  static bool injectedSwitchFault = false;
+  if (!injectedSwitchFault && port::EnvFlag("MP_SMOKE_BEAM_SWITCH_FAULT") &&
+      IsWeaponStateSet(0x8) && x338_nextState == kNS_SetupBeam &&
+      x678_morph.GetGunState() == CGunMorph::kGS_OutWipeDone) {
+    PlayAnim(NWeaponTypes::kGAT_BasePosition, true);
+    x338_nextState = kNS_StatusQuo;
+    injectedSwitchFault = true;
+    PortLogSwitchState("injected lost setup and looping animation");
+  }
+#endif
+  // Recover only after the incoming beam has already been committed and the
+  // outward wipe finished. Never bypass asset loading, Phazon, combos or a
+  // normal advancing non-looping animation. Use game time, not wall time.
+  const bool recoverable = isUnmorphed && !x834_29_frozen && !x834_30_inBigStrike &&
+      player.GetGrappleState() == CPlayer::kGS_None && player.GetGunHolsterState() == CPlayer::kGH_Drawn &&
+      !mgr.GetCameraManager()->IsInCinematicCamera() && !x835_26_phazonBeamMorphing &&
+      x33c_phazonBeamState == kPBS_Inactive && !x835_25_inPhazonBeam &&
+      !x832_26_comboFiring && !IsWeaponStateSet(0x10) && IsWeaponStateSet(0x8) &&
+      x678_morph.GetGunState() == CGunMorph::kGS_OutWipeDone &&
+      x310_currentBeam == x314_nextBeam && x734_loadingBeam == nullptr &&
+      x72c_currentBeam->IsLoaded() && x744_auxWeapon->IsLoaded();
+  const CAnimData* recoveryAnim = recoverable ? x72c_currentBeam->GetSolidModelData().GetAnimationData() : nullptr;
+  if (mPortBeamRecovery.Observe(recoveryAnim != nullptr,
+        recoveryAnim ? recoveryAnim->GetCurrentAnimation() : -1,
+        recoveryAnim && recoveryAnim->GetIsLoop(),
+        recoveryAnim ? recoveryAnim->GetAnimTimeRemaining(rstl::string_l("Whole Body")) : 0.f, advDt)) {
+    PortLogSwitchState("recovering stalled setup");
+    // Restore the ordinary completion path. A looping/frozen clip gets one
+    // normal, non-looping ToBeam animation; SetupBeam clears the flag later.
+    if (recoveryAnim->GetIsLoop() || recoveryAnim->IsAnimTimeRemaining(0.001f, rstl::string_l("Whole Body")))
+      PlayAnim(NWeaponTypes::kGAT_ToBeam, false);
+    x338_nextState = kNS_SetupBeam;
+  }
+  // Diagnose a lost switch continuation independently of resource readiness.
+  // Single-player/game-thread only; do not alter or time out the transition.
+  static const CPlayerGun* watchedGun = nullptr;
+  static float switchWait = 0.f;
+  static float nextSwitchReport = 2.f;
+  const bool pendingSwitch = IsWeaponStateSet(0x8) ||
+      x678_morph.GetGunState() != CGunMorph::kGS_OutWipeDone;
+  if (watchedGun != this || !pendingSwitch) {
+    watchedGun = this;
+    switchWait = 0.f;
+    nextSwitchReport = 2.f;
+  }
+  if (pendingSwitch) {
+    switchWait += advDt;
+    if (switchWait >= nextSwitchReport) {
+      PortLogSwitchState("transition still pending");
+      nextSwitchReport += 5.f;
+    }
+  }
+#endif
   if (x835_26_phazonBeamMorphing) {
     ProcessPhazonGunMorph(advDt, mgr);
   }
@@ -2255,6 +2312,25 @@ void CPlayerGun::PortPrepareBeam(CPlayerState::EBeamId beam, CStateManager& mgr)
   next->Load(mgr, false);
   x744_auxWeapon->Load(beam, mgr);
   mPortBeamLoadWait = 0.f;
+}
+
+void CPlayerGun::PortLogSwitchState(const char* label) const {
+  PortLog::Write("beam test: %s current=%d next=%d morph=%d nextState=%d flags=%X loading=%d loaded=%d\n",
+                 label, int(x310_currentBeam), int(x314_nextBeam), int(x678_morph.GetGunState()),
+                 int(x338_nextState), unsigned(x2f8_stateFlags), int(x734_loadingBeam != nullptr),
+                 int(x72c_currentBeam->IsLoaded()));
+  PortLog::Write("beam test input: chargePhase=%d fire=%X lastFire=%X returnRequested=%d lockedOn=%d freeLook=%d\n",
+                 int(x32c_chargePhase), unsigned(x2f4_fireButtonStates), unsigned(x2ec_lastFireButtonStates),
+                 int(x832_30_requestReturnToDefault), int(x832_29_lockedOn), int(x833_31_inFreeLook));
+  if (x734_loadingBeam) x734_loadingBeam->PortLogLoadState();
+  if (x72c_currentBeam->IsLoaded()) {
+    const CAnimData* anim = x72c_currentBeam->GetSolidModelData().GetAnimationData();
+    if (anim) {
+      PortLog::Write("beam test animation: id=%d looping=%d remaining=%.4f\n",
+                     int(anim->GetCurrentAnimation()), int(anim->GetIsLoop()),
+                     anim->GetAnimTimeRemaining(rstl::string_l("Whole Body")));
+    }
+  }
 }
 #endif
 
@@ -3768,6 +3844,7 @@ void CPlayerGun::ProcessGunMorph(float dt, CStateManager& mgr) {
         mPortBeamLoadWait += dt;
         if (previous < 1.f && mPortBeamLoadWait >= 1.f) {
           int total = 0, pending = 0;
+          x734_loadingBeam->PortLogLoadState();
           gpResourceFactory->PortLoadListCounts(total, pending);
           PortLog::Write("beam switch: waiting for beam %d (gun=%d aux=%d queued=%d pendingReads=%d)\n",
                          int(x314_nextBeam), int(x734_loadingBeam->IsLoaded()),
