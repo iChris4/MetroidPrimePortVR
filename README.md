@@ -196,6 +196,8 @@ for settings and transfer details.
 - [Dolphin VR Discord](https://discord.gg/GdmffzCTrh)
 - [Flat2VR Modding Discord](https://discord.gg/flat2vr)
 
+Check out https://unflatvr.com/dev/ichris4/ to find more projects from iChris4
+
 ## Randomizer and Archipelago Multiworld
 
 - **Randomizer** — Generate your own randomizer games
