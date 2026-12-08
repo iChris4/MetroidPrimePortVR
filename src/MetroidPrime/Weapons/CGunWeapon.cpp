@@ -1,4 +1,8 @@
 #include "MetroidPrime/Weapons/CGunWeapon.hpp"
+#ifdef TARGET_PC
+#include "port_log.h"
+#include "Kyoto/CResFactory.hpp"
+#endif
 
 #include "MetroidPrime/CAnimData.hpp"
 #include "MetroidPrime/CAnimPlaybackParms.hpp"
@@ -929,6 +933,36 @@ void CGunWeapon::Unload(CStateManager& mgr) {
 }
 
 bool CGunWeapon::IsLoaded() const { return x218_26_loaded; }
+
+#ifdef TARGET_PC
+void CGunWeapon::PortLogLoadState() const {
+  PortLog::Write("beam load detail: beam=%d flags=%02x character=%d armPresent=%d armPending=%d\n",
+                 int(x200_beamId), unsigned(x210_loadFlags), int(x104_gunCharacter.IsLoaded()),
+                 int(bool(xb0_suitArmModelData)), int(x218_28_suitArmLocked));
+  const auto blocked = [](const CToken& token, const char* group) {
+    if (!token.HasReference() || token.IsLoaded()) return;
+    const auto& tag = token.GetTag();
+    const unsigned type = tag.GetType();
+    PortLog::Write("beam load blocker: %s %c%c%c%c:%08X locked=%d factoryState=%d\n", group,
+                   (type >> 24) & 255, (type >> 16) & 255, (type >> 8) & 255, type & 255,
+                   unsigned(tag.GetId()), int(token.IsLocked()), gpResourceFactory->PortLoadState(tag));
+  };
+  blocked(x104_gunCharacter, "character");
+  if (x218_28_suitArmLocked) blocked(x13c_armCharacter, "arm-character");
+  for (const auto& token : x12c_deps) blocked(token, "dependency");
+  for (const auto& token : x10c_anims) blocked(token, "animation");
+  for (const auto& token : x16c_muzzleEffects) blocked(token, "muzzle");
+  for (const auto& token : x144_weapons) blocked(token, "projectile");
+  for (const auto& token : x188_frozenEffects) blocked(token, "frozen");
+  blocked(x160_xferEffect, "transfer");
+  if (x10_solidModelData) {
+    const auto& model = x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal);
+    PortLog::Write("beam load models: gunTextures=%d armTextures=%d\n",
+                   int(model.GetModel()->IsLoaded(x20c_shaderIdx)),
+                   xb0_suitArmModelData ? int(xb0_suitArmModelData->IsLoaded(mPortDreadCannon ? x20c_shaderIdx : 0)) : -1);
+  }
+}
+#endif
 
 void CGunWeapon::AllocResPools(CPlayerState::EBeamId beam) {
   const CTweakGunRes::ResIdVec& wPair = gpTweakGunRes->GetBeamResIdVec(beam);

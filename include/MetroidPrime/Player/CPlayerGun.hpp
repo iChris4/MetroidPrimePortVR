@@ -1,5 +1,8 @@
 #ifndef _CPLAYERGUN
 #define _CPLAYERGUN
+#ifdef TARGET_PC
+#include "port_beam_recovery.h"
+#endif
 
 #include "types.h"
 
@@ -510,6 +513,10 @@ private:
 #ifdef TARGET_PC
   void PortPrepareBeam(CPlayerState::EBeamId beam, CStateManager& mgr);
   float mPortBeamLoadWait = 0.f;
+  PortBeamRecovery::Watch mPortBeamRecovery;
+public:
+  void PortLogSwitchState(const char* label) const;
+private:
   // Port: Remastered's rapid-fire charge (PortDebug::RapidCharge). Latched on
   // the press: the beam's quick shots fired so far and the time since the last.
   void PortStartRapidCharge();
