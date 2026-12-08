@@ -217,16 +217,45 @@ each release for the files provided.
 
 ### Windows VR and Launcher
 
-Use an MSVC developer shell with CMake 3.25+, Ninja, a C++20 toolchain, and
-Qt 6.5+. Replace the Qt path with your local installation:
+Use an x64 MSVC developer Command Prompt with CMake 3.25+, Ninja, clang-cl,
+a C++20 toolchain, Qt 6.5+, and OpenSSL 3 development files. OpenSSL must
+include headers and **static** `libssl.lib` and `libcrypto.lib` libraries built
+for Windows x64 with the MSVC-compatible toolchain and DLL C runtime (`/MD`).
+A runtime-only OpenSSL installation or MinGW `.a` libraries are not sufficient.
+
+For example, with vcpkg already installed, build the matching OpenSSL package:
+
+```bat
+C:\path\to\vcpkg\vcpkg.exe install openssl:x64-windows-static-md
+```
+
+Use `C:/path/to/vcpkg/installed/x64-windows-static-md` as `OPENSSL_ROOT_DIR`,
+or point it at an equivalent OpenSSL installation containing `include` and
+`lib`. Replace both the OpenSSL and Qt paths below with your local paths.
+These commands use Command Prompt's `^` line continuation, not PowerShell's.
 
 ```bat
 cmake -S . -B build/vr -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo ^
   -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl ^
   -DMP_ENABLE_OPENXR=ON -DMP_BUILD_LAUNCHER=ON ^
-  -DCMAKE_PREFIX_PATH=C:/path/to/Qt/6.5.1/msvc2019_64
+  -DOPENSSL_USE_STATIC_LIBS=TRUE ^
+  -DCMAKE_REQUIRE_FIND_PACKAGE_OpenSSL=TRUE ^
+  "-DOPENSSL_ROOT_DIR=C:/path/to/vcpkg/installed/x64-windows-static-md" ^
+  "-DCMAKE_PREFIX_PATH=C:/path/to/Qt/6.5.1/msvc2019_64"
+if errorlevel 1 exit /b 1
 cmake --build build/vr --parallel
 ```
+
+Confirm configuration prints `OpenSSL <version> found: wss:// enabled`.
+OpenSSL also enables the Remastered NSP importer: without it, the game can
+otherwise compile successfully but importing fails with `built without OpenSSL`.
+The required-package flag above makes configuration fail instead of silently
+omitting that support. Static linking includes OpenSSL in the executable;
+players do not need to install OpenSSL separately.
+
+If an existing build directory cached a different OpenSSL installation, use a
+new build directory or reconfigure with `cmake --fresh` and all the options
+above. Do not distribute an older executable after a failed configure or build.
 
 The launcher, `PrimedGun.exe`, is built beside `metroid_prime_port.exe`.
 See [launcher/README.md](launcher/README.md) for deployment details.
@@ -261,16 +290,27 @@ visionOS simulator. See [docs/VISIONOS.md](docs/VISIONOS.md).
 ### Desktop Native Port
 
 For a desktop build, use an MSVC developer shell with CMake 3.25+, Ninja,
-clang-cl and a C++20 toolchain. Aurora and MusyX are vendored; Aurora fetches
+clang-cl and a C++20 toolchain. Install the Windows x64 static OpenSSL development
+package described in [Windows VR and Launcher](#windows-vr-and-launcher), and
+replace the OpenSSL path below. Aurora and MusyX are vendored; Aurora fetches
 its pinned dependencies on the first configure.
 
 ```bat
 cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo ^
   -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl ^
+  -DOPENSSL_USE_STATIC_LIBS=TRUE ^
+  -DCMAKE_REQUIRE_FIND_PACKAGE_OpenSSL=TRUE ^
+  "-DOPENSSL_ROOT_DIR=C:/path/to/vcpkg/installed/x64-windows-static-md" ^
   -DAURORA_ENABLE_TESTS=OFF -DMP_BUILD_TESTS=ON
+if errorlevel 1 exit /b 1
 cmake --build build/native --parallel 4
+if errorlevel 1 exit /b 1
 ctest --test-dir build/native -L port --output-on-failure
 ```
+
+The test list should include `port_remastered_nsp_tests`; to run just that
+test, use `ctest --test-dir build/native -R "^port_remastered_nsp_tests$" --output-on-failure`.
+Passing it checks the NSP reader, not a complete import of your game files.
 
 ### Flat Android Build
 
