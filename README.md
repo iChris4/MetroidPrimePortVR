@@ -196,6 +196,8 @@ for settings and transfer details.
 - [Dolphin VR Discord](https://discord.gg/GdmffzCTrh)
 - [Flat2VR Modding Discord](https://discord.gg/flat2vr)
 
+Check out https://unflatvr.com/dev/ichris4/ to find more projects from iChris4
+
 ## Randomizer and Archipelago Multiworld
 
 - **Randomizer** — Generate your own randomizer games
@@ -357,6 +359,8 @@ This port would not exist without the work of these projects. Thank you.
   calibration and aiming spaces.
 - [Kenney Input Prompts](https://kenney.nl/assets/input-prompts) (CC0): the
   controller button icons.
+- [Xelu's Free Controllers & Keyboard Prompts](https://thoseawesomeguys.com/prompts/) (CC0): the
+  Steam Deck button icons.
 - [Dolphin](https://dolphin-emu.org): the texture pack and save formats the port reads and writes.
 
 **Libraries**
