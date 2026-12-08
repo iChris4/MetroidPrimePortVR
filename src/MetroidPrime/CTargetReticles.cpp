@@ -766,6 +766,9 @@ void CCompoundTargetReticle::Draw(const CStateManager& mgr, bool hideLockon) con
     next.SetTargetPositionWorld(savedNext);
 #endif
 
+#ifdef TARGET_PC
+    if (!hideLockon) PortDrawVrCannonCrosshair(rot, mgr);
+#endif
     DrawGrappleGroup(rot, mgr, hideLockon);
 
     CGraphics::SetCullMode(kCM_Front);
@@ -1539,8 +1542,53 @@ void CCompoundTargetReticle::PortUpdateRemasteredCrosshair(float dt, const CStat
 }
 #endif
 
+#ifdef TARGET_PC
+void CCompoundTargetReticle::PortDrawVrCannonCrosshair(const CMatrix3f& rot,
+                                                      const CStateManager& mgr) const {
+  const CPlayer& player = *mgr.GetPlayer();
+  const auto visor = mgr.GetPlayerState()->GetCurrentVisor();
+  if (!PortVr::VrImmersive() || PortVr::VrHideCrosshair() || x28_noDrawTicks > 0 ||
+      visor == CPlayerState::kPV_Scan || !PortDebug::CrosshairInVisor(visor) ||
+      player.GetGunHolsterState() != CPlayer::kGH_Drawn || !player.GetPlayerGun()) return;
+
+  // Echoes uses this same procedural hexagonal centre and three-spike cursor.
+  // Trace only for drawing: do not feed the result into aim assist, locks or shots.
+  const CTransform4f muzzle = player.GetPlayerGun()->PortBeamMuzzleTransform();
+  const CVector3f origin = muzzle.GetTranslation();
+  CVector3f direction = muzzle.GetForward();
+  if (!direction.CanBeNormalized()) return;
+  direction.Normalize();
+  constexpr float range = 100.f;
+  static const CMaterialFilter filter = CMaterialFilter::MakeIncludeExclude(
+      CMaterialList(kMT_Solid), CMaterialList(kMT_Player, kMT_ProjectilePassthrough));
+  TEntityList nearList;
+  mgr.BuildNearList(nearList, origin, direction, range, filter, &player);
+  TUniqueId hitId = kInvalidUniqueId;
+  const CRayCastResult hit = mgr.RayWorldIntersection(hitId, origin, direction, range, filter, nearList);
+  const CVector3f point = hit.IsValid() ? hit.GetPoint() : origin + direction * range;
+  const CTransform4f camera = mgr.GetCameraManager()->GetCurrentCameraTransform(mgr);
+  CVector3f eye = camera.GetTranslation(), gaze;
+  if (!PortVr::VrHeadGaze(camera, eye, gaze)) return;
+  const CVector3f toPoint = point - eye;
+  if (!toPoint.CanBeNormalized() || CVector3f::Dot(toPoint, gaze) <= 0.f) return;
+  const CMatrix3f facing = CTransform4f::LookAt(eye, point, rot.GetColumn(kDZ)).BuildMatrix3f();
+  const float size = toPoint.Magnitude() / 1.25f *
+                     static_cast<float>(PortDebug::CrosshairSize()) / 100.f;
+  CColor color = PortRemasteredCrosshairColor(x20_prevState, 0.f);
+  color = color.WithAlphaModulatedBy(std::min(1.f,
+      static_cast<float>(PortDebug::CrosshairOpacity()) / 100.f));
+  // One world point for both eyes. Do not flatten onto either eye's HUD plane.
+  CGraphics::SetDepthWriteMode(false, kE_Always, false);
+  PortDrawRemasteredCrosshair(facing, point, size, 1.f, 1.f, color);
+  gpRender->SetBlendMode_AlphaBlended();
+}
+#endif
+
 void CCompoundTargetReticle::DrawOrbitZoneGroup(const CMatrix3f& rot,
                                                 const CStateManager& mgr) const {
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive()) return; // Drawn once by PortDrawVrCannonCrosshair.
+#endif
   if (x28_noDrawTicks <= 0 && x1e8_crosshairsScale > 0.f) {
 #ifdef TARGET_PC
     // PortVr: the VR menu's CROSSHAIR (vr_crosshair) turns it off in the headset.
@@ -2318,6 +2366,9 @@ void CCompoundTargetReticle::PortTriDrawLocked(const CMatrix3f& rot, const CTran
 }
 // fn_802383C4: the pointer's near position is the 1.25-depth plane (80015CD4).
 void CCompoundTargetReticle::PortTriDrawAiming(const CMatrix3f& rot, const CStateManager& mgr) const {
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive()) return; // Drawn once by PortDrawVrCannonCrosshair.
+#endif
   // The GameCube style's crosshair (PortTriDrawCrosshairs) replaces the cursor.
   if (PortDebug::CrosshairStyle() == PortDebug::kCrosshairStyle_GameCube) return;
   // PortVr: the VR menu's CROSSHAIR (vr_crosshair) turns it off in the headset.
@@ -2362,6 +2413,9 @@ void CCompoundTargetReticle::PortTriDrawOffScreen(const CMatrix3f& rot, const CS
 }
 // fn_80238C88: retained GC asset, flags7 and replaced alpha, separately from new aiming.
 void CCompoundTargetReticle::PortTriDrawCrosshairs(const CMatrix3f& rot, const CStateManager& mgr) const {
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive()) return; // Drawn once by PortDrawVrCannonCrosshair.
+#endif
   if (x28_noDrawTicks > 0 || x1e8_crosshairsScale <= 0.f) return;
   // PortVr: the VR menu's CROSSHAIR (vr_crosshair) turns it off in the headset.
   if (PortVr::VrHideCrosshair()) return;

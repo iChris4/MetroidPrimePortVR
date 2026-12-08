@@ -92,6 +92,9 @@ public:
   void DrawCurrLockOnGroup(const CMatrix3f& rot, const CStateManager& mgr) const;
   void DrawNextLockOnGroup(const CMatrix3f& rot, const CStateManager& mgr) const;
   void DrawOrbitZoneGroup(const CMatrix3f& rot, const CStateManager& mgr) const;
+#ifdef TARGET_PC
+  void PortDrawVrCannonCrosshair(const CMatrix3f& rot, const CStateManager& mgr) const;
+#endif
   void UpdateTargetParameters(CTargetReticleRenderState& state, const CStateManager& mgr);
   float CalculateRadiusWorld(const CActor& actor, const CStateManager& mgr) const;
   CVector3f CalculatePositionWorld(const CActor& actor, const CStateManager& mgr) const;

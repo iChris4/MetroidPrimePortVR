@@ -1,4 +1,7 @@
 #include "MetroidPrime/Weapons/GunController/CGunMotion.hpp"
+#ifdef TARGET_PC
+#include "vr/vr_view.h"
+#endif
 
 #include "MetroidPrime/CAnimData.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
@@ -20,6 +23,14 @@ CGunMotion::~CGunMotion() {}
 
 const bool CGunMotion::PlayPasAnim(SamusGun::EAnimationState state, CStateManager& mgr, float angle,
                              bool bigStrike) {
+#ifdef TARGET_PC
+  // In VR the player supplies the cannon's movement. Keep the neutral pose
+  // instead of the game's looping idle/walking sway; other animations still run.
+  if (PortVr::VrImmersive() && (state == SamusGun::kAS_Idle || state == SamusGun::kAS_Wander)) {
+    BasePosition(false);
+    return false;
+  }
+#endif
   const CPASDatabase& pas = x0_modelData.GetAnimationData()->GetCharacterInfo().GetPASDatabase();
 
   bool loop = true;

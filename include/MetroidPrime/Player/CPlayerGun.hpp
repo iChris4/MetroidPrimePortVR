@@ -278,6 +278,10 @@ public:
   bool IsCharging() const { return x834_24_charging; }
   void SetTransform(CTransform4f xf) { x3e8_xf = xf; }
   CTransform4f GetGunMotionTransform() const { return x4a8_gunWorldXf; }
+#ifdef TARGET_PC
+  // Read-only muzzle pose for visual aim indicators; never changes projectile targeting.
+  CTransform4f PortBeamMuzzleTransform() const { return x4a8_gunWorldXf * x418_beamLocalXf; }
+#endif
   CGrappleArm& GrappleArm() { return *x740_grappleArm.get(); }
   CGrappleArm& GetGrappleArm() const { return *x740_grappleArm.get(); }
   bool IsFidgeting() const { return x833_24_notFidgeting; }
