@@ -20,6 +20,7 @@
 #ifdef TARGET_PC
 #include "MetroidPrime/CRumbleManager.hpp"
 #include "vr/vr_view.h"
+#include "vr/vr_settings.h"
 #endif
 
 #include "MetroidPrime/SFX/Weapons.h"
@@ -334,6 +335,14 @@ void CGunWeapon::Update(float dt, CStateManager& mgr) {
       }
     }
   }
+#ifdef TARGET_PC
+  // Always derive from authored scale; scaled locators keep muzzle and elbow aligned.
+  const CVector3f vrScale = x4_scale * (PortVr::VrImmersive() ? 0.9f : 1.f);
+  if (x10_solidModelData) x10_solidModelData->SetScale(vrScale);
+  if (x60_holoModelData) x60_holoModelData->SetScale(vrScale);
+  if (xb0_suitArmModelData) xb0_suitArmModelData->SetScale(vrScale);
+#endif
+
 }
 
 void CGunWeapon::PostRenderGunFx(const CStateManager& mgr, const CTransform4f& xf) {
@@ -464,6 +473,38 @@ static const CModel* PortRenderedModel(const CModelData& data, const CStateManag
 }
 
 #endif
+#ifdef TARGET_PC
+// Fade only the separate upper arm, leaving the cannon opaque. Keep this plane
+// stereo-aware; beam-transition clipping must be cleared first (Draw(false) skips it).
+template <class DrawArm>
+static void PortDrawFadedCannonArm(const CTransform4f& elbow, const CModelFlags& flags,
+                                  DrawArm draw) {
+  if (!PortVr::VrImmersive()) {
+    draw(flags);
+    return;
+  }
+  const float width = 0.08f * PortVr::GetVrSettings().world_scale;
+  const CVector3f forward = elbow.GetColumn(kDY).AsNormalized();
+  const CVector3f normal = forward / width;
+  const CVector3f start = elbow.GetTranslation() - forward * width;
+  const CTransform4f& view = CGraphics::GetViewMatrix();
+  f32 plane[4] = {CVector3f::Dot(view.GetColumn(kDX), normal),
+                  CVector3f::Dot(view.GetColumn(kDZ), normal),
+                  -CVector3f::Dot(view.GetColumn(kDY), normal),
+                  CVector3f::Dot(normal, view.GetTranslation() - start)};
+  struct ResetClip {
+    ~ResetClip() { GXSetClipPlane(GX_FALSE, nullptr); }
+  } reset;
+  plane[3] -= 1.f;
+  GXSetClipPlane(GX_TRUE, plane);
+  draw(flags);
+  plane[3] += 1.f;
+  GXSetClipPlaneFade(plane);
+  draw(CModelFlags::AlphaBlendedDepthCompareUpdate(flags.GetColor(), true, false)
+           .UseShaderSet(flags.GetShaderSet()));
+}
+#endif
+
 void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CTransform4f& xf,
                       const CModelFlags& flags, const CActorLights* lights) const {
   if (!x218_26_loaded)
@@ -515,7 +556,13 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
       CModelFlags useFlags(CModelFlags::kT_Opaque, 1.0f);
+#ifdef TARGET_PC
+      PortDrawFadedCannonArm(armXf, useFlags, [&](const CModelFlags& passFlags) {
+        xb0_suitArmModelData->RenderThermal(xf, mulColor, addColor, passFlags);
+      });
+#else
       xb0_suitArmModelData->RenderThermal(xf, mulColor, addColor, useFlags);
+#endif
     }
 #ifdef TARGET_PC
     CCubeModel::PortClearThermalOverride();
@@ -572,7 +619,13 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
 #else
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
+#ifdef TARGET_PC
+      PortDrawFadedCannonArm(armXf, flags, [&](const CModelFlags& passFlags) {
+        xb0_suitArmModelData->Render(mgr, armXf, lights, passFlags);
+      });
+#else
       xb0_suitArmModelData->Render(mgr, armXf, lights, flags);
+#endif
     }
   }
 
@@ -706,14 +759,17 @@ void CGunWeapon::PortDrawHologramTransition(const CStateManager& mgr, const CTra
 #ifdef TARGET_PC
     CCubeModel::PortSetThermalOverride(a, 0.2509804f); // as Draw's
 #endif
-    xb0_suitArmModelData->RenderThermal(xf, CColor(a, a, a, a),
-                                        CColor(static_cast< uchar >(0x40), 0x40, 0x40, 0x40),
-                                        useFlags);
+    PortDrawFadedCannonArm(armXf, useFlags, [&](const CModelFlags& passFlags) {
+      xb0_suitArmModelData->RenderThermal(xf, CColor(a, a, a, a),
+          CColor(static_cast< uchar >(0x40), 0x40, 0x40, 0x40), passFlags);
+    });
 #ifdef TARGET_PC
     CCubeModel::PortClearThermalOverride();
 #endif
   } else {
-    xb0_suitArmModelData->Render(mgr, armXf, lights, flags);
+    PortDrawFadedCannonArm(armXf, flags, [&](const CModelFlags& passFlags) {
+      xb0_suitArmModelData->Render(mgr, armXf, lights, passFlags);
+    });
   }
 }
 #endif

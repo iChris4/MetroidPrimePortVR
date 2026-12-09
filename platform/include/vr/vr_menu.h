@@ -393,12 +393,21 @@ enum class PortItem : uint8_t {
     MessageBoxInView,
     FloatingHud,
     Crosshair,
+    OffhandArm,
+    OffhandX,
+    OffhandY,
+    OffhandZ,
+    OffhandPitch,
+    OffhandYaw,
+    OffhandRoll,
+    OffhandShoulderHeight,
+
     JoyConHandTracking,
     Reset,
 };
 
 struct PortList {
-    std::array<PortItem, 40> items{};
+    std::array<PortItem, 48> items{};
     uint32_t count = 0;
 };
 
@@ -442,6 +451,15 @@ inline PortList PortItems(const View& view) {
     add(PortItem::FloatingHud);
     add(PortItem::Crosshair);
     add(PortItem::WristVisor);
+    add(PortItem::OffhandArm);
+    add(PortItem::OffhandX);
+    add(PortItem::OffhandY);
+    add(PortItem::OffhandZ);
+    add(PortItem::OffhandPitch);
+    add(PortItem::OffhandYaw);
+    add(PortItem::OffhandRoll);
+    add(PortItem::OffhandShoulderHeight);
+
     if (view.joycons) {
         add(PortItem::JoyConHandTracking);
     }
@@ -737,6 +755,13 @@ inline bool RowIsNumeric(const State& s, const View& view, uint32_t index) {
         case PortItem::ScreenDistance:
         case PortItem::ScreenWidth:
         case PortItem::LeanBack:
+        case PortItem::OffhandX:
+        case PortItem::OffhandY:
+        case PortItem::OffhandZ:
+        case PortItem::OffhandPitch:
+        case PortItem::OffhandYaw:
+        case PortItem::OffhandRoll:
+        case PortItem::OffhandShoulderHeight:
             return true;
         default:
             return false;
@@ -881,6 +906,22 @@ inline Row PortRow(const State& s, const PortVrSettings& v, const View& view, Po
         return {"FLOATING HUD", OnOff(v.floating_hud)};
     case PortItem::Crosshair:
         return {"CROSSHAIR", OnOff(v.crosshair)};
+    case PortItem::OffhandArm:
+        return {"OFF-HAND ARM (EXPERIMENTAL)", OnOff(v.offhand_arm)};
+    case PortItem::OffhandX:
+        return {"OFF-HAND LEFT/RIGHT", Format("%.0f mm", v.offhand_offset_x * 1000.f)};
+    case PortItem::OffhandY:
+        return {"OFF-HAND FORWARD/BACK", Format("%.0f mm", v.offhand_offset_y * 1000.f)};
+    case PortItem::OffhandZ:
+        return {"OFF-HAND UP/DOWN", Format("%.0f mm", v.offhand_offset_z * 1000.f)};
+    case PortItem::OffhandPitch:
+        return {"OFF-HAND PITCH", Format("%.0f deg", v.offhand_pitch)};
+    case PortItem::OffhandYaw:
+        return {"OFF-HAND YAW", Format("%.0f deg", v.offhand_yaw)};
+    case PortItem::OffhandRoll:
+        return {"OFF-HAND ROLL", Format("%.0f deg", v.offhand_roll)};
+    case PortItem::OffhandShoulderHeight:
+        return {"SHOULDER UP/DOWN", Format("%.0f mm", v.offhand_shoulder_up * 1000.f)};
     case PortItem::JoyConHandTracking:
         return {"JOY-CONS AIM WITH THE HANDS", OnOff(v.joycon_hand_tracking)};
     case PortItem::Reset:
@@ -1513,6 +1554,15 @@ inline void ResetAll(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.offhand_arm = d.offhand_arm;
+    v.offhand_offset_x = d.offhand_offset_x;
+    v.offhand_offset_y = d.offhand_offset_y;
+    v.offhand_offset_z = d.offhand_offset_z;
+    v.offhand_pitch = d.offhand_pitch;
+    v.offhand_yaw = d.offhand_yaw;
+    v.offhand_roll = d.offhand_roll;
+    v.offhand_shoulder_up = d.offhand_shoulder_up;
+
     v.frustum_culling_enabled = d.frustum_culling_enabled;
     v.frustum_culling_degrees = d.frustum_culling_degrees;
     v.metroid_hud_distance = d.metroid_hud_distance;
@@ -1572,6 +1622,15 @@ inline void ResetPortConfig(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.offhand_arm = d.offhand_arm;
+    v.offhand_offset_x = d.offhand_offset_x;
+    v.offhand_offset_y = d.offhand_offset_y;
+    v.offhand_offset_z = d.offhand_offset_z;
+    v.offhand_pitch = d.offhand_pitch;
+    v.offhand_yaw = d.offhand_yaw;
+    v.offhand_roll = d.offhand_roll;
+    v.offhand_shoulder_up = d.offhand_shoulder_up;
+
     v.joycon_hand_tracking = d.joycon_hand_tracking;
 }
 
@@ -1728,6 +1787,27 @@ inline void Adjust(State& s, PortVrSettings& v, const View& view, int direction)
             break;
         case PortItem::LeanBack:
             step(v.lean_back_degrees, 1.0f, -kVrLeanBackDegreesLimit, kVrLeanBackDegreesLimit);
+            break;
+        case PortItem::OffhandX:
+            step(v.offhand_offset_x, 0.001f, -1.0f, 1.0f);
+            break;
+        case PortItem::OffhandY:
+            step(v.offhand_offset_y, 0.001f, -1.0f, 1.0f);
+            break;
+        case PortItem::OffhandZ:
+            step(v.offhand_offset_z, 0.001f, -1.0f, 1.0f);
+            break;
+        case PortItem::OffhandPitch:
+            step(v.offhand_pitch, 1.000f, -180.0f, 180.0f);
+            break;
+        case PortItem::OffhandYaw:
+            step(v.offhand_yaw, 1.000f, -180.0f, 180.0f);
+            break;
+        case PortItem::OffhandRoll:
+            step(v.offhand_roll, 1.000f, -180.0f, 180.0f);
+            break;
+        case PortItem::OffhandShoulderHeight:
+            step(v.offhand_shoulder_up, .001f, -.5f, .2f);
             break;
         default:
             StepPortChoice(v, item, direction < 0 ? -1 : 1, false);
@@ -1984,6 +2064,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case PortItem::Crosshair:
             v.crosshair = !v.crosshair;
+            break;
+        case PortItem::OffhandArm:
+            v.offhand_arm = !v.offhand_arm;
             break;
         case PortItem::JoyConHandTracking:
             v.joycon_hand_tracking = !v.joycon_hand_tracking;

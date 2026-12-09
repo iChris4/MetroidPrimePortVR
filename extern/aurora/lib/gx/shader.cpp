@@ -5602,7 +5602,12 @@ fn vf_apply_hdr(c: vec4f, fog: vec4f, w: f32) -> vec4f {
     fragmentFn += "\n    prev = vec4f(in.nrm, prev.a);";
   }
   if (config.clipPlane && config.lineMode == 0) {
-    fragmentFnPre.insert(0, "\n    // Clip plane\n    if (in.clip_d < 0.0) {\n        discard;\n    }");
+    if (config.clipPlaneFade) {
+      fragmentFnPre.insert(0, "\n    // Spatial alpha band; opaque region is drawn separately.\n    if (in.clip_d <= 0.0 || in.clip_d >= 1.0) { discard; }");
+      fragmentFn += "\n    prev = vec4f(prev.rgb, prev.a * smoothstep(0.0, 1.0, in.clip_d));";
+    } else {
+      fragmentFnPre.insert(0, "\n    // Clip plane\n    if (in.clip_d < 0.0) {\n        discard;\n    }");
+    }
   }
 
   auto shaderSource = fmt::format(R"""(

@@ -215,6 +215,11 @@ public:
   // The pose skinning should draw: a blend of the last two tick poses while a
   // presented frame is drawn, otherwise the sim pose.
   const CPoseAsTransforms& PortPresentedPose() const;
+  // Scoped render-only pose for visual masks; never used by simulation or pose history.
+  void PortSetRenderPoseOverride(const CPoseAsTransforms* pose) const {
+    if (pose) { sPortRenderPoseOwner = this; sPortRenderPoseOverride = pose; }
+    else if (sPortRenderPoseOwner == this) { sPortRenderPoseOwner = nullptr; sPortRenderPoseOverride = nullptr; }
+  }
   // SetAnimation through the ANCS transition, but a transition the ANCS leaves as a snap
   // cross-fades over `blendSeconds` instead (the third-person body's clip changes).
   void PortSetAnimationBlended(const CAnimPlaybackParms& parms, float blendSeconds);
@@ -275,6 +280,8 @@ private:
 #ifdef TARGET_PC
   SPortPoseHistory* xPortPoseHistory;
   uint xPortPoseGeneration;
+  static thread_local const CAnimData* sPortRenderPoseOwner;
+  static thread_local const CPoseAsTransforms* sPortRenderPoseOverride;
 #endif
 
   static rstl::reserved_vector< CBoolPOINode, 8 > mBoolPOINodes;

@@ -30,6 +30,11 @@
 #include "rstl/math.hpp"
 
 #ifdef TARGET_PC
+thread_local const CAnimData* CAnimData::sPortRenderPoseOwner = nullptr;
+thread_local const CPoseAsTransforms* CAnimData::sPortRenderPoseOverride = nullptr;
+#endif
+
+#ifdef TARGET_PC
 #include "MetroidPrime/CActor.hpp"
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
 #include "port_debug.h"
@@ -710,7 +715,8 @@ void CAnimData::SetupRender(const CSkinnedModel& model,
   }
 
 #ifdef TARGET_PC
-  PoseSkinnedModel(model, PortPresentedPose(), morphEffect, avgNormals);
+  PoseSkinnedModel(model, sPortRenderPoseOwner == this && sPortRenderPoseOverride
+                             ? *sPortRenderPoseOverride : PortPresentedPose(), morphEffect, avgNormals);
 #else
   PoseSkinnedModel(model, x224_pose, morphEffect, avgNormals);
 #endif

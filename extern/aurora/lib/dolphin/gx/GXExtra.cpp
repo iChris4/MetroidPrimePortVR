@@ -533,6 +533,12 @@ void GXSetClipPlane(GXBool enable, const f32 plane[4]) {
   }
 }
 
+void GXSetClipPlaneFade(const f32 plane[4]) {
+  GX_WRITE_AURORA(GX_AURORA_SET_CLIP_PLANE);
+  GX_WRITE_U8(2);
+  for (int i = 0; i < 4; ++i) GX_WRITE_F32(plane[i]);
+}
+
 void GXPortSetDepthPrepass(u8 pass) {
   GX_WRITE_AURORA(GX_AURORA_PORT_DEPTH_PREPASS);
   GX_WRITE_U8(pass);

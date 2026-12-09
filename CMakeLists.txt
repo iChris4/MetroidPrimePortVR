@@ -334,6 +334,8 @@ set(MP_PORT_SOURCES
     platform/vr/openxr_integration.cpp
     platform/vr/vr_pad.cpp
     platform/vr/vr_view.cpp
+    platform/vr/vr_offhand.cpp
+    platform/port_samus_hand.cpp
     platform/vr/vr_wrist_visor.cpp
     platform/vr/vr_look_scan.cpp
     platform/vr/vr_menu.cpp
@@ -412,6 +414,7 @@ set(MP_PORT_SOURCES
     platform/port_map_pickups_index.cpp
     platform/port_viewmodel.cpp
     platform/port_cannon_repair.cpp
+    platform/port_offhand_repair.cpp
     platform/port_actor_shadow.cpp
     platform/port_projected_decal.cpp
     platform/port_freecam.cpp
@@ -873,6 +876,7 @@ endif()
 if(MP_ENABLE_SMOKE_DRIVER)
     target_sources(metroid_prime_port PRIVATE platform/smoke.cpp)
     target_compile_definitions(mp_game PRIVATE MP_ENABLE_SMOKE_DRIVER)
+    set_property(SOURCE platform/vr/vr_offhand.cpp APPEND PROPERTY COMPILE_DEFINITIONS MP_ENABLE_SMOKE_DRIVER)
 endif()
 # aurora_core (webgpu/gpu.cpp) and aurora_gx reference each other; group them so
 # the linker rescans and resolves the cycle.
@@ -1817,6 +1821,15 @@ if(MP_BUILD_TESTS)
         SOURCES tests/port_charge_locator.cpp
         INCLUDES include extern/aurora/include
         DEFINITIONS TARGET_PC VERSION=0)
+    mp_port_test(port_vr_arm_ik_tests
+        SOURCES tests/port_vr_arm_ik.cpp
+        INCLUDES platform/include)
+    mp_port_test(port_offhand_repair_tests
+        SOURCES tests/port_offhand_repair.cpp platform/port_offhand_repair.cpp
+        INCLUDES platform/include)
+    mp_port_test(port_samus_hand_tests
+        SOURCES tests/port_samus_hand.cpp platform/port_samus_hand.cpp
+        INCLUDES platform/include)
     mp_port_test(port_beam_recovery_tests
         SOURCES tests/port_beam_recovery.cpp
         INCLUDES platform/include)

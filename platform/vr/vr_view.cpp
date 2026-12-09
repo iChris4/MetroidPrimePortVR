@@ -268,7 +268,8 @@ CTransform4f VrHeadFacingTransform(const CTransform4f& cameraXf) noexcept {
     return facing;
 }
 
-bool VrHeadGaze(const CTransform4f& cameraXf, CVector3f& origin, CVector3f& direction) noexcept {
+bool VrHeadGaze(const CTransform4f& cameraXf, CVector3f& origin, CVector3f& direction,
+                CVector3f* up) noexcept {
     if (!ImmersiveNow()) {
         return false;
     }
@@ -287,6 +288,9 @@ bool VrHeadGaze(const CTransform4f& cameraXf, CVector3f& origin, CVector3f& dire
         return false;
     }
     direction.Normalize();
+    if (up) {
+        *up = cameraXf.Rotate(head.Transform(CVector3f(0.f, 0.f, 1.f)));
+    }
     CVector3f offset = CVector3f::Zero();
     if (request.base_valid) {
         const std::array<float, 3> fromBase{
@@ -795,6 +799,58 @@ bool VrCannonTransform(const CStateManager& mgr, const CPlayer& player, const CT
                                settings.model_offset_z * scale);
     s_cannon.modelOffsetWorld = gunXf.Rotate(modelLocal);
     s_cannon.tracked = true;
+    return true;
+}
+
+// Off-hand pose conversion adapted from PrimoidVR, Nishirasu (RCPrevidi), 8f2e58d.
+bool VrOffHandGrip(const CPlayer& player, const CTransform4f& cameraXf, CTransform4f& gripXf,
+                   bool& trigger, float& unitsPerMeter, CTransform4f* aimXf) noexcept {
+    if (!ImmersiveNow()) {
+        return false;
+    }
+    const PortVrSettings settings = GetVrSettings();
+    const auto snapshot = OpenXRGetInputSnapshot();
+    const auto& hand = snapshot.controllers[settings.use_right_hand ? 0 : 1];
+    const auto& head = snapshot.head_pose;
+    const bool runtimeActive = snapshot.runtime_active;
+    if (!runtimeActive || !hand.connected || !hand.grip_pose.valid) {
+        return false;
+    }
+    OpenXRFrameRequest request{};
+    const bool haveRequest = OpenXRLatestFrameRequest(request);
+    unitsPerMeter = haveRequest && request.units_per_meter > 0.f ? request.units_per_meter : settings.world_scale;
+    std::array<float, 3> base{};
+    if (haveRequest && request.base_valid) {
+        base = request.base_position;
+        if (s_roomScale.valid && request.tracking_origin_generation == s_roomScale.generation) {
+            base[0] += s_roomScale.consumed[0];
+            base[2] += s_roomScale.consumed[2];
+        }
+    } else if (head.valid) {
+        base = head.position;
+    }
+    const std::array<float, 3> relativeXr{
+        hand.grip_pose.position[0] - base[0],
+        hand.grip_pose.position[1] - base[1],
+        hand.grip_pose.position[2] - base[2],
+    };
+    const CQuaternion body = BodyYaw(cameraXf);
+    gripXf = (body * PrimeFromXr(hand.grip_pose.orientation)).BuildNormalized().BuildTransform4f();
+    gripXf.SetTranslation(player.GetEyePosition() + body.Transform(PrimeFromXr(relativeXr) * unitsPerMeter));
+    if (aimXf != nullptr) {
+        *aimXf = gripXf;
+        if (hand.aim_pose.valid) {
+            const std::array<float, 3> aimRelativeXr{
+                hand.aim_pose.position[0] - base[0],
+                hand.aim_pose.position[1] - base[1],
+                hand.aim_pose.position[2] - base[2],
+            };
+            *aimXf = (body * PrimeFromXr(hand.aim_pose.orientation)).BuildNormalized().BuildTransform4f();
+            aimXf->SetTranslation(player.GetEyePosition() +
+                                  body.Transform(PrimeFromXr(aimRelativeXr) * unitsPerMeter));
+        }
+    }
+    trigger = hand.trigger_click || hand.trigger_value > 0.5f;
     return true;
 }
 

@@ -442,6 +442,7 @@ struct GXState {
   u8 hudSample = 0; // GX_AURORA_SET_HUD_SAMPLE
   Vec4<float> hudDyin{0.f, 0.f, 0.f, 0.f}; // its DYIN
   bool clipPlane = false; // GX_AURORA_SET_CLIP_PLANE
+  bool clipPlaneFade = false; // mode 2: smooth alpha band
   Vec4<float> clipPlaneEq{0.f, 0.f, 0.f, 0.f}; // its view-space plane
   u8 depthPrepass = 0; // GX_AURORA_PORT_DEPTH_PREPASS
   std::array<u32, 3> drawTag{0, UINT32_MAX, 0}; // GX_AURORA_SET_DRAW_TAG: asset, model index, material
@@ -715,7 +716,8 @@ struct ShaderConfig {
   // GX_AURORA_SET_COLOR_MATRIX on a draw that writes colour: the color_matrix uniform on the shaded
   // colour. A bit of the actorDecal byte, so a config with it off keeps its bytes and cache keys.
   u8 colorMatrix : 1 = 0;
-  u8 actorDecalSpare : 6 = 0; // named, so the byte has no padding bits (unique object representations)
+  u8 clipPlaneFade : 1 = 0; // spare bit: off preserves existing shader cache keys
+  u8 actorDecalSpare : 5 = 0; // named, so the byte has no padding bits (unique object representations)
   // VR fields no longer fit upstream's two spare bytes. Keep all upstream
   // offsets intact and extend by four bytes; layout epoch 3 invalidates old
   // GX caches instead of reinterpreting their stereo flags as new shader bits.

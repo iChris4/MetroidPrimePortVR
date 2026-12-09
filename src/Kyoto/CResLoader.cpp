@@ -9,6 +9,7 @@
 #include "port_ap_world.h"
 #include "port_custom_res.h"
 #include "port_cannon_repair.h"
+#include "port_offhand_repair.h"
 #include "vr/vr_settings.h"
 #include "port_disc.h"
 #include "port_log.h"
@@ -39,6 +40,7 @@ namespace {
 thread_local bool sReadingOriginalCannon = false;
 bool sCannonMirrorReported = false;
 bool sArmMirrorReported = false;
+bool sOffhandRepairReported = false;
 // A custom resource is already in memory, so its "read" is done at once.
 class CPortReadyDvdRequest : public CDvdRequest {
 public:
@@ -137,6 +139,8 @@ const std::map< uint, PortDiscResource >& PortDiscIndex() {
 // Remastered is off) or moved.
 void PortForgetDiscReads() {
   PortCannonRepair::Reset();
+  PortOffhandRepair::Reset();
+  sOffhandRepairReported = false;
   sCannonMirrorReported = false;
   sArmMirrorReported = false;
   {
@@ -171,7 +175,7 @@ bool PortReadDisc(uint id, std::vector< uint8_t >& out, uint* type = nullptr) {
 } // namespace
 
 const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId asset, const bool load) {
-  if (!sReadingOriginalCannon && PortCannonRepair::IsResource(asset) &&
+  if (!sReadingOriginalCannon && (PortCannonRepair::IsResource(asset) || PortOffhandRepair::IsResource(asset)) &&
       PortVr::GetVrSettings().enabled) {
     // Read the currently selected PAK resources, not an assumed vanilla disc copy.
     // Build checks all three fingerprints, so Remastered/custom skins remain untouched.
@@ -179,7 +183,8 @@ const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId ass
       SourceReadScope() { sReadingOriginalCannon = true; }
       ~SourceReadScope() { sReadingOriginalCannon = false; }
     } sourceRead;
-    if (const auto* repaired = PortCannonRepair::Find(asset, [this](uint32_t id, std::vector<uint8_t>& out) {
+    const auto findRepair = PortOffhandRepair::IsResource(asset) ? &PortOffhandRepair::Find : &PortCannonRepair::Find;
+    if (const auto* repaired = findRepair(asset, [this](uint32_t id, std::vector<uint8_t>& out) {
           if (!PortPakResourceExists(id)) return PortReadDisc(id, out);
           const auto* info = x50_cachedResInfo;
           const bool compressed = info->IsCompressed();
@@ -190,6 +195,13 @@ const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId ass
           delete[] buf;
           return ok;
         })) {
+      if (PortOffhandRepair::IsResource(asset)) {
+        if (!sOffhandRepairReported) {
+          PortLog::Write("VR off-hand: closed elbow gaps and bridged wrist seams using original skin weights\n");
+          sOffhandRepairReported = true;
+        }
+        return repaired;
+      }
       const bool cannon = asset == PortCannonRepair::kModel || asset == PortCannonRepair::kSkin;
       if (cannon && !sCannonMirrorReported) {
         PortLog::Write("VR cannon: replaced incomplete half, mirrored paired bones, welded centre seam\n");

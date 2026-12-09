@@ -346,6 +346,10 @@ head tracking, and PrimedGun controls build on the OpenXR work from Wiicompiled 
 
 Metroid Prime decompilation project, Metaforce, and PrimeHack.
 
+[Nishirasu (RCPrevidi)](https://github.com/RCPrevidi) - off-hand tracking,
+finger poses, torso turning, body-based shoulder placement and arm IK adapted from
+[PrimoidVR](https://github.com/RCPrevidi/PrimoidVR).
+
 ### Development Assistance
 
 Codex — debugging, system integration, and iterative development.

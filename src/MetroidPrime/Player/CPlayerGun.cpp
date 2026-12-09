@@ -596,6 +596,9 @@ CVector3f CPlayerGun::ConvertToScreenSpace(const CVector3f& pos, const CGameCame
 
 inline void CPlayerGun::DrawArm(const CStateManager& mgr, const CVector3f& pos,
                                 const CModelFlags& flags) const {
+#ifdef TARGET_PC
+  if (mPortOffhandArm.Visible()) return;
+#endif
   if (!x740_grappleArm->GetActive()) {
     return;
   }
@@ -1061,6 +1064,9 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
   CGraphics::SetViewPointMatrix(oldViewMtx2);
 
   CGraphics::SetViewPointMatrix(worldView);
+#ifdef TARGET_PC
+  mPortOffhandArm.Render(mgr, &x0_lights);
+#endif
   RenderEnergyDrainEffects(mgr);
 
   CGraphics::SetDepthRange(kDepthWorld, kDepthFar);
@@ -1114,6 +1120,9 @@ inline bool just_froze(bool frozen, bool playerFrozen) {
 }
 
 void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  mPortOffhandArm.Update(mgr, dt);
+#endif
 #ifdef TARGET_PC
   if (!PortDebug::StackBeams()) {
     PortReleaseStackedBeams();

@@ -358,7 +358,7 @@ void TestConfig() {
   Check(!has(quest, PortItem::MirrorView) && has(quest, PortItem::Foveation) &&
             has(quest, PortItem::PerformanceLevel) && has(quest, PortItem::DirectPresent),
         "Quest rows");
-  Check(PageCount(kPortConfigTab, pc) == 3 && PageCount(kPortConfigTab, quest) == 3, "three pages");
+  Check(PageCount(kPortConfigTab, pc) == 3 && PageCount(kPortConfigTab, quest) == 4, "PC and Quest config pages");
 
   State s{};
   Click(s, v, pc, TabX(kPortConfigTab), kTabY, now, actions);
@@ -439,7 +439,7 @@ void TestConfig() {
         "floating HUD switch");
   // Page 3: crosshair, wristband and reset.
   Click(s, v, pc, kNextX, kPageY, now, actions);
-  Check(s.port_page == 2 && ItemCount(s, pc) == 3, "config page 3");
+  Check(s.port_page == 2 && ItemCount(s, pc) == 11, "config page 3");
   Check(v.crosshair && BuildRows(s, v, pc)[0].label == std::string("CROSSHAIR") &&
             BuildRows(s, v, pc)[0].value == "ON",
         "the crosshair shows by default");
@@ -448,13 +448,39 @@ void TestConfig() {
   Check(!v.wrist_visor_enabled, "wristband is opt-in");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 1), now, actions);
   Check(v.wrist_visor_enabled, "headset wristband toggle works");
+  Check(!v.offhand_arm, "tracked arm is opt-in");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Check(v.offhand_arm && BuildRows(s, v, pc)[2].value == "ON", "tracked arm toggle");
+  for (uint32_t row = 3; row <= 8; ++row) {
+    Check(RowIsNumeric(s, pc, row), "offhand alignment has numeric controls");
+    s.selected = row;
+    Adjust(s, v, pc, -1);
+  }
+  Check(Near(v.offhand_offset_x, -.031f) && Near(v.offhand_offset_y, -.026f) &&
+            Near(v.offhand_offset_z, .089f), "offhand position steps by one millimetre");
+  Check(Near(v.offhand_pitch, -1.f) && Near(v.offhand_yaw, 179.f) && Near(v.offhand_roll, -1.f),
+        "offhand rotations step by one degree");
+  Check(BuildRows(s, v, pc)[4].label == std::string("OFF-HAND FORWARD/BACK") &&
+            BuildRows(s, v, pc)[4].value == "-26 mm", "offhand position shows physical millimetres");
+  s.selected = 9;
+  Adjust(s, v, pc, 1);
+  Check(Near(v.offhand_shoulder_up, .036f), "shoulder can be raised in millimetres");
+  s.selected = 3;
+  v.offhand_offset_x = 1.f;
+  Adjust(s, v, pc, 1);
+  Check(Near(v.offhand_offset_x, 1.f), "offhand position clamps to its file limit");
+  s.selected = 7;
+  v.offhand_yaw = -180.f;
+  Adjust(s, v, pc, -1);
+  Check(Near(v.offhand_yaw, -180.f), "offhand rotation clamps to its file limit");
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 10), now, actions);
   Check(s.reset_confirm == kResetPortConfig && Near(v.render_scale, kVrRenderScaleMax), "reset config armed");
-  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 10), now, actions);
   Check(Near(v.render_scale, PortVrSettings{}.render_scale) && v.display_refresh_rate == 0.0f &&
             v.remove_cinematic_bars && v.look_to_lock_on && v.look_to_grapple && !v.look_lock_no_camera_turn &&
             !v.wrist_visor_enabled && Near(v.wrist_pitch, PortVrSettings{}.wrist_pitch) && v.cannon_targeting && v.room_scale && v.message_box_immersive && !v.floating_hud &&
-            v.crosshair && Near(v.metroid_hud_size, 2.0f),
+            v.crosshair && !v.offhand_arm && Near(v.offhand_yaw, 180.f) &&
+            Near(v.offhand_shoulder_up, .035f) && Near(v.offhand_offset_y, -.025f) && Near(v.offhand_offset_x, -.03f) && Near(v.metroid_hud_size, 2.0f),
         "reset config");
 
   // Apple Vision Pro: Joy-Cons that aim with the hands, on the last page before the reset.

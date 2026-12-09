@@ -1,3 +1,108 @@
+## 2026-12-09: roll-independent shoulder yaw history
+
+Supersedes the fused-forward/right estimator: the right axis leaked roll into
+body heading. Shoulder yaw now uses only gaze and the tracking frame's yaw.
+Hold yaw near vertical with hysteresis, then unwrap the returning horizontal
+projection against the prior heading so a pitch crossing is not a 180-degree
+body turn. Virtual stick/snap turns rotate the held heading with the tracking
+frame. Physical yaw is intentionally held near the vertical singularity;
+headset roll is not an input. Hand orientation and calibration stay unchanged.
+
+Validation: repeated pitch crossings to +/-179 degrees and back at five
+headings, normal physical yaw, virtual snaps while looking vertically, and
+tracking-loss continuity. A 1,500-frame in-game synthetic sweep crossed both
+verticals repeatedly; all sampled headings stayed aligned with the expected
+body direction (dot 1.0). User headset confirmation remains necessary.
+
+## 2026-12-09: saved alignment defaults and vertical-pitch continuity
+
+Defaults now match the user's saved calibration: off-hand X/Y/Z = -30/-25/+90 mm,
+pitch/yaw/roll = 0/180/0 degrees, shoulder height = +35 mm relative to the headset.
+Existing profiles retain their saved values; RESET CONFIG uses these defaults.
+
+Shoulder heading fuses the headset's horizontal forward axis with the forward
+axis inferred from its right vector. Projecting gaze alone reverses past
+90-degree pitch; using both axes avoids that flip. Complete inversion has an
+ambiguous heading, so retain the previous stable heading there and during
+tracking loss. Genuine yaw/snap turns still update while looking down.
+
+Regression sweeps pitch and roll through +/-179 degrees at five headings,
+plus yaw changes past vertical and inversion continuity. Camera and controller
+poses are unchanged; this only affects the estimated shoulder frame.
+
+## 2026-12-09: wrist stretch sleeve and shoulder height
+
+Power/Varia/Gravity/Phazon use separate native hand and forearm sections.
+Connect the existing wrist rim vertices so the original bone weights stretch
+the new faces across wrist rotation. Power's closed forearm cap is opened first
+(17 triangles removed), avoiding a connector layered over a closed surface;
+its small wrist pinhole is also closed. Fusion's wrist is already continuous.
+Material, vertex, normal, UV and CSKR arrays stay unchanged. Fingerprint checks
+still exclude replacement models. Geometry remains generated from the user's disc.
+
+Shoulder height defaults to 130 mm below the headset (100 mm higher). CONFIG
+has SHOULDER UP/DOWN in 1 mm steps, also exposed in F1 > VR and saved as
+vr_offhand_shoulder_up. Increasing the value raises the target independently
+of hand calibration. RESET CONFIG restores -130 mm.
+
+Validation: connector fixture verifies triangles join both original skin
+sections; all eight original assets pass. All meshes remain closed through 56
+skinned wrist poses, without non-manifold edges. A 1,000-frame OpenXR render
+run loaded the wrist connector and exited cleanly; wrist target error stayed
+below 0.0001 game units. Physical comfort/alignment still needs player testing.
+
+## 2026-12-09: native off-hand elbow closure and shoulder IK
+
+Added fingerprint-guarded elbow caps for all eight original grapple-arm suit
+meshes. Only closed boundary loops behind native Y=0.22 are filled; wrist and
+finger seams remain open. Reuses original rim corners, vertex/normal/UV arrays
+and CSKR weights. Unsupported/replacement models pass through unchanged.
+Power adds 13 triangles across two openings; Varia/Gravity/Phazon add 17 each;
+Fusion variants add 11 each. Runtime generates the patch from the user's disc.
+
+Off-hand posing now solves shoulder/elbow/wrist from an estimated shoulder
+230 mm to the non-weapon side, 60 mm back and 230 mm below the head, aligned
+to the headset's horizontal facing (including physical head yaw). The pole points down/out; controller rotation drives the wrist,
+not the elbow's bend plane. The hand stays authoritative on over-reach by
+extending the upper arm visually; no collisions or gameplay logic change.
+The cached arm still uses its matching simulation camera for stable locomotion.
+
+Validation: synthetic open-sleeve cap fixture, malformed/replacement rejection,
+IK reach/close/cross-body/mirrored targets, all eight retail mesh fingerprints,
+unchanged material/vertex/normal/UV data and preserved wrist boundary topology.
+Real-disc synthetic controller render sampled four hand positions/rotations;
+posed wrist error stayed below 0.0001 game units, shoulder error zero. Actual
+headset appearance and shoulder estimate need player testing.
+
+## 2026-12-09: off-hand alignment controls
+
+CONFIG now exposes controller-local left/right, forward/back and up/down in
+1 mm steps, plus model pitch/yaw/roll in 1 degree steps. F1 > VR has the same
+six values. Settings persist through the regular VR settings path and reset
+with RESET CONFIG. The fixed additional 170 mm setback is removed; default
+position is again (-30, -25, -90) mm, with rotation (0, 180, 0) degrees.
+Positive forward/back moves along the controller's forward axis, negative back.
+User calibration is saved per profile; release defaults remain source defaults.
+
+## 2026-12-09: experimental native tracked off-hand arm
+
+Opt-in `vr_offhand_arm`: VR menu CONFIG > OFF-HAND ARM (EXPERIMENTAL), or
+F1 > VR > Camera > Tracked off-hand arm. Uses the built-in grapple-arm ANCS
+and its current suit character, independently of gameplay's grapple arm.
+Off-hand grip pose follows the same roomscale tracking origin as the cannon.
+Grip curls the middle/ring/little fingers; trigger curls the index; available
+thumb touch/button input poses the thumb. Controller bindings are unchanged.
+Tracking loss, morphing, cinematics and active grappling hide the visual arm;
+the original grapple animation remains responsible for grappling. Left-handed
+play selects the other controller and mirrors the native arm.
+
+PrimoidVR's off-hand coordinate conversion and SamusHand input-to-finger code
+are reused with credit to Nishirasu (RCPrevidi); see NOTICE for source revision.
+The native FP skeleton has different bind axes and three joints per finger, so
+its curl axes are derived from its own bones rather than copying body axes.
+This is a first implementation: wrist alignment, curl direction and all suits
+need headset testing. No collision, climbing, grabbing or damage changes.
+
 ## 2026-11-24: VR menu CROSSHAIR switch
 
 The user asked for a way to turn the aiming crosshair off in the headset (Echoes first; both

@@ -19,6 +19,17 @@ headers or other original copyright and licence notices.
 Original texture-importer notices are retained in `packaging/licenses/remastered-*`,
 with the full Apache licence in `packaging/licenses/Apache-2.0.txt`.
 
+## PrimoidVR off-hand contributions
+
+The controller-to-world off-hand pose conversion in `platform/vr/vr_view.cpp`
+and the `platform/port_samus_hand.cpp`, `platform/port_samus_hand_data.inc`,
+and `platform/include/port_samus_hand.h` finger-pose helpers are adapted from
+[PrimoidVR](https://github.com/RCPrevidi/PrimoidVR), by Nishirasu (RCPrevidi),
+snapshot `8f2e58d97b88e03b79a04fc8ed3af325118c09fa`.
+The first-person arm retargeting uses the player's own disc assets; no hand
+model or game data from PrimoidVR is distributed with this feature.
+Existing licence scopes and notices above remain unchanged.
+
 ## What it does not cover
 
 **The game code is not covered, and cannot be.** `src/` and `include/` are a

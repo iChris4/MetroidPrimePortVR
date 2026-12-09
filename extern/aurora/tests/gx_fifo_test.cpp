@@ -4579,3 +4579,30 @@ TEST_F(GXFifoTest, Composite_TevSetup) {
   EXPECT_EQ(g_gxState.tevStages[0].colorPass.d, GX_CC_TEXC);
   EXPECT_EQ(g_gxState.tevStages[0].alphaPass.d, GX_CA_TEXA);
 }
+
+// Spatial fades share the stereo-correct clip-plane uniforms, but must not
+// leave alpha fading enabled on a subsequent hard clip or ordinary draw.
+TEST_F(GXFifoTest, ClipPlaneFadeRoundTripsAndRestoresHardClipping) {
+  const f32 plane[4] = {.25f, -.5f, 2.f, -.75f};
+  GXSetClipPlaneFade(plane);
+  const auto bytes = capture_fifo();
+  ASSERT_EQ(bytes.size(), 20u);
+  EXPECT_EQ(bytes[3], 2u);
+  decode_fifo(bytes);
+  EXPECT_TRUE(g_gxState.clipPlane);
+  EXPECT_TRUE(g_gxState.clipPlaneFade);
+  for (int i = 0; i < 4; ++i) EXPECT_FLOAT_EQ(g_gxState.clipPlaneEq[i], plane[i]);
+  GXSetClipPlane(GX_TRUE, plane);
+  decode_fifo(capture_fifo());
+  EXPECT_TRUE(g_gxState.clipPlane);
+  EXPECT_FALSE(g_gxState.clipPlaneFade);
+}
+TEST_F(GXFifoTest, DisablingClipPlaneAlsoDisablesFade) {
+  const f32 plane[4] = {1, 0, 0, 0};
+  GXSetClipPlaneFade(plane);
+  decode_fifo(capture_fifo());
+  GXSetClipPlane(GX_FALSE, nullptr);
+  decode_fifo(capture_fifo());
+  EXPECT_FALSE(g_gxState.clipPlane);
+  EXPECT_FALSE(g_gxState.clipPlaneFade);
+}

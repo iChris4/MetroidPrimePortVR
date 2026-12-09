@@ -44,8 +44,10 @@ CTransform4f VrHeadFacingTransform(const CTransform4f& cameraXf) noexcept;
 
 // The head's gaze in the world, as the eyes see it: from the head's position
 // (the game camera plus the head's offset from the tracking base) along its
-// forward, lean back included. False when not immersive or the head is unknown.
-bool VrHeadGaze(const CTransform4f& cameraXf, CVector3f& origin, CVector3f& direction) noexcept;
+// forward, lean back included. Optional up receives the same tracked rotation.
+// False when not immersive or the head is unknown.
+bool VrHeadGaze(const CTransform4f& cameraXf, CVector3f& origin, CVector3f& direction,
+                CVector3f* up = nullptr) noexcept;
 
 // The eyes' facing in the world, as VrHeadGaze sees it (lean back included),
 // kept upright: `cameraXf`'s rotation with the head's yaw and pitch composed
@@ -214,6 +216,9 @@ bool VrCannonTransform(const CStateManager& mgr, const CPlayer& player, const CT
                        CTransform4f& gunXf) noexcept;
 // Whether the last VrCannonTransform placed the cannon.
 bool VrCannonTracked() noexcept;
+// Physical non-weapon controller, using the same roomscale origin as the cannon.
+bool VrOffHandGrip(const CPlayer& player, const CTransform4f& cameraXf, CTransform4f& gripXf,
+                   bool& trigger, float& unitsPerMeter, CTransform4f* aimXf = nullptr) noexcept;
 // The gamepad's aim, for CPlayer::UpdateGunTransform when VrCannonTransform
 // did not place the cannon. The headset keeps the camera level and, through a
 // lock, on the heading the lock started from, and the cannon is placed from the

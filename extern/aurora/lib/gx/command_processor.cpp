@@ -2627,14 +2627,16 @@ void handle_aurora(ByteReader& reader) noexcept {
       g_gxState.dirty |= DirtyUniform;
     }
   } else if (subCmd == GX_AURORA_SET_CLIP_PLANE) {
-    const bool on = reader.read<u8>() != 0;
+    const u8 mode = reader.read<u8>();
+    const bool on = mode != 0, fade = mode == 2;
     Vec4<float> eq;
     eq.x() = reader.read<f32>();
     eq.y() = reader.read<f32>();
     eq.z() = reader.read<f32>();
     eq.w() = reader.read<f32>();
-    if (g_gxState.clipPlane != on) {
+    if (g_gxState.clipPlane != on || g_gxState.clipPlaneFade != fade) {
       g_gxState.clipPlane = on;
+      g_gxState.clipPlaneFade = fade;
       g_gxState.dirty |= DirtyPipeline;
     }
     if (g_gxState.clipPlaneEq != eq) {

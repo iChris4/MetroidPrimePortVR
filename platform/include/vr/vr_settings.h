@@ -179,6 +179,18 @@ struct PortVrSettings {
     // the headset runs; the lock-on, scan and grapple reticles stay, and the desktop always
     // draws it.
     bool crosshair = true;
+    // Experimental visual-only tracked built-in arm; grip/trigger curl its fingers.
+    bool offhand_arm = false;
+    bool offhand_diagnostics = false;
+    // Controller-local metres and model-local rotation degrees about the wrist.
+    float offhand_offset_x = -0.03f;
+    float offhand_offset_y = -0.025f;
+    float offhand_offset_z = 0.09f;
+    float offhand_pitch = 0.f;
+    float offhand_yaw = 180.f;
+    float offhand_roll = 0.f;
+    float offhand_shoulder_up = 0.035f; // height trim from the native body shoulder, metres
+
     // The scan visor window's zoom in the headset. The window copies the view
     // behind its centre and stretches it over its pane, which magnifies each
     // eye's view; off, the pane shows exactly the view behind it,

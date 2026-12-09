@@ -2,6 +2,7 @@
 #define _CPLAYERGUN
 #ifdef TARGET_PC
 #include "port_beam_recovery.h"
+#include "vr/vr_offhand.h"
 #endif
 
 #include "types.h"
@@ -518,6 +519,7 @@ private:
   void PortPrepareBeam(CPlayerState::EBeamId beam, CStateManager& mgr);
   float mPortBeamLoadWait = 0.f;
   PortBeamRecovery::Watch mPortBeamRecovery;
+  PortVr::OffhandArm mPortOffhandArm;
 public:
   void PortLogSwitchState(const char* label) const;
 private:
