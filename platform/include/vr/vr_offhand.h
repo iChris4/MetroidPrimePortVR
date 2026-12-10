@@ -3,6 +3,7 @@
 #include <memory>
 class CStateManager;
 class CActorLights;
+class CVector3f;
 namespace PortVr {
 class OffhandArm {
 public:
@@ -11,6 +12,7 @@ public:
   void Update(CStateManager& mgr, float dt);
   void Render(const CStateManager& mgr, const CActorLights* lights) const;
   bool Visible() const;
+  bool IndexTip(CVector3f& world) const;
 private:
   struct Impl;
   std::unique_ptr<Impl> state;

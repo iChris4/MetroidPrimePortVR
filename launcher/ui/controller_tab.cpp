@@ -52,8 +52,7 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Visor selection")));
-  ctx.Check(layout, QObject::tr("Off-hand visor wristband"), "vr_wrist_visor_enabled",
-            QObject::tr("Move the main controller near a visor icon on your off-hand wrist and press A or right trigger in right-hand mode, or X or left trigger in left-hand mode."));
+  layout->addWidget(ctx.Section(QObject::tr("Right-stick click: floating visor, map and pause panel")));
   ctx.Float(layout, QObject::tr("Head radius"), "vr_xr_dpad_head_radius");
   ctx.Float(layout, QObject::tr("Below head"), "vr_xr_dpad_head_y_below");
   ctx.Float(layout, QObject::tr("Stick deadzone"), "vr_xr_dpad_deadzone");

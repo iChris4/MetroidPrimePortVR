@@ -187,7 +187,7 @@ inline constexpr uint32_t kTabCount = 8;
 inline constexpr std::array<const char*, kTabCount> kTabLabels = {
     "LAYOUT", "CONFIG", "CALIBRATION", "CONTROL", "MOVEMENT", "TEXTURES", "STATES", "DEBUG"};
 inline constexpr uint32_t kCalibrationFirstPageItems = 12;
-inline constexpr uint32_t kCalibrationTotalItems = 25;
+inline constexpr uint32_t kCalibrationTotalItems = 26;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
 // The most rows a page of the port's tabs holds, as PrimedGun's longest page.
@@ -323,6 +323,7 @@ struct View {
 class Actions {
 public:
     virtual ~Actions() = default;
+    virtual void CalibrateHeight() {}
     // Writes the settings file now.
     virtual void SaveSettings() = 0;
     // Saves the settings and leaves the game the way closing its window does.
@@ -450,7 +451,6 @@ inline PortList PortItems(const View& view) {
     add(PortItem::MessageBoxInView);
     add(PortItem::FloatingHud);
     add(PortItem::Crosshair);
-    add(PortItem::WristVisor);
     add(PortItem::OffhandArm);
     add(PortItem::OffhandX);
     add(PortItem::OffhandY);
@@ -895,7 +895,7 @@ inline Row PortRow(const State& s, const PortVrSettings& v, const View& view, Po
     case PortItem::LookLockNoCameraTurn:
         return {"NO CAMERA TURN ON LOCK", OnOff(v.look_lock_no_camera_turn)};
     case PortItem::WristVisor:
-        return {"OFF-HAND VISOR WRISTBAND", OnOff(v.wrist_visor_enabled)};
+        return {"CANNON VISOR / MAP BUTTONS", OnOff(v.wrist_visor_enabled)};
     case PortItem::BeamWheelHighlight:
         return {"BEAM WHEEL HUD HIGHLIGHT", OnOff(v.beam_wheel_hud_highlight)};
     case PortItem::RoomScale:
@@ -1091,6 +1091,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"DETACH GAME MENU AND MAP", OnOff(v.game_menu_screen_enabled)});
         } else {
             rows.push_back({"X-RAY VISOR BLUR", OnOff(v.xray_blur_enabled)});
+            rows.push_back({"CALIBRATE HEIGHT NOW", "SET"});
         }
         break;
     case kControlTab:
@@ -1190,10 +1191,10 @@ inline void DrawLayoutTextPage(Pixels& pixels) {
 
     constexpr std::array<const char*, 6> left_rows = {
         "LEFT STICK - MOVE",          "Y BUTTON - START/PAUSE", "X BUTTON - MORPH BALL",
-        "LEFT STICK CLICK - VR SETTINGS", "LEFT GRIP - MAP",    "L TRIGGER - LOCK ON"};
+        "LEFT STICK CLICK - VR SETTINGS", "LEFT GRIP - POINT / TOUCH",    "L TRIGGER - LOCK ON"};
     constexpr std::array<const char*, 6> right_rows = {
         "RIGHT STICK - LOOK/JUMP",        "B BUTTON - BEAM SELECT", "A BUTTON - SELECT",
-        "RIGHT STICK CLICK - SET HEIGHT", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
+        "RIGHT STICK CLICK - QUICK PANEL", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
     for (int i = 0; i < 6; ++i) {
         const int y = 262 + i * 34;
         FillRect(pixels, width, height, left_x - 14, y - 8, 398, 26, row_color);
@@ -1877,6 +1878,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case 22:
             v.vr_menu_floating = !v.vr_menu_floating;
+            break;
+        case 25:
+            actions.CalibrateHeight();
             break;
         case 24:
             v.xray_blur_enabled = !v.xray_blur_enabled;

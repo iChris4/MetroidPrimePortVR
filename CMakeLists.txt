@@ -876,7 +876,7 @@ endif()
 if(MP_ENABLE_SMOKE_DRIVER)
     target_sources(metroid_prime_port PRIVATE platform/smoke.cpp)
     target_compile_definitions(mp_game PRIVATE MP_ENABLE_SMOKE_DRIVER)
-    set_property(SOURCE platform/vr/vr_offhand.cpp APPEND PROPERTY COMPILE_DEFINITIONS MP_ENABLE_SMOKE_DRIVER)
+    set_property(SOURCE platform/vr/vr_offhand.cpp platform/vr/vr_wrist_visor.cpp APPEND PROPERTY COMPILE_DEFINITIONS MP_ENABLE_SMOKE_DRIVER)
 endif()
 # aurora_core (webgpu/gpu.cpp) and aurora_gx reference each other; group them so
 # the linker rescans and resolves the cycle.

@@ -9,6 +9,8 @@ static void Check(bool good, const char* what) {
 int main() {
     using namespace PortVr;
     using namespace ControllerLayout;
+    Check(PortVrSettings{}.custom_map==0,"map is unbound by default");
+    Check(PortVrSettings{}.custom_height==21,"quick panel defaults to right-stick click");
     std::array<OpenXRControllerState, 2> hands{};
     // Independent thresholds must affect analog travel even if the runtime's click is already down.
     PortVrSettings sensitivity;

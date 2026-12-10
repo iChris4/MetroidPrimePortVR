@@ -74,6 +74,7 @@ void GoToArea(CWorld& world, int area) {
 // (PortSaveState, the overlay's States page) and the launcher's cannon slots.
 class GameActions final : public VrMenu::Actions {
 public:
+    void CalibrateHeight() override { OpenXRRequestRecenter(); }
     // Both wait for the settings the click changed to be stored (Flush).
     void SaveSettings() override { m_save = true; }
     void ExitGame() override {

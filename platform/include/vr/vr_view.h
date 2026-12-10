@@ -206,6 +206,8 @@ int VrBeamWheelHoverBeam() noexcept;
 // Uncalibrated tracking-space point to world space, shared by wrist UI geometry.
 CTransform4f VrTrackingToWorldTransform(const CPlayer& player, const CTransform4f& cameraXf) noexcept;
 void VrWristVisorDraw(const CStateManager& mgr) noexcept;
+bool VrQuickPanelUpdate(const CStateManager& mgr, bool open) noexcept;
+int VrQuickPanelHover(const CStateManager& mgr) noexcept;
 void VrWristCaptureModels(CGuiModel* const* icons, CGuiModel* const* frames) noexcept;
 void VrWristForgetModel(const CGuiModel* widget) noexcept;
 

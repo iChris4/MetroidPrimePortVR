@@ -112,4 +112,28 @@ int main() {
     t.Update(false, -1, true, 15, true);
     Check(t.Update(true, 0, true, 15, true).selected == -1, "held press cannot select on gameplay entry");
     Check(t.Update(false, 0, true, 15, true).hover == -1, "disabled wrist UI has no hover");
+    for (int slot=0;slot<6;++slot) {
+        Check(QuickPanel::Hover(QuickPanel::Centers[slot])==slot,"all six floating button centres are selectable");
+        auto far = QuickPanel::Centers[slot]; far[1]=.04f;
+        Check(QuickPanel::Hover(far)==-1,"finger must touch, not merely approach a button");
+    }
+    Check(QuickPanel::Hover({.05f,0.f,0.f})==-1,"button gaps do not activate neighbours");
+    QuickPanel::TouchTracker touch;
+    Check(touch.Update(true,true,0,63,true)==-1,"opening while touching does not activate");
+    touch.Update(true,true,-1,63,true);
+    Check(touch.Update(true,true,4,63,true)==4,"gripped pointing finger activates map on contact");
+    Check(touch.Update(true,true,4,63,true)==-1,"holding contact cannot repeat");
+    Check(touch.Update(true,true,5,63,true)==-1,"sliding directly between buttons cannot activate");
+    touch.Update(true,true,-1,63,true);
+    Check(touch.Update(true,true,5,63,true)==5,"lifting and touching activates pause");
+    touch.Update(true,false,-1,63,true);
+    Check(touch.Update(true,false,0,63,true)==-1,"ungripped hand cannot activate");
+    Check(touch.Update(true,true,0,63,true)==-1,"squeezing inside a button is not a fresh touch");
+    touch.Update(true,true,-1,63,true);
+    Check(touch.Update(true,true,2,1,true)==-1,"unowned visor stays locked");
+    touch.Update(true,true,-1,63,true);
+    Check(touch.Update(true,true,0,63,false)==-1,"busy visor cannot be changed");
+    touch.Update(false,true,-1,63,true);
+    Check(touch.Update(true,true,0,63,true)==-1,"closing or losing tracking disarms touch");
+
 }

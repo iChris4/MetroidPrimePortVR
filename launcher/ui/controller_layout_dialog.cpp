@@ -181,7 +181,7 @@ void ShowControllerLayout(TabContext& ctx) {
     const auto set = [&](const char* key, int value) { values[key] = value; };
     if (!ctx.model.Bool("vr_use_right_hand")) {
       for (const char* key : {"vr_custom_shoot", "vr_custom_lock", "vr_custom_missile", "vr_custom_map", "vr_custom_morph", "vr_custom_pause", "vr_custom_beam", "vr_custom_bomb", "vr_custom_unmorph"}) {
-        const int value = values.at(key); set(key, value <= 16 ? value + 16 : value - 16);
+        const int value = values.at(key); set(key, value == 0 ? 0 : value <= 16 ? value + 16 : value - 16);
       }
       set("vr_custom_visor_hand", 1);
     }
@@ -195,7 +195,7 @@ void ShowControllerLayout(TabContext& ctx) {
       set("vr_custom_height", profile == 2 ? 0 : 21);
     }
     if (profile == 4) {
-      set("vr_custom_morph", 33); set("vr_custom_unmorph", 33); set("vr_custom_pause", 6); set("vr_custom_menu_pause", 6); set("vr_custom_map", 16); set("vr_custom_missile", 32);
+      set("vr_custom_morph", 33); set("vr_custom_unmorph", 33); set("vr_custom_pause", 6); set("vr_custom_menu_pause", 6); set("vr_custom_map", 0); set("vr_custom_missile", 32);
       set("vr_custom_visor_mode", 2);
     }
     return values;

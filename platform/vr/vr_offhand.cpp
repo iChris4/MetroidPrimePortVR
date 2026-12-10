@@ -72,6 +72,21 @@ bool TestHand() {
 bool OffhandArm::Visible() const {
   return state->visible && (VrImmersive() || TestHand()) && GetVrSettings().offhand_arm;
 }
+bool OffhandArm::IndexTip(CVector3f& world) const {
+  if (!Visible() || !state->model) return false;
+  const auto& data = *state->model->AnimationData();
+  const auto& layout = *data.GetCharLayoutInfo();
+  const auto distal = layout.GetSegIdFromString(rstl::string_l("L_index_3"));
+  const auto middle = layout.GetSegIdFromString(rstl::string_l("L_index_2"));
+  const auto& pose = data.GetPose();
+  if (!layout.ContainsSegment(distal) || !layout.ContainsSegment(middle) ||
+      !pose.ContainsDataFor(distal) || !pose.ContainsDataFor(middle)) return false;
+  // Extend the distal knuckle along the authored finger, following the posed hand.
+  const auto end = pose.GetOffset(distal);
+  const auto tip = end + (end - pose.GetOffset(middle)) * .65f;
+  world = state->transform * (tip * kOffhandModelScale);
+  return true;
+}
 namespace {
 ArmIK::BodyReference NativeBodyReference(int suit) {
   ArmIK::BodyReference reference;

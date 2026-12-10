@@ -128,3 +128,32 @@ public:
     }
 };
 } // namespace PortVr::WristVisor
+
+// Floating quick panel. Coordinates are metres in its X/Z icon plane.
+namespace PortVr::QuickPanel {
+inline constexpr int MapSlot = 4, PauseSlot = 5;
+inline constexpr std::array<screen_math::Vec3, 6> Centers{{
+    {-0.10f, 0.f, 0.05f}, {0.f, 0.f, 0.05f}, {0.10f, 0.f, 0.05f},
+    {-0.10f, 0.f, -0.05f}, {0.f, 0.f, -0.05f}, {0.10f, 0.f, -0.05f}}};
+inline int Hover(const screen_math::Vec3& tip) {
+    for (int i = 0; i < 6; ++i)
+        if (std::fabs(tip[0] - Centers[i][0]) <= 0.035f &&
+            std::fabs(tip[2] - Centers[i][2]) <= 0.035f && tip[1] >= -0.012f && tip[1] <= 0.014f)
+            return i;
+    return -1;
+}
+// Arm only after the finger leaves the buttons. Holding contact, entering play,
+// or squeezing while already touching cannot cause an accidental/repeated press.
+class TouchTracker {
+    bool armed = false;
+public:
+    void Reset() { armed = false; }
+    int Update(bool active, bool pointing, int hover, unsigned owned, bool accepting) {
+        if (!active || !pointing) { Reset(); return -1; }
+        if (hover < 0) { armed = true; return -1; }
+        if (!armed) return -1;
+        armed = false;
+        return accepting && (owned & (1u << hover)) ? hover : -1;
+    }
+};
+}
