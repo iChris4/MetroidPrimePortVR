@@ -18,7 +18,7 @@ public:
   const rstl::optional_object< TCachedToken< CModel > >& GetModel() const { return xb8_model; }
   bool GetIsFinishedLoadingWidgetSpecific() const override;
 #ifdef TARGET_PC
-  void DrawWrist(const CTransform4f& transform, float alpha) const;
+  void DrawWrist(const CTransform4f& transform, float alpha, bool depthTest = false) const;
 #endif
   void Touch() const override;
   void Draw(const CGuiWidgetDrawParms& parms) const override;
@@ -30,7 +30,7 @@ public:
   FourCC GetWidgetTypeID() const;
 
 private:
-  void DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay) const;
+  void DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, bool depthTest = false) const;
 #ifdef TARGET_PC
   mutable float mPortHudDrawAlpha = 1.f;
 #endif

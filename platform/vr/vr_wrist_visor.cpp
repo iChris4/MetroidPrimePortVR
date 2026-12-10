@@ -61,7 +61,7 @@ void FlatStates() {
     CGraphics::SetTevOp(kTS_Stage0, CGraphics::kEnvPassthru);
     CGraphics::SetAlphaCompare(kAF_Always, 0, kAO_And, kAF_Always, 0);
     CGraphics::SetBlendMode(kBM_Blend, kBF_SrcAlpha, kBF_InvSrcAlpha, kLO_Clear);
-    CGraphics::SetDepthWriteMode(false, kE_LEqual, false);
+    CGraphics::SetDepthWriteMode(true, kE_LEqual, false);
 }
 // Use real thin quads for outlines and glyphs. Screen-expanded GX lines inherit
 // HUD line state and are unsafe for this close world-space stereo overlay.
@@ -80,13 +80,7 @@ void DrawButton(const CTransform4f& xf, bool hover, bool owned, int slot) {
         const CVector3f side(-delta.GetZ()*width/length,0.f,delta.GetX()*width/length);
         for (const auto& v : {a-side,b-side,b+side,a-side,b+side,a+side}) CGraphics::StreamVertex(v);
     };
-    CGraphics::StreamColor(hover ? 0x164660d8u:0x061c30c0u);
-    quad(-.035f,-.035f,.035f,.035f,.004f);
     CGraphics::StreamColor(!owned ? 0x30506070u:hover ? 0xffffffffu:0x60bfffffu);
-    quad(-.035f,-.035f,.035f,-.033f,0.f);
-    quad(-.035f,.033f,.035f,.035f,0.f);
-    quad(-.035f,-.033f,-.033f,.033f,0.f);
-    quad(.033f,-.033f,.035f,.033f,0.f);
     if (slot==QuickPanel::MapSlot) {
         const CVector3f map[] = {CVector3f(-.020f,-.002f,-.018f),CVector3f(-.007f,-.002f,-.012f),
             CVector3f(.007f,-.002f,-.018f),CVector3f(.020f,-.002f,-.012f),
@@ -179,8 +173,9 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
     const auto oldView = CGraphics::GetViewMatrix();
     const auto oldProjection = CGraphics::GetProjectionState();
     const float oldNear = CGraphics::GetDepthNear(), oldFar = CGraphics::GetDepthFar();
-    // Own the overlay's depth interval instead of inheriting the previous HUD pass.
-    CGraphics::SetDepthRange(0.f,1.f/512.f);
+    // The hands use the gun interval [1/32,1/8]. Draw behind their depth,
+    // never in the HUD interval, so neither visor icons nor glyphs cover them.
+    CGraphics::SetDepthRange(1.f/8.f,1.f);
     const auto& gameCamera = mgr.GetCameraManager()->GetCurrentCamera(mgr);
 #ifdef MP_ENABLE_SMOKE_DRIVER
     static bool logged = false;
@@ -206,22 +201,27 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
         const bool owned = i>=4 || (state.wrist_owned & (1u<<WristVisor::VisorForSlot[i]));
         const auto& center = QuickPanel::Centers[i];
         const auto button = s_panel * CTransform4f::Translate(center[0]*units,0.f,center[2]*units);
-        DrawButton(button*CTransform4f::Scale(units),state.wrist_hover==i,owned,i);
-        if (i>=4) continue;
-        const int visor = WristVisor::VisorForSlot[i];
-        auto* widget = s_widgets[0][visor];
-        auto* token = s_models[0][visor];
-        if (!widget || !token || !token->TryCache()) continue;
-        auto* model = token->GetObject();
-        if (!model || !model->IsLoaded(0)) continue;
-        const auto& bounds = model->GetBoundingBox();
-        const auto size = bounds.GetMaxPoint()-bounds.GetMinPoint();
-        const float extent = std::max(size.GetX(),size.GetZ());
-        if (extent < .00001f) continue;
-        const auto middle = (bounds.GetMinPoint()+bounds.GetMaxPoint())*.5f;
-        const float scale = .044f*units/extent*(state.wrist_hover==i ? 1.12f:1.f);
-        widget->DrawWrist(button*CTransform4f::Translate(0.f,-.002f*units,0.f)*
-            CTransform4f::Scale(scale)*CTransform4f::Translate(-middle),owned ? 1.f:.22f);
+        if (i>=4) DrawButton(button*CTransform4f::Scale(units),state.wrist_hover==i,owned,i);
+        const int visor = i<4 ? WristVisor::VisorForSlot[i] : 0;
+        // The same unflattened frame and icon models as the old wristband.
+        // Map and Pause share its frame, with distinct raised glyphs inside.
+        for (int layer=1;layer>=0;--layer) {
+            if (i>=4 && layer==0) continue;
+            auto* widget = s_widgets[layer][visor];
+            auto* token = s_models[layer][visor];
+            if (!widget || !token || !token->TryCache()) continue;
+            auto* model = token->GetObject();
+            if (!model || !model->IsLoaded(0)) continue;
+            const auto& bounds = model->GetBoundingBox();
+            const auto size = bounds.GetMaxPoint()-bounds.GetMinPoint();
+            const float extent = std::max(size.GetX(),size.GetZ());
+            if (extent<.00001f) continue;
+            const auto middle = (bounds.GetMinPoint()+bounds.GetMaxPoint())*.5f;
+            const float scale = (layer==0 ? .044f:.066f)*units/extent*
+                (state.wrist_hover==i ? 1.12f:1.f);
+            widget->DrawWrist(button*CTransform4f::Translate(0.f,layer==0 ? -.002f*units:0.f,0.f)*
+                CTransform4f::Scale(scale)*CTransform4f::Translate(-middle),owned ? 1.f:.22f,true);
+        }
     }
     CGraphics::SetModelMatrix(oldModel);
     CGraphics::SetViewPointMatrix(oldView);

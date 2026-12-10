@@ -4245,6 +4245,12 @@ void CStateManager::DrawWorld() const {
         sPortGunFirstHold = 3;
       }
 #endif
+#ifdef TARGET_PC
+      // Quick-panel geometry belongs behind the weapon and tracked hand. Draw
+      // before them (also for Scan's hidden cannon), and before the scan HUD's
+      // near-depth mask. Do not move this back into the finished HUD pass.
+      PortVr::VrWristVisorDraw(*this);
+#endif
       x84c_player->RenderGun(*this, x870_cameraManager->GetGlobalCameraTranslation(*this));
     }
 #ifdef TARGET_PC

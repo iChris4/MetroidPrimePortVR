@@ -73,7 +73,7 @@ void CGuiModel::Draw(const CGuiWidgetDrawParms& parms) const {
 }
 
 // Both the regular HUD and the wrist reuse this exact material/colour path.
-void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay) const {
+void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, bool depthTest) const {
     CModel* const model = xb8_model->GetObject();
     CColor col = GetModifiedColor().WithAlphaModulatedBy(parms.GetAlpha());
     GetParentFrame()->EnableLights(xcc_lightMask);
@@ -105,13 +105,13 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay) 
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(false, false) : flags);
+      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
       flags = CModelFlags::AdditiveRGB(col).DepthCompareUpdate((!overlay && GetIsAlwaysDepthRead()),
              (!overlay && GetIsAlwaysDepthWrite()));
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(false, false) : flags);
+      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
       doDraw = false;
       break;
     default:
@@ -123,7 +123,7 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay) 
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(false, false) : flags);
+      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
     }
 
     if (cullChanged) {
@@ -132,10 +132,10 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay) 
     GetParentFrame()->DisableLights();
 }
 #ifdef TARGET_PC
-void CGuiModel::DrawWrist(const CTransform4f& transform, float alpha) const {
+void CGuiModel::DrawWrist(const CTransform4f& transform, float alpha, bool depthTest) const {
   if (!xb8_model.valid() || !GetIsFinishedLoading() || !xb8_model->GetObject()) return;
   CGraphics::SetModelMatrix(transform);
-  DrawModelPasses(CGuiWidgetDrawParms(mPortHudDrawAlpha * alpha), true);
+  DrawModelPasses(CGuiWidgetDrawParms(mPortHudDrawAlpha * alpha), true, depthTest);
 }
 #endif
 

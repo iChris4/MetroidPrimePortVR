@@ -650,17 +650,18 @@ void PortSmokeVisor(CStateManager& mgr) {  static const bool enabled = port::Env
   }
   CPlayerState* ps = mgr.PlayerState();
   if (ps == nullptr) return;
-  // MP_SMOKE_VISOR=xray selects the X-ray visor; any other value, thermal.
+  // MP_SMOKE_VISOR=xray or scan; any other value selects Thermal.
   static const bool xray = std::strcmp(port::EnvString("MP_SMOKE_VISOR"), "xray") == 0;
-  const char* name = xray ? "x-ray" : "thermal";
+  static const bool scan = std::strcmp(port::EnvString("MP_SMOKE_VISOR"), "scan") == 0;
+  const char* name = scan ? "scan" : xray ? "x-ray" : "thermal";
   if (!sRequested) {
     if (++sTicks < 120) return;
     const CPlayerState::EItemType item =
-        xray ? CPlayerState::kIT_XRayVisor : CPlayerState::kIT_ThermalVisor;
+        scan ? CPlayerState::kIT_ScanVisor : xray ? CPlayerState::kIT_XRayVisor : CPlayerState::kIT_ThermalVisor;
     ps->SetPowerUp(item, 1);
     ps->SetPickup(item, 1);
     PortLog::Write("[visor-smoke] switching to the %s visor\n", name);
-    ps->StartTransitionToVisor(xray ? CPlayerState::kPV_XRay : CPlayerState::kPV_Thermal);
+    ps->StartTransitionToVisor(scan ? CPlayerState::kPV_Scan : xray ? CPlayerState::kPV_XRay : CPlayerState::kPV_Thermal);
     sRequested = true;
     return;
   }

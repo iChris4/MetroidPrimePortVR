@@ -3161,6 +3161,11 @@ void CPlayer::RenderGun(const CStateManager& mgr, const CVector3f& pos) const {
        (x2f8_morphBallState == kMS_Morphing && x498_gunHolsterState == kGH_Holstering))) {
     x490_gun->Render(mgr, pos, CModelFlags::AlphaBlended(x494_gunAlpha));
   }
+#ifdef TARGET_PC
+  else if (tmp && x2f4_cameraState==kCS_FirstPerson && x2f8_morphBallState==kMS_Unmorphed) {
+    x490_gun->PortRenderOffhand(mgr);
+  }
+#endif
 }
 
 bool CPlayer::GetCombatMode() const {

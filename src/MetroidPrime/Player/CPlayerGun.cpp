@@ -1065,13 +1065,36 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 
   CGraphics::SetViewPointMatrix(worldView);
 #ifdef TARGET_PC
-  mPortOffhandArm.Render(mgr, &x0_lights);
+  PortRenderOffhand(mgr);
 #endif
   RenderEnergyDrainEffects(mgr);
 
   CGraphics::SetDepthRange(kDepthWorld, kDepthFar);
   CGraphics::SetProjectionState(projState);
 }
+
+#ifdef TARGET_PC
+void CPlayerGun::PortRenderOffhand(const CStateManager& mgr) const {
+  // Scan Visor hides the cannon, but must not hide the independently tracked hand.
+  const auto projection = CGraphics::GetProjectionState();
+  const float nearDepth = CGraphics::GetDepthNear(), farDepth = CGraphics::GetDepthFar();
+  const auto& camera = mgr.GetCameraManager()->GetCurrentCamera(mgr);
+  CGraphics::SetPerspective(camera.GetRenderFov(),camera.GetAspectRatio(),
+      camera.GetNearClipDistance(),camera.GetFarClipDistance());
+  CGraphics::SetDepthRange(kDepthGun,kDepthWorld);
+  mPortOffhandArm.Render(mgr,&x0_lights);
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  static bool scanReported = false;
+  if (!scanReported && port::EnvFlag("MP_SMOKE_OFFHAND") && mPortOffhandArm.Visible() &&
+      mgr.GetPlayerState()->GetActiveVisor(mgr)==CPlayerState::kPV_Scan) {
+    PortLog::Write("[vr] scan off-hand render test: tracked arm drawn with cannon hidden\n");
+    scanReported = true;
+  }
+#endif
+  CGraphics::SetDepthRange(nearDepth,farDepth);
+  CGraphics::SetProjectionState(projection);
+}
+#endif
 
 void CPlayerGun::GetLctrWithShake(CTransform4f& xfOut, const CModelData& modelData,
                                   const rstl::string& locatorName, bool shake, bool dynamic) {
