@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include "port_log.h"
 #ifdef MP_ENABLE_SMOKE_DRIVER
 #include "port_env.h"
 #endif
@@ -50,7 +51,7 @@ void VrWristForgetModel(const CGuiModel* widget) noexcept {
 namespace {
 CTransform4f s_panel = CTransform4f::Identity();
 screen_math::Pose s_follow;
-bool s_panelValid = false;
+bool s_panelValid = false, s_panelReported = false;
 float s_units = 1.f;
 std::chrono::steady_clock::time_point s_followTime;
 void FlatStates() {
@@ -62,40 +63,40 @@ void FlatStates() {
     CGraphics::SetBlendMode(kBM_Blend, kBF_SrcAlpha, kBF_InvSrcAlpha, kLO_Clear);
     CGraphics::SetDepthWriteMode(false, kE_LEqual, false);
 }
+// Use real thin quads for outlines and glyphs. Screen-expanded GX lines inherit
+// HUD line state and are unsafe for this close world-space stereo overlay.
 void DrawButton(const CTransform4f& xf, bool hover, bool owned, int slot) {
     CGraphics::SetModelMatrix(xf);
     FlatStates();
-    CGraphics::StreamBegin(kP_TriangleStrip);
-    CGraphics::StreamColor(hover ? 0x164660d8u : 0x061c30c0u);
-    CGraphics::StreamVertex(CVector3f(-.035f, .004f, -.035f));
-    CGraphics::StreamVertex(CVector3f(.035f, .004f, -.035f));
-    CGraphics::StreamVertex(CVector3f(-.035f, .004f, .035f));
-    CGraphics::StreamVertex(CVector3f(.035f, .004f, .035f));
-    CGraphics::StreamEnd();
-    const CVector3f corners[] = {CVector3f(-.035f,0.f,-.035f),CVector3f(.035f,0.f,-.035f),
-        CVector3f(.035f,0.f,.035f),CVector3f(-.035f,0.f,.035f)};
-    CGraphics::StreamBegin(kP_Lines);
-    CGraphics::StreamColor(!owned ? 0x30506070u : hover ? 0xffffffffu : 0x60bfffffu);
-    for (int i = 0; i < 4; ++i) {
-        CGraphics::StreamVertex(corners[i]); CGraphics::StreamVertex(corners[(i+1)%4]);
-        CGraphics::StreamVertex(corners[i]);
-        CGraphics::StreamVertex(corners[i] + CVector3f(0.f,.004f,0.f));
-    }
-    if (slot == QuickPanel::MapSlot) {
+    CGraphics::StreamBegin(kP_Triangles);
+    const auto quad = [](float x0,float z0,float x1,float z1,float y) {
+        const CVector3f a(x0,y,z0), b(x1,y,z0), c(x1,y,z1), d(x0,y,z1);
+        for (const auto& v : {a,b,c,a,c,d}) CGraphics::StreamVertex(v);
+    };
+    const auto segment = [](const CVector3f& a,const CVector3f& b,float width) {
+        const auto delta = b-a;
+        const float length = std::sqrt(delta.GetX()*delta.GetX()+delta.GetZ()*delta.GetZ());
+        if (length < .00001f) return;
+        const CVector3f side(-delta.GetZ()*width/length,0.f,delta.GetX()*width/length);
+        for (const auto& v : {a-side,b-side,b+side,a-side,b+side,a+side}) CGraphics::StreamVertex(v);
+    };
+    CGraphics::StreamColor(hover ? 0x164660d8u:0x061c30c0u);
+    quad(-.035f,-.035f,.035f,.035f,.004f);
+    CGraphics::StreamColor(!owned ? 0x30506070u:hover ? 0xffffffffu:0x60bfffffu);
+    quad(-.035f,-.035f,.035f,-.033f,0.f);
+    quad(-.035f,.033f,.035f,.035f,0.f);
+    quad(-.035f,-.033f,-.033f,.033f,0.f);
+    quad(.033f,-.033f,.035f,.033f,0.f);
+    if (slot==QuickPanel::MapSlot) {
         const CVector3f map[] = {CVector3f(-.020f,-.002f,-.018f),CVector3f(-.007f,-.002f,-.012f),
             CVector3f(.007f,-.002f,-.018f),CVector3f(.020f,-.002f,-.012f),
             CVector3f(.020f,-.002f,.018f),CVector3f(.007f,-.002f,.012f),
             CVector3f(-.007f,-.002f,.018f),CVector3f(-.020f,-.002f,.012f)};
-        for (int i=0;i<8;++i) {
-            CGraphics::StreamVertex(map[i]); CGraphics::StreamVertex(map[(i+1)%8]);
-        }
-        CGraphics::StreamVertex(map[1]); CGraphics::StreamVertex(map[6]);
-        CGraphics::StreamVertex(map[2]); CGraphics::StreamVertex(map[5]);
-    } else if (slot == QuickPanel::PauseSlot) {
-        for (float x : {-.012f,.012f}) {
-            CGraphics::StreamVertex(CVector3f(x,-.002f,-.020f));
-            CGraphics::StreamVertex(CVector3f(x,-.002f,.020f));
-        }
+        for (int i=0;i<8;++i) segment(map[i],map[(i+1)%8],.0008f);
+        segment(map[1],map[6],.0008f); segment(map[2],map[5],.0008f);
+    } else if (slot==QuickPanel::PauseSlot) {
+        quad(-.016f,-.020f,-.009f,.020f,-.002f);
+        quad(.009f,-.020f,.016f,.020f,-.002f);
     }
     CGraphics::StreamEnd();
 }
@@ -106,6 +107,7 @@ bool VrQuickPanelUpdate(const CStateManager& mgr, bool open) noexcept {
     if (!open || !VrImmersive() || !snapshot.runtime_active || !snapshot.head_pose.valid ||
         !mgr.GetPlayer() || !mgr.GetCameraManager() || !screen_math::NormalizePose(head)) {
         s_panelValid = false;
+        s_panelReported = false;
         return false;
     }
     const auto now = std::chrono::steady_clock::now();
@@ -176,6 +178,9 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
     const auto oldModel = CGraphics::GetModelMatrix();
     const auto oldView = CGraphics::GetViewMatrix();
     const auto oldProjection = CGraphics::GetProjectionState();
+    const float oldNear = CGraphics::GetDepthNear(), oldFar = CGraphics::GetDepthFar();
+    // Own the overlay's depth interval instead of inheriting the previous HUD pass.
+    CGraphics::SetDepthRange(0.f,1.f/512.f);
     const auto& gameCamera = mgr.GetCameraManager()->GetCurrentCamera(mgr);
 #ifdef MP_ENABLE_SMOKE_DRIVER
     static bool logged = false;
@@ -189,6 +194,12 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
         gameCamera.GetNearClipDistance(),gameCamera.GetFarClipDistance());
     CGraphics::SetViewPointMatrix(VrRoomScaleCameraTransform(
         mgr.GetCameraManager()->GetSimulationCameraTransform(mgr)));
+    if (!s_panelReported) {
+        const auto relative = CGraphics::GetViewMatrix().GetQuickInverse()*s_panel;
+        PortLog::Write("[quick-panel] drawing: units %.3f, camera-relative centre %.3f %.3f %.3f, hover %d\n",
+            units,relative.Get03(),relative.Get13(),relative.Get23(),state.wrist_hover);
+        s_panelReported = true;
+    }
     CGraphics::SetFog(kRFM_None,0.f,1.f,CColor::Black());
     CGraphics::SetCullMode(kCM_None);
     for (int i=0;i<6;++i) {
@@ -215,6 +226,7 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
     CGraphics::SetModelMatrix(oldModel);
     CGraphics::SetViewPointMatrix(oldView);
     CGraphics::SetProjectionState(oldProjection);
+    CGraphics::SetDepthRange(oldNear,oldFar);
     CGraphics::SetDepthWriteMode(true,kE_LEqual,true);
     CGraphics::SetCullMode(kCM_Front);
 }

@@ -544,9 +544,6 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
 #ifdef TARGET_PC
     drawsHud = drawsSince();
     AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_WORLD);
-    // Match HUD ordering: visor palettes/blur have finished. Keep world-space
-    // tracking, but do not feed the wrist through the scene's visor filters.
-    PortVr::VrWristVisorDraw(mgr);
 #endif
   }
 
@@ -891,6 +888,12 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
       CGraphics::StreamEnd();
     }
   }
+#ifdef TARGET_PC
+  // Keep the quick panel out of the game's visor and pause-blur filter chain.
+  // It is a world-space stereo overlay, drawn only after the entire GUI finishes.
+  AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_WORLD);
+  PortVr::VrWristVisorDraw(mgr);
+#endif
 }
 
 void CInGameGuiManager::PreDraw(CStateManager& mgr, bool isCameraActive) {

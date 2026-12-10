@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "vr/vr_pad.h"
+#include "port_log.h"
 
 #include "vr/openxr_controller_snapshot.h"
 #include "vr/openxr_integration.h"
@@ -467,7 +468,10 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         ? ControllerLayout::Pressed(snapshot.controllers, settings.custom_height, ControllerLayout::Thresholds(settings))
         : snapshot.controllers[1].connected && snapshot.controllers[1].thumbstick_click;
     if (!gameplay || !VrImmersive()) g_quickOpen = false;
-    else if (quickPressed && !g_quickWasPressed) g_quickOpen = !g_quickOpen;
+    else if (quickPressed && !g_quickWasPressed) {
+        g_quickOpen = !g_quickOpen;
+        PortLog::Write("[quick-panel] %s by stick click\n",g_quickOpen ? "opened":"closed");
+    }
     g_quickWasPressed = quickPressed;
     const bool wristActive = mgr && VrQuickPanelUpdate(*mgr, g_quickOpen);
     const bool panelWasOpen = wristActive;
@@ -487,7 +491,10 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     if (selected == QuickPanel::MapSlot) g_quickMapUntil = NowSeconds() + .65;
     else if (selected == QuickPanel::PauseSlot) g_quickPauseUntil = NowSeconds() + .65;
     else if (selected >= 0) g_wristRequests.Submit(WristVisor::VisorForSlot[selected], NowSeconds());
-    if (selected >= 0) g_quickOpen = false;
+    if (selected >= 0) {
+        PortLog::Write("[quick-panel] selected slot %d\n",selected);
+        g_quickOpen = false;
+    }
     // Contact owns the pointing hand, including explicitly mapped grip actions.
     if (wristActive && pointing && wristHover >= 0) {
         auto& hand = snapshot.controllers[1u - weapon_hand];
@@ -607,14 +614,8 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         if (bound(settings.custom_visor_left)) pad.button |= PAD_BUTTON_LEFT;
         if (bound(settings.custom_visor_right)) pad.button |= PAD_BUTTON_RIGHT;
     }
-    if (panelWasOpen) {
-        pad = {};
-        pad.err = PAD_ERR_NONE;
-        g_move = {};
-        g_snap_pending = 0.f;
-        turnSpeedScale = 0.f;
-        g_wheel = {};
-    }
+    // A quick-action overlay must never lock the game if its graphics or tracking
+    // are unavailable. Only a finger contacting a button consumes off-hand input.
     if (gameplay && NowSeconds() < g_quickMapUntil) pad.button |= PAD_TRIGGER_Z;
     if (gameplay && NowSeconds() < g_quickPauseUntil) pad.button |= PAD_BUTTON_START;
     PADSetVirtualExclusive(0, settings.custom_layout_enabled);
