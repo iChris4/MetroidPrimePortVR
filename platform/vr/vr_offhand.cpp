@@ -21,6 +21,7 @@
 #include "Kyoto/CSimplePool.hpp"
 #include "Kyoto/Graphics/CGraphics.hpp"
 #include "Kyoto/Graphics/CModelFlags.hpp"
+#include "Kyoto/Graphics/CCubeModel.hpp"
 #include "Kyoto/Math/CRelAngle.hpp"
 #include "MetroidPrime/CAnimData.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
@@ -724,8 +725,22 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
 #endif
   ModelMirrorScope mirror(state->mirrored);
   const auto visor = mgr.GetPlayerState()->GetCurrentVisor();
-  const auto flags =
-      visor == CPlayerState::kPV_XRay ? CModelFlags::AlphaBlended(.25f) : CModelFlags::Normal();
+  const bool thermal=visor==CPlayerState::kPV_Thermal;
+  const bool xray=visor==CPlayerState::kPV_XRay;
+  const CColor xrayColor(.18f,.48f,1.f,.65f);
+  const auto flags=xray ? CModelFlags::AlphaBlended(xrayColor) : CModelFlags::Normal();
+  const auto drawArm=[&](const CModelFlags& pass) {
+    if (thermal) {
+      bool previous; float x,y;
+      CCubeModel::PortGetThermalOverride(previous,x,y);
+      CCubeModel::PortSetThermalOverride(1.f,.2509804f);
+      state->model->RenderThermal(state->transform,CColor::White(),
+          CColor(uchar(0x40),uchar(0x40),uchar(0x40),uchar(0x40)),pass);
+      CCubeModel::PortRestoreThermalOverride(previous,x,y);
+    } else if (xray) {
+      state->model->FlatDraw(CModelData::kWM_Normal,state->transform,false,pass);
+    } else state->model->Render(mgr,state->transform,lights,pass);
+  };
   const CTransform4f previousView = CGraphics::GetViewMatrix();
   CGraphics::SetViewPointMatrix(state->simulationView);
   auto& anim = *state->model->AnimationData();
@@ -788,11 +803,11 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
                             CVector3f::Dot(normal, view.GetTranslation() - start)};
   f32 opaquePlane[4] = {fadePlane[0], fadePlane[1], fadePlane[2], fadePlane[3] - 1.f};
   GXSetClipPlane(GX_TRUE, opaquePlane);
-  state->model->Render(mgr, state->transform, lights, flags);
+  drawArm(flags);
   GXSetClipPlaneFade(fadePlane);
-  const auto fadeFlags = CModelFlags::AlphaBlendedDepthCompareUpdate(
-      visor == CPlayerState::kPV_XRay ? .25f : 1.f, true, false);
-  state->model->Render(mgr, state->transform, lights, fadeFlags);
+  const auto fadeFlags=CModelFlags::AlphaBlendedDepthCompareUpdate(
+      xray ? xrayColor : CColor::White(),true,false);
+  drawArm(fadeFlags);
   anim.PortSetRenderPoseOverride(nullptr);
   GXSetClipPlane(GX_FALSE, nullptr);
   if (state->trace.IsOpen() && state->trace.lastRenderSequence != state->trace.poseSequence) {

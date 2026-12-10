@@ -73,9 +73,9 @@ void CGuiModel::Draw(const CGuiWidgetDrawParms& parms) const {
 }
 
 // Both the regular HUD and the wrist reuse this exact material/colour path.
-void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, bool depthTest) const {
+void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, bool depthTest, const CColor* colorOverride) const {
     CModel* const model = xb8_model->GetObject();
-    CColor col = GetModifiedColor().WithAlphaModulatedBy(parms.GetAlpha());
+    CColor col = (colorOverride ? *colorOverride : GetModifiedColor()).WithAlphaModulatedBy(parms.GetAlpha());
     GetParentFrame()->EnableLights(xcc_lightMask);
 
     const bool cullChanged = GetIsBackfaceCullingOn();
@@ -132,10 +132,10 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, 
     GetParentFrame()->DisableLights();
 }
 #ifdef TARGET_PC
-void CGuiModel::DrawWrist(const CTransform4f& transform, float alpha, bool depthTest) const {
+void CGuiModel::DrawWrist(const CTransform4f& transform, float alpha, bool depthTest, const CColor* colorOverride) const {
   if (!xb8_model.valid() || !GetIsFinishedLoading() || !xb8_model->GetObject()) return;
   CGraphics::SetModelMatrix(transform);
-  DrawModelPasses(CGuiWidgetDrawParms(mPortHudDrawAlpha * alpha), true, depthTest);
+  DrawModelPasses(CGuiWidgetDrawParms((colorOverride ? 1.f : mPortHudDrawAlpha) * alpha), true, depthTest, colorOverride);
 }
 #endif
 

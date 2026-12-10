@@ -706,6 +706,13 @@ CTransform4f VrTrackingToWorldTransform(const CPlayer& player, const CTransform4
                         x.GetZ(), y.GetZ(), z.GetZ(), origin.GetZ());
 }
 
+CTransform4f VrHeadFollowingTrackingToWorld(const CPlayer& player, const CTransform4f& camera) noexcept {
+    const auto tracking=VrTrackingToWorldTransform(player,camera);
+    const auto yaw=BodyYaw(camera).BuildTransform4f();
+    return CTransform4f::Translate(camera.GetTranslation())*camera.GetRotation()*yaw.GetQuickInverse()*
+        CTransform4f::Translate(-player.GetEyePosition())*tracking;
+}
+
 namespace {
 bool TrackedCannonPose(const CPlayer& player, const CTransform4f& cameraXf,
                        const PortVrSettings& settings, CVector3f& worldPosition,

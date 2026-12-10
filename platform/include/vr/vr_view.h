@@ -205,6 +205,9 @@ int VrBeamWheelHoverBeam() noexcept;
 
 // Uncalibrated tracking-space point to world space, shared by wrist UI geometry.
 CTransform4f VrTrackingToWorldTransform(const CPlayer& player, const CTransform4f& cameraXf) noexcept;
+// Tracking frame for head-following UI: uses the same tick and complete camera
+// basis as drawing, cancelling game locomotion bob without smoothing the world.
+CTransform4f VrHeadFollowingTrackingToWorld(const CPlayer& player, const CTransform4f& camera) noexcept;
 void VrWristVisorDraw(const CStateManager& mgr) noexcept;
 bool VrLateScanViewmodels(const CStateManager& mgr) noexcept;
 bool VrQuickPanelUpdate(const CStateManager& mgr, bool open) noexcept;

@@ -7,6 +7,8 @@
 #include "Kyoto/Graphics/CGraphics.hpp"
 #include "Kyoto/Graphics/CModel.hpp"
 #include "Kyoto/Graphics/CModelFlags.hpp"
+#include "Kyoto/Graphics/CTexture.hpp"
+#include "MetaRender/CCubeRenderer.hpp"
 #include "Kyoto/Math/CQuaternion.hpp"
 #include "MetroidPrime/CStateManager.hpp"
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
@@ -64,41 +66,82 @@ void FlatStates() {
     CGraphics::SetBlendMode(kBM_Blend, kBF_SrcAlpha, kBF_InvSrcAlpha, kLO_Clear);
     CGraphics::SetDepthWriteMode(true, kE_LEqual, false);
 }
-// Use real thin quads for outlines and glyphs. Screen-expanded GX lines inherit
-// HUD line state and are unsafe for this close world-space stereo overlay.
-void DrawButton(const CTransform4f& xf, bool hover, bool owned, int slot) {
+// Rasterize at the original HUD icon resolution, then use the same linear
+// texture filtering. Thin vector strokes looked much sharper than retail icons.
+// Process-lifetime HUD assets, like s_models: no game-heap teardown after GX exits.
+CTexture* s_glyphs[2]{};
+CTexture& GlyphTexture(int slot) {
+    int width=32,height=32;
+    if (s_models[0][0] && s_models[0][0]->TryCache()) {
+        uint sourceId=0;
+        if (const auto* source=s_models[0][0]->GetObject()->PortFirstTexture(&sourceId)) {
+            width=source->GetWidth(); height=source->GetHeight();
+        }
+    }
+    width=std::clamp((width+3)&~3,8,128); height=std::clamp((height+3)&~3,8,128);
+    auto& texture=s_glyphs[slot-QuickPanel::MapSlot];
+    if (texture && texture->GetWidth()==width && texture->GetHeight()==height) return *texture;
+    delete texture;
+    texture=new CTexture(kTF_IA8,short(width),short(height),1);
+    auto* pixels=static_cast<unsigned char*>(texture->GetBitMapData(0));
+    const auto segment=[](float x,float y,float ax,float ay,float bx,float by) {
+        const float dx=bx-ax,dy=by-ay;
+        const float t=std::clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0.f,1.f);
+        return std::hypot(x-ax-t*dx,y-ay-t*dy)<.032f;
+    };
+    for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+        int coverage=0;
+        for (int sy=0;sy<4;++sy) for (int sx=0;sx<4;++sx) {
+            const float u=(x+(sx+.5f)/4.f)/width, v=(y+(sy+.5f)/4.f)/height;
+            bool ink=false;
+            if (slot==QuickPanel::PauseSlot) {
+                ink=v>.14f && v<.86f && ((u>.22f && u<.37f)||(u>.63f && u<.78f));
+            } else {
+                constexpr float points[8][2]={{.12f,.18f},{.37f,.26f},{.63f,.14f},{.88f,.22f},
+                    {.88f,.82f},{.63f,.74f},{.37f,.86f},{.12f,.78f}};
+                for (int i=0;i<8;++i) ink=ink||segment(u,v,points[i][0],points[i][1],points[(i+1)%8][0],points[(i+1)%8][1]);
+                ink=ink||segment(u,v,.37f,.26f,.37f,.86f)||segment(u,v,.63f,.14f,.63f,.74f);
+            }
+            coverage+=ink;
+        }
+        const int texel=((y/4)*(width/4)+x/4)*16+(y%4)*4+x%4;
+        pixels[texel*2]=static_cast<unsigned char>(coverage*255/16); // IA8: alpha, intensity
+        pixels[texel*2+1]=255;
+    }
+    texture->UnLock();
+    PortLog::Write("[quick-panel] %s icon: %dx%d, matching HUD resolution\n",slot==4?"map":"pause",width,height);
+    return *texture;
+}
+void DrawButton(const CTransform4f& xf, bool /*hover*/, bool owned, int slot) {
     CGraphics::SetModelMatrix(xf);
     FlatStates();
+    GlyphTexture(slot).Load(GX_TEXMAP0,CTexture::kCM_Clamp);
+    CGraphics::SetTevOp(kTS_Stage0,CGraphics::kEnvModulate);
+    const auto tint=gpTweakGuiColors->GetVisorMenuTextOutline();
     CGraphics::StreamBegin(kP_Triangles);
-    const auto quad = [](float x0,float z0,float x1,float z1,float y) {
-        const CVector3f a(x0,y,z0), b(x1,y,z0), c(x1,y,z1), d(x0,y,z1);
-        for (const auto& v : {a,b,c,a,c,d}) CGraphics::StreamVertex(v);
-    };
-    const auto segment = [](const CVector3f& a,const CVector3f& b,float width) {
-        const auto delta = b-a;
-        const float length = std::sqrt(delta.GetX()*delta.GetX()+delta.GetZ()*delta.GetZ());
-        if (length < .00001f) return;
-        const CVector3f side(-delta.GetZ()*width/length,0.f,delta.GetX()*width/length);
-        for (const auto& v : {a-side,b-side,b+side,a-side,b+side,a+side}) CGraphics::StreamVertex(v);
-    };
-    // Visor CMDLs contain a dark foreground texture, whereas these two glyphs
-    // are geometry. Use the HUD's dark outline colour rather than its bright
-    // material multiplier (which would make the untextured glyphs white).
-    const auto tint = gpTweakGuiColors->GetVisorMenuTextOutline();
-    CGraphics::StreamColor(tint.WithAlphaModulatedBy(owned ? 1.f:.22f));
-    if (slot==QuickPanel::MapSlot) {
-        const CVector3f map[] = {CVector3f(-.020f,-.002f,-.018f),CVector3f(-.007f,-.002f,-.012f),
-            CVector3f(.007f,-.002f,-.018f),CVector3f(.020f,-.002f,-.012f),
-            CVector3f(.020f,-.002f,.018f),CVector3f(.007f,-.002f,.012f),
-            CVector3f(-.007f,-.002f,.018f),CVector3f(-.020f,-.002f,.012f)};
-        for (int i=0;i<8;++i) segment(map[i],map[(i+1)%8],.0008f);
-        segment(map[1],map[6],.0008f); segment(map[2],map[5],.0008f);
-    } else if (slot==QuickPanel::PauseSlot) {
-        quad(-.016f,-.020f,-.009f,.020f,-.002f);
-        quad(.009f,-.020f,.016f,.020f,-.002f);
+    // Retail icon foregrounds blend softly into their pale-blue backing.
+    CGraphics::StreamColor(tint.WithAlphaOf(owned?.72f:.22f));
+    constexpr float vertices[6][4]={{-.022f,-.022f,0.f,1.f},{.022f,-.022f,1.f,1.f},
+        {.022f,.022f,1.f,0.f},{-.022f,-.022f,0.f,1.f},{.022f,.022f,1.f,0.f},{-.022f,.022f,0.f,0.f}};
+    for (const auto& v:vertices) {
+        CGraphics::StreamTexcoord(v[2],v[3]);
+        CGraphics::StreamVertex(CVector3f(v[0],-.002f,v[1]));
     }
     CGraphics::StreamEnd();
 }
+void RefreshPanelWorld(const CStateManager& mgr) {
+    auto tracking=CQuaternion(s_follow.orientation[3],s_follow.orientation[0],
+        s_follow.orientation[1],s_follow.orientation[2]).BuildTransform4f();
+    tracking.SetTranslation(CVector3f(s_follow.position[0],s_follow.position[1],s_follow.position[2]));
+    const auto camera=mgr.GetCameraManager()->GetSimulationCameraTransform(mgr);
+    const auto trackingWorld=VrHeadFollowingTrackingToWorld(*mgr.GetPlayer(),camera);
+    s_panel=trackingWorld*tracking*
+        CTransform4f::Translate(0.f,-.08f,-.5f)*CTransform4f::RotateX(CRelAngle::FromDegrees(-90.f));
+    s_units=s_panel.GetRight().Magnitude();
+    if (!(s_units>.0001f)) { s_panelValid=false; return; }
+    s_panel=s_panel*CTransform4f::Scale(1.f/s_units);
+}
+
 }
 bool VrLateScanViewmodels(const CStateManager& mgr) noexcept {
     bool enabled = VrImmersive();
@@ -133,18 +176,8 @@ bool VrQuickPanelUpdate(const CStateManager& mgr, bool open) noexcept {
         for (int i=0;i<4;++i) s_follow.orientation[i] += t*((dot<0.f ? -1.f:1.f)*head.orientation[i]-s_follow.orientation[i]);
         screen_math::NormalizePose(s_follow);
     }
-    auto tracking = CQuaternion(s_follow.orientation[3],s_follow.orientation[0],
-        s_follow.orientation[1],s_follow.orientation[2]).BuildTransform4f();
-    tracking.SetTranslation(CVector3f(s_follow.position[0],s_follow.position[1],s_follow.position[2]));
-    const auto camera = mgr.GetCameraManager()->GetSimulationCameraTransform(mgr);
-    s_panel = VrTrackingToWorldTransform(*mgr.GetPlayer(),camera) * tracking *
-        CTransform4f::Translate(0.f,-.08f,-.5f) *
-        CTransform4f::RotateX(CRelAngle::FromDegrees(-90.f));
-    // TrackingToWorld carries the world scale. Store a rigid panel frame so its
-    // inverse and hit distances agree at every world scale (including Quest).
-    s_units = s_panel.GetRight().Magnitude();
-    if (!(s_units > .0001f)) { s_panelValid = false; return false; }
-    s_panel = s_panel * CTransform4f::Scale(1.f/s_units);
+    RefreshPanelWorld(mgr);
+    if (!(s_units>.0001f)) return false;
     s_panelValid = true;
     return true;
 }
@@ -178,6 +211,14 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
         s_units = GetVrSettings().world_scale;
         s_panel = mgr.GetCameraManager()->GetSimulationCameraTransform(mgr) *
             CTransform4f::Translate(0.f,.5f*s_units,-.08f*s_units);
+        if (port::EnvFlag("MP_SMOKE_QUICK_PANEL_MOTION")) {
+            s_follow={};
+            RefreshPanelWorld(mgr);
+            if (mgr.GetUpdateFrameIndex()%60==0) {
+                const auto local=mgr.GetCameraManager()->GetSimulationCameraTransform(mgr).GetQuickInverse()*s_panel;
+                PortLog::Write("[quick-panel-motion] tick %u relative %.6f %.6f %.6f\n",mgr.GetUpdateFrameIndex(),local.Get03(),local.Get13(),local.Get23());
+            }
+        }
         s_panelValid = state.wrist_visible = true;
         state.wrist_owned = 15;
         state.wrist_hover = 4;
@@ -185,6 +226,11 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
 #endif
     if ((!VrImmersive() && !synthetic) || !s_panelValid || !state.wrist_visible ||
         !mgr.GetPlayer() || !mgr.GetCameraManager()) return;
+    // Pad input runs before simulation advances. Rebase the tracking-space
+    // panel against this draw's simulation camera, just like the tracked hands.
+    // Never interpolate world locomotion into a head-following UI transform.
+    if (!synthetic) RefreshPanelWorld(mgr);
+    if (!s_panelValid) return;
     const float units = s_units;
     const auto oldModel = CGraphics::GetModelMatrix();
     const auto oldView = CGraphics::GetViewMatrix();
@@ -218,7 +264,6 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
         const bool owned = i>=4 || (state.wrist_owned & (1u<<WristVisor::VisorForSlot[i]));
         const auto& center = QuickPanel::Centers[i];
         const auto button = s_panel * CTransform4f::Translate(center[0]*units,0.f,center[2]*units);
-        if (i>=4) DrawButton(button*CTransform4f::Scale(units),state.wrist_hover==i,owned,i);
         const int visor = i<4 ? WristVisor::VisorForSlot[i] : 0;
         // The same unflattened frame and icon models as the old wristband.
         // Map and Pause share its frame, with distinct raised glyphs inside.
@@ -236,9 +281,14 @@ void VrWristVisorDraw(const CStateManager& mgr) noexcept {
             const auto middle = (bounds.GetMinPoint()+bounds.GetMaxPoint())*.5f;
             const float scale = (layer==0 ? .044f:.066f)*units/extent*
                 (state.wrist_hover==i ? 1.12f:1.f);
+            // Do not inherit a live HUD widget's selected-visor fade/flash.
+            // Every owned action gets the same lit square, including Map/Pause.
+            const auto base=gpTweakGuiColors->GetVisorBeamMenuItemInactive();
+            const auto tint=state.wrist_hover==i ? CColor::Lerp(base,CColor::White(),.25f) : base;
             widget->DrawWrist(button*CTransform4f::Translate(0.f,layer==0 ? -.002f*units:0.f,0.f)*
-                CTransform4f::Scale(scale)*CTransform4f::Translate(-middle),owned ? 1.f:.22f,true);
+                CTransform4f::Scale(scale)*CTransform4f::Translate(-middle),owned?1.f:.22f,true,&tint);
         }
+        if (i>=4) DrawButton(button*CTransform4f::Scale(units),state.wrist_hover==i,owned,i);
     }
     CGraphics::SetModelMatrix(oldModel);
     CGraphics::SetViewPointMatrix(oldView);
