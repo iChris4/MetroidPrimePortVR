@@ -280,6 +280,7 @@ public:
   void SetTransform(CTransform4f xf) { x3e8_xf = xf; }
   CTransform4f GetGunMotionTransform() const { return x4a8_gunWorldXf; }
 #ifdef TARGET_PC
+  void PortRenderScanOverlay(const CStateManager& mgr) const;
   void PortRenderOffhand(const CStateManager& mgr) const;
   bool PortOffhandIndexTip(CVector3f& world) const { return mPortOffhandArm.IndexTip(world); }
   // Read-only muzzle pose for visual aim indicators; never changes projectile targeting.

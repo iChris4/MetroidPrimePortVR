@@ -477,8 +477,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     const bool panelWasOpen = wristActive;
     if (wristActive) snapshot.controllers[1].thumbstick_click = false;
     const auto& touchHand = snapshot.controllers[1u - weapon_hand];
-    const bool pointing = GripPressed(touchHand, snapshot.interaction_profiles[1u - weapon_hand], settings) &&
-                          !touchHand.trigger_click && touchHand.trigger_value < 0.25f;
+    const bool pointing = QuickPanel::FingerReady(touchHand);
     const bool tracked = touchHand.connected && touchHand.grip_pose.valid &&
                          snapshot.controllers[weapon_hand].connected &&
                          snapshot.controllers[weapon_hand].aim_pose.valid;

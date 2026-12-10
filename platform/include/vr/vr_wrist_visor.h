@@ -135,6 +135,9 @@ inline constexpr int MapSlot = 4, PauseSlot = 5;
 inline constexpr std::array<screen_math::Vec3, 6> Centers{{
     {-0.10f, 0.f, 0.05f}, {0.f, 0.f, 0.05f}, {0.10f, 0.f, 0.05f},
     {-0.10f, 0.f, -0.05f}, {0.f, 0.f, -0.05f}, {0.10f, 0.f, -0.05f}}};
+inline bool FingerReady(const OpenXRControllerState& hand) {
+    return !hand.trigger_click && hand.trigger_value < .25f;
+}
 inline int Hover(const screen_math::Vec3& tip) {
     for (int i = 0; i < 6; ++i)
         if (std::fabs(tip[0] - Centers[i][0]) <= 0.035f &&
@@ -143,7 +146,7 @@ inline int Hover(const screen_math::Vec3& tip) {
     return -1;
 }
 // Arm only after the finger leaves the buttons. Holding contact, entering play,
-// or squeezing while already touching cannot cause an accidental/repeated press.
+// or straightening a curled finger while touching cannot cause a repeated press.
 class TouchTracker {
     bool armed = false;
 public:

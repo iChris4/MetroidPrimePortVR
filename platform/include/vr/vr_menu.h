@@ -1191,7 +1191,7 @@ inline void DrawLayoutTextPage(Pixels& pixels) {
 
     constexpr std::array<const char*, 6> left_rows = {
         "LEFT STICK - MOVE",          "Y BUTTON - START/PAUSE", "X BUTTON - MORPH BALL",
-        "LEFT STICK CLICK - VR SETTINGS", "LEFT GRIP - POINT / TOUCH",    "L TRIGGER - LOCK ON"};
+        "LEFT STICK CLICK - VR SETTINGS", "LEFT INDEX - TOUCH BUTTONS",    "L TRIGGER - LOCK ON"};
     constexpr std::array<const char*, 6> right_rows = {
         "RIGHT STICK - LOOK/JUMP",        "B BUTTON - BEAM SELECT", "A BUTTON - SELECT",
         "RIGHT STICK CLICK - QUICK PANEL", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};

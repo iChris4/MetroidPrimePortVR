@@ -350,7 +350,7 @@ void DrawVrDebugTab() {
   }
 
   ImGui::SeparatorText("Visor selection");
-  ImGui::TextWrapped("Click the right stick for the floating visor, map and pause panel. Hold the off-hand grip and touch a button with the index finger.");
+  ImGui::TextWrapped("Click the right stick for the floating visor, map and pause panel. Touch a button with the off-hand index finger; no grip press is needed.");
   changed |= ImGui::Checkbox("Pick visors with the off hand next to the head", &s.xr_dpad_enabled);
   ImGui::TextWrapped("Hold the off-hand controller beside the headset and push its stick: up combat, left scan, "
                      "down thermal, right X-ray. Meanwhile that stick does not move Samus.");

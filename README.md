@@ -40,8 +40,8 @@ ships no disc image, and neither does any package or release built from it.
 3. Check the **Layout** tab for controller bindings and the **Controller** tab
    for input options.
 4. Once in game, click the right stick to open or close a floating panel with
-   four visor buttons, Map and Pause. Hold the off-hand grip with the index finger
-   extended and touch a button; lift the finger away before another press.
+   four visor buttons, Map and Pause. Touch a button with the off-hand index
+   finger; no grip press is needed. Lift the finger away before another press.
    Click the left stick for the in-headset settings menu and height calibration.
 5. Use **Calibration** to adjust the arm cannon and **Cannon Textures** to select
    its appearance.

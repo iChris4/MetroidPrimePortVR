@@ -16,6 +16,7 @@
 #include "Kyoto/Graphics/CGX.hpp"
 #include "Kyoto/Math/CRelAngle.hpp"
 #include "MetroidPrime/Player/CPlayerState.hpp"
+#include "MetroidPrime/Tweaks/CTweakGuiColors.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -80,7 +81,11 @@ void DrawButton(const CTransform4f& xf, bool hover, bool owned, int slot) {
         const CVector3f side(-delta.GetZ()*width/length,0.f,delta.GetX()*width/length);
         for (const auto& v : {a-side,b-side,b+side,a-side,b+side,a+side}) CGraphics::StreamVertex(v);
     };
-    CGraphics::StreamColor(!owned ? 0x30506070u:hover ? 0xffffffffu:0x60bfffffu);
+    // Visor CMDLs contain a dark foreground texture, whereas these two glyphs
+    // are geometry. Use the HUD's dark outline colour rather than its bright
+    // material multiplier (which would make the untextured glyphs white).
+    const auto tint = gpTweakGuiColors->GetVisorMenuTextOutline();
+    CGraphics::StreamColor(tint.WithAlphaModulatedBy(owned ? 1.f:.22f));
     if (slot==QuickPanel::MapSlot) {
         const CVector3f map[] = {CVector3f(-.020f,-.002f,-.018f),CVector3f(-.007f,-.002f,-.012f),
             CVector3f(.007f,-.002f,-.018f),CVector3f(.020f,-.002f,-.012f),
@@ -94,6 +99,18 @@ void DrawButton(const CTransform4f& xf, bool hover, bool owned, int slot) {
     }
     CGraphics::StreamEnd();
 }
+}
+bool VrLateScanViewmodels(const CStateManager& mgr) noexcept {
+    bool enabled = VrImmersive();
+#ifdef MP_ENABLE_SMOKE_DRIVER
+    enabled = enabled || port::EnvFlag("MP_SMOKE_QUICK_PANEL") || port::EnvFlag("MP_SMOKE_OFFHAND");
+#endif
+    return enabled && mgr.GetPlayer() && mgr.GetPlayerState() && mgr.GetCameraManager() &&
+        !mgr.GetCameraManager()->IsInCinematicCamera() && !mgr.GetInMapScreen() &&
+        mgr.GetPlayer()->GetDeathTime()==0.f &&
+        mgr.GetPlayer()->GetCameraState()==CPlayer::kCS_FirstPerson &&
+        mgr.GetPlayer()->GetMorphballTransitionState()==CPlayer::kMS_Unmorphed &&
+        mgr.GetPlayerState()->GetActiveVisor(mgr)==CPlayerState::kPV_Scan;
 }
 bool VrQuickPanelUpdate(const CStateManager& mgr, bool open) noexcept {
     const auto snapshot = OpenXRGetInputSnapshot();

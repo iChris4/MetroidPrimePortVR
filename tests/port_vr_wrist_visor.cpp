@@ -121,19 +121,26 @@ int main() {
     QuickPanel::TouchTracker touch;
     Check(touch.Update(true,true,0,63,true)==-1,"opening while touching does not activate");
     touch.Update(true,true,-1,63,true);
-    Check(touch.Update(true,true,4,63,true)==4,"gripped pointing finger activates map on contact");
+    Check(touch.Update(true,true,4,63,true)==4,"pointing finger activates map on contact");
     Check(touch.Update(true,true,4,63,true)==-1,"holding contact cannot repeat");
     Check(touch.Update(true,true,5,63,true)==-1,"sliding directly between buttons cannot activate");
     touch.Update(true,true,-1,63,true);
     Check(touch.Update(true,true,5,63,true)==5,"lifting and touching activates pause");
     touch.Update(true,false,-1,63,true);
-    Check(touch.Update(true,false,0,63,true)==-1,"ungripped hand cannot activate");
-    Check(touch.Update(true,true,0,63,true)==-1,"squeezing inside a button is not a fresh touch");
+    Check(touch.Update(true,false,0,63,true)==-1,"curled finger cannot activate");
+    Check(touch.Update(true,true,0,63,true)==-1,"straightening inside a button is not a fresh touch");
     touch.Update(true,true,-1,63,true);
     Check(touch.Update(true,true,2,1,true)==-1,"unowned visor stays locked");
     touch.Update(true,true,-1,63,true);
     Check(touch.Update(true,true,0,63,false)==-1,"busy visor cannot be changed");
     touch.Update(false,true,-1,63,true);
     Check(touch.Update(true,true,0,63,true)==-1,"closing or losing tracking disarms touch");
+
+    OpenXRControllerState bareHand;
+    Check(QuickPanel::FingerReady(bareHand),"touch selection does not require any grip travel");
+    bareHand.squeeze_value=1.f;
+    Check(QuickPanel::FingerReady(bareHand),"holding a grip still permits touch");
+    bareHand.trigger_value=.7f;
+    Check(!QuickPanel::FingerReady(bareHand),"curled trigger finger is not a pointing finger");
 
 }

@@ -3141,6 +3141,9 @@ void CPlayer::Render(const CStateManager& mgr) const {
 }
 
 void CPlayer::RenderGun(const CStateManager& mgr, const CVector3f& pos) const {
+#ifdef TARGET_PC
+  if (PortVr::VrLateScanViewmodels(mgr)) return;
+#endif
   if (mgr.GetCameraManager()->IsInCinematicCamera()) {
     return;
   }

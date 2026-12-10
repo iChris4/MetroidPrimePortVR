@@ -1074,6 +1074,25 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 }
 
 #ifdef TARGET_PC
+void CPlayerGun::PortRenderScanOverlay(const CStateManager& mgr) const {
+  const auto projection = CGraphics::GetProjectionState();
+  const auto view = CGraphics::GetViewMatrix(), model = CGraphics::GetModelMatrix();
+  const float nearDepth = CGraphics::GetDepthNear(), farDepth = CGraphics::GetDepthFar();
+  const auto& camera = mgr.GetCameraManager()->GetCurrentCamera(mgr);
+  CGraphics::SetPerspective(camera.GetRenderFov(),camera.GetAspectRatio(),
+      camera.GetNearClipDistance(),camera.GetFarClipDistance());
+  CGraphics::SetViewPointMatrix(PortVr::VrRoomScaleCameraTransform(
+      mgr.GetCameraManager()->GetSimulationCameraTransform(mgr)));
+  if (PortDebug::ScanShoot())
+    Render(mgr,mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr),
+        CModelFlags::AlphaBlended(mgr.GetPlayer()->GetGunAlpha()));
+  else
+    PortRenderOffhand(mgr);
+  CGraphics::SetDepthRange(nearDepth,farDepth);
+  CGraphics::SetProjectionState(projection);
+  CGraphics::SetViewPointMatrix(view);
+  CGraphics::SetModelMatrix(model);
+}
 void CPlayerGun::PortRenderOffhand(const CStateManager& mgr) const {
   // Scan Visor hides the cannon, but must not hide the independently tracked hand.
   const auto projection = CGraphics::GetProjectionState();

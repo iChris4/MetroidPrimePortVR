@@ -29,6 +29,9 @@
 #include "MetroidPrime/HUD/CSamusHud.hpp"
 #include "MetroidPrime/Player/CGameState.hpp"
 #include "MetroidPrime/Player/CPlayer.hpp"
+#ifdef TARGET_PC
+#include "MetroidPrime/Player/CPlayerGun.hpp"
+#endif
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "MetroidPrime/Player/CPlayerVisor.hpp"
 #include "MetroidPrime/Player/CSamusFaceReflection.hpp"
@@ -888,6 +891,17 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
       CGraphics::StreamEnd();
     }
   }
+#ifdef TARGET_PC
+  if (IsInGameplayStateNotTransitioning() && PortVr::VrLateScanViewmodels(mgr)) {
+    // The scan lens has already copied and magnified the world. Draw these
+    // afterward so neither the hand nor buttons can enter that framebuffer copy.
+    // Discard only depth from the scan HUD; preserve its finished colour.
+    AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_WORLD);
+    PortVr::VrResetEyeDepth();
+    PortVr::VrWristVisorDraw(mgr);
+    mgr.GetPlayer()->GetPlayerGun()->PortRenderScanOverlay(mgr);
+  }
+#endif
 }
 
 void CInGameGuiManager::PreDraw(CStateManager& mgr, bool isCameraActive) {
