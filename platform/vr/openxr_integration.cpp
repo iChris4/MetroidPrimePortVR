@@ -8,6 +8,7 @@
 #endif
 
 #include "vr/openxr_integration.h"
+#include "vr/vr_height_calibration.h"
 
 #include "vr/frame_interpolation_pacing.h"
 
@@ -24,6 +25,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -593,7 +595,7 @@ public:
             eye_width_.store(0, std::memory_order_relaxed);
             eye_height_.store(0, std::memory_order_relaxed);
         }
-        ResetTrackingOrigin();
+        ResetTrackingOrigin(true);
         applied_session_run_serial_ = 0;
         session_was_active_ = false;
     }
@@ -602,6 +604,12 @@ public:
 
     void RequestRecenter() noexcept {
         recenter_requested_.store(true, std::memory_order_release);
+    }
+    void RequestHeightCalibration() noexcept {
+        const auto snapshot=OpenXRGetInputSnapshot();
+        requested_height_.store(snapshot.head_pose.valid ? snapshot.head_pose.position[1] :
+            std::numeric_limits<float>::quiet_NaN(),std::memory_order_relaxed);
+        height_requested_.store(true,std::memory_order_release);
     }
 
     void SetRecenterCallback(void (*callback)()) noexcept {
@@ -984,7 +992,7 @@ private:
             const uint64_t session_run_serial = runtime_->SessionRunSerial();
             if (session_run_serial != applied_session_run_serial_) {
                 applied_session_run_serial_ = session_run_serial;
-                ResetTrackingOrigin();
+                ResetTrackingOrigin(true);
                 diagnostics::OnSessionStarted();
                 // A runtime may drop the request when the session stops (the headset
                 // asleep, the system menu); every new session asks again.
@@ -1001,7 +1009,7 @@ private:
             if (session_active != session_was_active_) {
                 session_was_active_ = session_active;
                 if (!session_active) {
-                    ResetTrackingOrigin();
+                    ResetTrackingOrigin(true);
                     // Nothing is displayed while the session is not running (the system menu,
                     // the headset taken off), so the stall of a cache store is invisible here.
                     // Waiting for it is deliberate: the process may be ended next.
@@ -1731,6 +1739,10 @@ private:
         // transition here can tilt the view or redefine forward.
         if (position_valid && (!base_position_valid_ || !last_immersive_)) {
             base_position_ = CenterPosition(source.xr_frame);
+            if (height_calibration_.Apply(base_position_)) {
+                PORTVR_LOG() << "height calibration applied: " << base_position_[1]
+                             << " m; retained across menus" << std::endl;
+            }
             base_position_valid_ = true;
             ++tracking_origin_generation_;
         }
@@ -1754,7 +1766,10 @@ private:
     // before the immersive origin is latched, so a recenter reaches both from
     // this frame's head pose rather than the next one's.
     void ServiceRecenterRequest() noexcept {
-        if (recenter_requested_.exchange(false, std::memory_order_acq_rel)) {
+        const bool height=height_requested_.exchange(false,std::memory_order_acq_rel);
+        const bool recenter=recenter_requested_.exchange(false,std::memory_order_acq_rel);
+        if (height || recenter) {
+            if (height) height_calibration_.Request(requested_height_.load(std::memory_order_relaxed));
             InvokeRecenterCallback();
             ResetTrackingOrigin();
         }
@@ -1969,7 +1984,7 @@ private:
     void ApplyPendingReferenceSpaceChange(const OpenXRFrame& frame) noexcept {
         if (runtime_->ConsumeAppSpaceChangesThrough(frame.predicted_display_time)) {
             InvokeRecenterCallback();
-            ResetTrackingOrigin();
+            ResetTrackingOrigin(true);
         }
     }
 
@@ -2016,7 +2031,8 @@ private:
         request_cv_.notify_all();
     }
 
-    void ResetTrackingOrigin() noexcept {
+    void ResetTrackingOrigin(bool resetHeight=false) noexcept {
+        if (resetHeight) height_calibration_.Reset();
         base_position_ = {};
         base_position_valid_ = false;
         last_immersive_ = false;
@@ -2229,6 +2245,9 @@ private:
     std::atomic_bool running_{false};
     std::atomic_bool teardown_requested_{false};
     std::atomic_bool recenter_requested_{false};
+    std::atomic_bool height_requested_{false};
+    std::atomic<float> requested_height_{0.f};
+    HeightCalibration height_calibration_;
     std::atomic<void (*)()> recenter_callback_{nullptr};
     std::mutex request_mutex_;
     std::condition_variable request_cv_;
@@ -2395,6 +2414,12 @@ bool OpenXRHeadsetHasInputFocus() noexcept { return g_headset_input_focus; }
 void OpenXRRequestRecenter() noexcept {
 #if MP_OPENXR_GRAPHICS_BACKEND
     OpenXRIntegration::Get().RequestRecenter();
+#endif
+}
+
+void OpenXRRequestHeightCalibration() noexcept {
+#if MP_OPENXR_GRAPHICS_BACKEND
+    OpenXRIntegration::Get().RequestHeightCalibration();
 #endif
 }
 

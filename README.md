@@ -49,6 +49,9 @@ ships no disc image, and neither does any package or release built from it.
 6. Use **Save Settings** after changing launcher options. **Play** also saves
    pending changes. On Quest, change launcher settings before starting the game.
 
+With the tracked off-hand enabled, squeeze its grip near the cannon to rest the
+hand on it. Release the grip or pull away to return to free hand tracking.
+
 To bring over existing progress, use **Transfer PrimedGun Memory Card / Settings**.
 On PC, select the old installation or user folder. On Quest, select a memory
 card, `PrimedGun.ini`, or an exported user-data ZIP. Select your game first so

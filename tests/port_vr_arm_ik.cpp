@@ -1,4 +1,5 @@
 #include "vr/vr_arm_ik.h"
+#include "vr/vr_cannon_grip.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -13,6 +14,27 @@ static void CheckAt(bool value, int line) {
 #define Check(x) CheckAt((x), __LINE__)
 int main(int argc, char** argv) {
   using namespace PortVr::ArmIK;
+  {
+    Check(PortVr::CannonGripDistance({0.f,.5f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})==0.f);
+    Check(std::abs(PortVr::CannonGripDistance({.3f,.5f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})-.3f)<1e-5f);
+    Check(std::abs(PortVr::CannonGripDistance({0.f,1.2f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})-.2f)<1e-5f);
+    Check(PortVr::CannonGripDistance({3.f,4.f,0.f},{0.f,0.f,0.f},{0.f,0.f,0.f})==5.f);
+    PortVr::CannonGrip grip;
+    Check(!grip.Update(true,true,.4f));
+    Check(grip.Update(true,true,.1f)); // closed grip can enter the grab volume
+    grip.Update(true,false,.1f);
+    Check(grip.Update(true,true,.1f));
+    Check(grip.Update(true,true,.3f)); // hysteresis during cannon movement
+    Check(!grip.Update(true,true,.5f));
+    Check(!grip.Update(true,true,.1f)); // pull-away cannot regrab until release
+    grip.Update(true,false,.1f);
+    Check(grip.Update(true,true,.1f));
+    Check(!grip.Update(false,true,.1f));
+    Check(!grip.Update(true,true,.1f)); // tracking recovery cannot latch held grip
+    grip.Update(true,false,.1f);
+    Check(grip.Update(true,true,.1f));
+    Check(!grip.Update(true,false,.1f));
+  }
   constexpr double pi = 3.14159265358979323846;
   const auto gaze = [&](double degrees) {
     return Vec{std::sin(degrees * pi / 180), std::cos(degrees * pi / 180), 0};

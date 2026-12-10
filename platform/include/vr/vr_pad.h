@@ -29,6 +29,8 @@
 class CStateManager;
 
 namespace PortVr {
+struct OpenXRInputSnapshot;
+bool VrPhysicalGripPressed(const OpenXRInputSnapshot& snapshot, unsigned hand) noexcept;
 
 // Game thread, right before the game reads its controllers. `mgr` may be null
 // (no state manager: the front end). Does nothing, and leaves port 0 to the

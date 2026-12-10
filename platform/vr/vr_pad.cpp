@@ -374,6 +374,14 @@ float ApplyGameplay(const OpenXRControllerState& left, const OpenXRControllerSta
 
 } // namespace
 
+bool VrPhysicalGripPressed(const OpenXRInputSnapshot& snapshot,unsigned hand) noexcept {
+    if (hand>1 || !snapshot.runtime_active || !snapshot.controllers[hand].connected) return false;
+    const auto settings=GetVrSettings();
+    if (settings.custom_layout_enabled)
+        return ControllerLayout::Pressed(snapshot.controllers,hand==0?4:20,ControllerLayout::Thresholds(settings));
+    return GripPressed(snapshot.controllers[hand],snapshot.interaction_profiles[hand],settings);
+}
+
 void VrPadUpdate(const CStateManager* mgr) noexcept {
     PortVrSettings settings = GetVrSettings();
     if (settings.custom_layout_enabled) {
@@ -478,7 +486,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     if (!quickActive) g_quickOpen=false;
     if (quickAction==QuickPanel::StickAction::SetHeight) {
         g_quickOpen=false;
-        OpenXRRequestRecenter();
+        OpenXRRequestHeightCalibration();
         PortLog::Write("[quick-panel] height set by two-second stick hold\n");
     } else if (quickAction==QuickPanel::StickAction::TogglePanel) {
         g_quickOpen=!g_quickOpen;

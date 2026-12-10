@@ -9,6 +9,9 @@
 #include "vr/openxr_controller_snapshot.h"
 #include "vr/openxr_integration.h"
 #include "vr/vr_arm_ik.h"
+#include "vr/vr_cannon_grip.h"
+#include "vr/vr_controller_layout.h"
+#include "vr/vr_pad.h"
 #include "vr/vr_model_mirror.h"
 #include "vr/vr_offhand_trace.h"
 #include "vr/vr_settings.h"
@@ -25,6 +28,11 @@
 #include "Kyoto/Math/CRelAngle.hpp"
 #include "MetroidPrime/CAnimData.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
+#include "MetroidPrime/CAnimPlaybackParms.hpp"
+#include "MetroidPrime/Player/CPlayerGun.hpp"
+#include "Kyoto/Animation/CPASAnimParmData.hpp"
+#include "Kyoto/Animation/CPASDatabase.hpp"
+#include "Kyoto/CRandom16.hpp"
 #include "MetroidPrime/CModelData.hpp"
 #include "MetroidPrime/CStateManager.hpp"
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
@@ -45,6 +53,10 @@ namespace PortVr {
 constexpr float kOffhandModelScale = 2.f * .85f;
 struct OffhandArm::Impl {
   std::unique_ptr< CModelData > model;
+  std::unique_ptr<CModelData> supportModel;
+  int supportBeam=-1;
+  CannonGrip cannonGrip;
+  float supportBlend=0.f;
   int suit = -1;
   bool visible = false;
   bool mirrored = false;
@@ -268,8 +280,11 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   s.trace.Enable(settings.offhand_diagnostics);
   const auto tick = mgr.GetUpdateFrameIndex();
   const auto traceStatus = [&](const char* reason) {
-    if (std::string(reason) != "active")
+    if (std::string(reason) != "active") {
       s.handTurnCue.Reset();
+      s.cannonGrip.Update(false,true,0.f);
+      s.supportBlend=0.f;
+    }
     if (!s.trace.StatusChanged(reason))
       return;
     auto j = s.trace.Record("visibility", tick);
@@ -341,6 +356,11 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     s.model = std::make_unique< CModelData >(
         CAnimRes(gpTweakGunRes->x8_grappleArm, characters[suit],
                  CVector3f(kOffhandModelScale, kOffhandModelScale, kOffhandModelScale), 41, false));
+    s.supportModel=std::make_unique<CModelData>(CAnimRes(gpTweakGunRes->x8_grappleArm,
+        characters[suit],CVector3f(1.8f,1.8f,1.8f),41,false));
+    s.supportBeam=-1;
+    s.cannonGrip.Reset();
+    s.supportBlend=0.f;
     s.suit = suit;
     s.bodyReference = NativeBodyReference(suit);
     PortLog::Write("[vr] native off-hand arm loaded (suit %d); visual only\n", suit);
@@ -376,6 +396,67 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     }
   }
 #endif
+  // Sample the vanilla resting-hand animation on a separate visual rig. It
+  // never sends events to the gun controller and uses its own RNG for selection.
+  const int beam=std::clamp(int(mgr.GetPlayerState()->GetCurrentBeam()),0,3);
+  auto& supportData=*s.supportModel->AnimationData();
+  if (s.supportBeam!=beam) {
+    const auto& pasData=supportData.GetCharacterInfo().GetPASDatabase();
+    if (pasData.HasState(pas::kAS_Step)) {
+      CRandom16 visualRandom(99+beam);
+      const auto anim=pasData.FindBestAnimation(CPASAnimParmData(pas::kAS_Step,
+          CPASAnimParm::FromInt32(beam),CPASAnimParm::FromInt32(0),CPASAnimParm::FromEnum(1)),visualRandom,-1);
+      if (anim.second>=0) {
+        supportData.EnableLooping(true);
+        supportData.SetAnimation(CAnimPlaybackParms(anim.second,-1,1.f,true),false);
+      }
+    }
+    s.supportBeam=beam;
+  }
+  s.supportModel->AdvanceAnimation(dt,mgr,kInvalidAreaId,true);
+  supportData.PreRender();
+  supportData.BuildPose();
+  const auto& supportPose=supportData.GetPose();
+  const auto* gun=player.GetPlayerGun();
+  CTransform4f supportTarget=CTransform4f::Identity();
+  bool supportReady=gun && supportPose.ContainsDataFor(wrist);
+  if (supportReady) supportTarget=gun->PortCannonSupportFrame(mgr)*
+      CTransform4f(supportPose.GetRotation(wrist),supportPose.GetOffset(wrist)*1.8f);
+  const float side=settings.use_right_hand?1.f:-1.f;
+  CVector3f physicalWrist=grip.GetTranslation()+
+      (grip.GetRight()*(settings.offhand_offset_x*side)+grip.GetUp()*settings.offhand_offset_z+
+       grip.GetForward()*settings.offhand_offset_y)*units;
+  bool gripHeld=VrPhysicalGripPressed(snapshot,settings.use_right_hand?0u:1u);
+  bool supportUsable=VrCannonTracked() && player.GetGunHolsterState()==CPlayer::kGH_Drawn &&
+      mgr.GetPlayerState()->GetActiveVisor(mgr)!=CPlayerState::kPV_Scan && !mgr.GetInMapScreen() &&
+      !GetVrPadState().wrist_visible;
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  if (syntheticHand && port::EnvFlag("MP_SMOKE_CANNON_GRIP") && supportReady) {
+    supportUsable=true;
+    const bool pullTest=port::EnvFlag("MP_SMOKE_CANNON_GRIP_PULL");
+    gripHeld=(tick>120 && tick<420)||(pullTest && tick>500 && tick<660);
+    if (gripHeld) physicalWrist=supportTarget.GetTranslation();
+    if (pullTest && tick>=300 && tick<330) physicalWrist=physicalWrist+CVector3f(.8f*units,0.f,0.f);
+    hand.squeeze_value=gripHeld?1.f:0.f;
+  }
+#endif
+  const bool wasAttached=s.cannonGrip.attached;
+  float gripDistance=100.f;
+  if (supportReady) {
+    const auto front=gun->PortBeamMuzzleTransform().GetTranslation()+VrCannonModelOffsetWorld()+
+        mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr);
+    const auto toArray=[](const CVector3f& p) { return std::array<float,3>{p.GetX(),p.GetY(),p.GetZ()}; };
+    // Accept contact along the cannon, not just at the canonical resting wrist.
+    gripDistance=CannonGripDistance(toArray(physicalWrist),toArray(supportTarget.GetTranslation()),toArray(front))/units;
+  }
+  s.cannonGrip.Update(supportReady && supportUsable,gripHeld,gripDistance);
+  if (wasAttached!=s.cannonGrip.attached) {
+    const auto local=gun->PortCannonSupportFrame(mgr).GetQuickInverse()*supportTarget.GetTranslation();
+    PortLog::Write("[vr] cannon support %s; vanilla wrist %.3f %.3f %.3f\n",
+        s.cannonGrip.attached?"attached":"released",local.GetX(),local.GetY(),local.GetZ());
+  }
+  s.supportBlend=Smooth(s.supportBlend,s.cannonGrip.attached?1.f:0.f,dt);
+  if (!supportReady) s.supportBlend=0.f;
   s.squeeze = Smooth(s.squeeze,
                      std::max({hand.squeeze_value, hand.squeeze_force,
                                !hand.grip_analog && hand.squeeze_click ? 1.f : 0.f}),
@@ -408,7 +489,14 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
           layout.GetReferenceStanceOffset(tip) - layout.GetReferenceStanceOffset(id);
       const CVector3f hinge = CVector3f::Cross(along, CVector3f(1.f, 0.f, 0.f));
       const auto& d = degrees.j[f * 2 + j];
-      pb.Insert(id, Curl(hinge, d.flex) * Curl(CVector3f(1.f, 0.f, 0.f), d.spread));
+      auto rotation=Curl(hinge,d.flex)*Curl(CVector3f(1.f,0.f,0.f),d.spread);
+      const auto parent=layout.GetOriginalParent(id);
+      if (s.supportBlend>.001f && supportPose.ContainsDataFor(id) && supportPose.ContainsDataFor(parent)) {
+        const auto native=CQuaternion::FromMatrix(
+            supportPose.GetRotation(parent).GetTranspose()*supportPose.GetRotation(id));
+        rotation=CQuaternion::Slerp(rotation,native,s.supportBlend);
+      }
+      pb.Insert(id,rotation);
     }
   }
   // Estimate the shoulder from the player's body frame, independently of hand
@@ -502,12 +590,8 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       CTransform4f::LookAt(CVector3f::Zero(), forward, CVector3f(0.f, 0.f, 1.f));
   s.mirrored = !settings.use_right_hand;
   const float handSide = s.mirrored ? 1.f : -1.f;
-  const float calibrationSide = s.mirrored ? -1.f : 1.f;
-  const CVector3f wristWorld =
-      grip.GetTranslation() +
-      (grip.GetRight() * (settings.offhand_offset_x * calibrationSide) +
-       grip.GetUp() * settings.offhand_offset_z + grip.GetForward() * settings.offhand_offset_y) *
-          units;
+  const CVector3f wristWorld=physicalWrist*(1.f-s.supportBlend)+
+      supportTarget.GetTranslation()*s.supportBlend;
   auto anchor = ArmIK::ShoulderAnchor({head.GetX(), head.GetY(), head.GetZ()},
                                       {forward.GetX(), forward.GetY(), forward.GetZ()}, handSide,
                                       units, settings.offhand_shoulder_up);
@@ -577,9 +661,26 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   CTransform4f handOrientation = grip.GetRotation() * basis * modelRotation;
   if (s.mirrored)
     handOrientation = handOrientation * CTransform4f::Scale(-1.f, 1.f, 1.f);
+  if (s.supportBlend>.001f) {
+    auto normal=handOrientation, target=supportTarget.GetRotation();
+    // Remove the matching reflection before quaternion interpolation, then put
+    // it back. Both the native support pose and tracked pose follow handedness.
+    const auto reflection=CTransform4f::Scale(-1.f,1.f,1.f);
+    if (s.mirrored) { normal=normal*reflection; target=target*reflection; }
+    handOrientation=CQuaternion::Slerp(CQuaternion::FromMatrix(normal),
+        CQuaternion::FromMatrix(target),s.supportBlend).BuildTransform4f();
+    if (s.mirrored) handOrientation=handOrientation*reflection;
+  }
   const CQuaternion handInRoot =
       CQuaternion::FromMatrix(root.GetRotation().GetQuickInverse() * handOrientation);
   pb.Insert(wrist, (forearmRotation.BuildInverted() * handInRoot).BuildNormalized());
+  if (s.supportBlend>.001f) {
+    // A cosmetic IK reach limit must not make a latched hand slide off the gun.
+    // The render pose below still rebuilds the visible forearm at native length.
+    const auto desired=prime(solved.wrist)*(1.f-s.supportBlend)+wristWorld*s.supportBlend;
+    const auto inRoot=root.TransposeRotate(desired-prime(solved.elbow))*(1.f/kOffhandModelScale);
+    pb.Insert(wrist,forearmRotation.BuildInverted().Transform(inRoot));
+  }
   data.SetPoseBuilderValid(false);
   data.BuildPose();
   s.transform = root;
@@ -613,6 +714,8 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       const CVector3f actualElbow = root * (pose.GetOffset(elbowBone) * kOffhandModelScale);
       const CVector3f actualWrist = root * (pose.GetOffset(wrist) * kOffhandModelScale);
       auto j = s.trace.Record("pose", tick);
+      j.Key("cannon_support").Bool(s.cannonGrip.attached)
+          .Key("cannon_support_blend").Float(s.supportBlend);
       j.Key("sequence")
           .Number(s.trace.poseSequence)
           .Key("dt")

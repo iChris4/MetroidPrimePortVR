@@ -1074,6 +1074,14 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 }
 
 #ifdef TARGET_PC
+CTransform4f CPlayerGun::PortCannonSupportFrame(const CStateManager& mgr) const {
+  // Same elbow-relative arm mount as UpdateLeftArmTransform/CGrappleArm::Render,
+  // with the VR cannon's cosmetic size reduction and model calibration applied.
+  const auto pos=mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr);
+  return CTransform4f::Translate(pos+PortVr::VrCannonModelOffsetWorld())*
+      PortVr::VrWeaponModelTransform(x3e8_xf)*x508_elbowLocalXf*
+      CTransform4f::Translate(-.81f,-.36f,.36f);
+}
 void CPlayerGun::PortRenderScanOverlay(const CStateManager& mgr) const {
   const auto projection = CGraphics::GetProjectionState();
   const auto view = CGraphics::GetViewMatrix(), model = CGraphics::GetModelMatrix();
@@ -1163,7 +1171,14 @@ inline bool just_froze(bool frozen, bool playerFrozen) {
 
 void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateManager& mgr) {
 #ifdef TARGET_PC
-  mPortOffhandArm.Update(mgr, dt);
+  // Evaluate the attachment only after this tick's cannon transforms are ready,
+  // including early-return paths. Otherwise the hand trails the gun by a tick.
+  struct UpdateOffhandOnExit {
+    PortVr::OffhandArm& arm;
+    CStateManager& mgr;
+    float dt;
+    ~UpdateOffhandOnExit() { arm.Update(mgr,dt); }
+  } updateOffhand{mPortOffhandArm,mgr,dt};
 #endif
 #ifdef TARGET_PC
   if (!PortDebug::StackBeams()) {

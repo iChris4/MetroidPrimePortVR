@@ -1,4 +1,5 @@
 #include "vr/vr_wrist_visor.h"
+#include "vr/vr_height_calibration.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace PortVr;
@@ -162,5 +163,21 @@ int main() {
     Check(stick.Update(true,false,12.1)==SA::None,"cancelled hold cannot turn into a tap");
     stick.Update(true,true,13.);
     Check(stick.Update(true,false,13.1)==SA::TogglePanel,"fresh tap works after tracking recovery");
+
+    HeightCalibration height;
+    std::array<float,3> base{1.f,1.2f,2.f};
+    Check(!height.Apply(base) && !height.valid,"automatic origin does not claim height calibration");
+    height.Request();
+    Check(height.Apply(base) && height.valid && !height.pending,"height is captured when a valid pose is applied");
+    base={3.f,1.8f,4.f};
+    Check(!height.Apply(base) && base[1]==1.2f && base[0]==3.f && base[2]==4.f,"menu reentry preserves calibrated height but recenters horizontal position");
+    height.Reset();
+    base={0.f,1.7f,0.f};
+    height.Apply(base);
+    Check(base[1]==1.7f && !height.valid,"reference-space reset discards obsolete height coordinates");
+
+    height.Request(1.3f);
+    base={0.f,1.9f,0.f};
+    Check(height.Apply(base) && base[1]==1.3f,"height uses the pose at button activation, not a later pacing-thread pose");
 
 }

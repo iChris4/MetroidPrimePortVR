@@ -66,6 +66,8 @@ void OpenXRRequestAppQuit(const std::string& error);
 // space and are never relatched from the headset. Callable from any thread;
 // serviced once per frame on the XR pacing thread.
 void OpenXRRequestRecenter() noexcept;
+// Explicit height baseline, retained when returning from menus.
+void OpenXRRequestHeightCalibration() noexcept;
 
 // Called on the pacing thread whenever a recenter is serviced (an explicit
 // request or the runtime's own reference-space change), so the game layer can
