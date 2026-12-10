@@ -143,4 +143,24 @@ int main() {
     bareHand.trigger_value=.7f;
     Check(!QuickPanel::FingerReady(bareHand),"curled trigger finger is not a pointing finger");
 
+    using SA=QuickPanel::StickAction;
+    QuickPanel::StickTracker stick;
+    Check(stick.Update(true,true,0.)==SA::None,"held button on tracking entry is ignored");
+    stick.Update(true,false,.1);
+    Check(stick.Update(true,true,1.)==SA::None,"press does not open panel immediately");
+    Check(stick.Update(true,false,1.1)==SA::TogglePanel,"short click opens on release");
+    stick.Update(true,true,2.);
+    Check(stick.Update(true,true,3.99)==SA::None,"height waits the full two seconds");
+    Check(stick.Update(true,true,4.)==SA::SetHeight,"two-second hold sets height");
+    Check(stick.Update(true,true,5.)==SA::None,"continuing a hold does not recalibrate");
+    Check(stick.Update(true,false,5.1)==SA::None,"release after calibration does not open panel");
+    stick.Update(true,true,6.);
+    Check(stick.Update(true,false,8.)==SA::SetHeight,"two-second release is a hold even between samples");
+    stick.Update(true,true,9.);
+    stick.Update(false,true,10.);
+    Check(stick.Update(true,true,12.)==SA::None,"lost gameplay cancels an unfinished hold");
+    Check(stick.Update(true,false,12.1)==SA::None,"cancelled hold cannot turn into a tap");
+    stick.Update(true,true,13.);
+    Check(stick.Update(true,false,13.1)==SA::TogglePanel,"fresh tap works after tracking recovery");
+
 }

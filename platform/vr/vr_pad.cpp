@@ -90,7 +90,7 @@ DirectionalMove::Ramp g_move_ramp;
 bool g_move_ramp_ticked = false;
 uint32_t g_move_ramp_tick = 0;
 bool g_was_active = false;
-bool g_quickWasPressed = false; // the right stick click's last state
+QuickPanel::StickTracker g_quickStick;
 bool g_was_gameplay = false;
 bool g_in_game_menu = false; // VrNoteInGameMenu, from the game thread like VrPadUpdate
 uint32_t g_gameplay_samples = 0;
@@ -403,6 +403,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         g_visor.Reset();
         g_wrist.Reset();
         g_quickOpen = false;
+        g_quickStick.Reset();
         g_quickMapUntil = g_quickPauseUntil = 0;
         g_wristRequests.Reset(); g_wristHover = -1;
         g_snap.Reset();
@@ -462,17 +463,27 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         if (playerState.HasPowerUp(CPlayerState::kIT_ThermalVisor)) wristOwned |= 8u;
         if (playerState.HasPowerUp(CPlayerState::kIT_XRayVisor)) wristOwned |= 2u;
     }
-    // The persisted custom_height slot now opens the quick panel; it no longer
-    // recenters the tracking origin. Calibration remains in the settings menu.
+    // Preserve custom binding compatibility: tap opens on release; a two-second
+    // hold calibrates once and can never fall through to a panel-opening tap.
     const bool quickPressed = settings.custom_layout_enabled
         ? ControllerLayout::Pressed(snapshot.controllers, settings.custom_height, ControllerLayout::Thresholds(settings))
         : snapshot.controllers[1].connected && snapshot.controllers[1].thumbstick_click;
-    if (!gameplay || !VrImmersive()) g_quickOpen = false;
-    else if (quickPressed && !g_quickWasPressed) {
-        g_quickOpen = !g_quickOpen;
-        PortLog::Write("[quick-panel] %s by stick click\n",g_quickOpen ? "opened":"closed");
+    const int quickBinding=settings.custom_layout_enabled ? settings.custom_height:21;
+    const unsigned quickHand=quickBinding>32 ? (quickBinding<=34 ? 1u:0u) :
+        (quickBinding>=1 && quickBinding<=16 ? 0u:1u);
+    const auto& quickController=snapshot.controllers[quickHand];
+    const bool quickActive=gameplay && VrImmersive() && snapshot.head_pose.valid &&
+        quickController.connected && (quickController.grip_pose.valid || quickController.aim_pose.valid);
+    const auto quickAction=g_quickStick.Update(quickActive,quickPressed,NowSeconds());
+    if (!quickActive) g_quickOpen=false;
+    if (quickAction==QuickPanel::StickAction::SetHeight) {
+        g_quickOpen=false;
+        OpenXRRequestRecenter();
+        PortLog::Write("[quick-panel] height set by two-second stick hold\n");
+    } else if (quickAction==QuickPanel::StickAction::TogglePanel) {
+        g_quickOpen=!g_quickOpen;
+        PortLog::Write("[quick-panel] %s by stick release\n",g_quickOpen ? "opened":"closed");
     }
-    g_quickWasPressed = quickPressed;
     const bool wristActive = mgr && VrQuickPanelUpdate(*mgr, g_quickOpen);
     const bool panelWasOpen = wristActive;
     if (wristActive) snapshot.controllers[1].thumbstick_click = false;

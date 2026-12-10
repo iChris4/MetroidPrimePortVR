@@ -52,7 +52,7 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Visor selection")));
-  layout->addWidget(ctx.Section(QObject::tr("Right-stick click: floating visor, map and pause panel")));
+  layout->addWidget(ctx.Section(QObject::tr("Right stick: tap for quick panel, hold 2 seconds to set height")));
   ctx.Float(layout, QObject::tr("Head radius"), "vr_xr_dpad_head_radius");
   ctx.Float(layout, QObject::tr("Below head"), "vr_xr_dpad_head_y_below");
   ctx.Float(layout, QObject::tr("Stick deadzone"), "vr_xr_dpad_deadzone");

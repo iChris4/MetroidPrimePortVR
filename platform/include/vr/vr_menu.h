@@ -1194,7 +1194,7 @@ inline void DrawLayoutTextPage(Pixels& pixels) {
         "LEFT STICK CLICK - VR SETTINGS", "LEFT INDEX - TOUCH BUTTONS",    "L TRIGGER - LOCK ON"};
     constexpr std::array<const char*, 6> right_rows = {
         "RIGHT STICK - LOOK/JUMP",        "B BUTTON - BEAM SELECT", "A BUTTON - SELECT",
-        "RIGHT STICK CLICK - QUICK PANEL", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
+        "R CLICK - PANEL / HOLD 2S HEIGHT", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
     for (int i = 0; i < 6; ++i) {
         const int y = 262 + i * 34;
         FillRect(pixels, width, height, left_x - 14, y - 8, 398, 26, row_color);
