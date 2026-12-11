@@ -242,10 +242,10 @@ inline float LockConePerp(float targetingRadius, const Metrics& metrics, bool gr
     return grapplePoint ? cone * 1.3f : cone;
 }
 
-// Offhand grapple acquisition uses three times the previous tolerance,
+// Offhand grapple acquisition uses 1.125 times the original tolerance,
 // equally in every direction. Preserve the existing box-distance slack.
 inline float GrappleAimPerp(const Ray&, const Metrics& metrics) noexcept {
-    return metrics.perp / 3.f;
+    return metrics.perp / 1.125f;
 }
 
 // The wide cone an object shows its scan icon in (PrimedGun ScanVisualAimConePerp).

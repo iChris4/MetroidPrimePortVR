@@ -216,6 +216,31 @@ void DrawVrDebugTab() {
     changed = false;
   }
 
+  ImGui::SeparatorText("Off-hand calibration");
+  float offhandMm[3] = {s.offhand_offset_x * 1000.f, s.offhand_offset_y * 1000.f,
+                         s.offhand_offset_z * 1000.f};
+  if (ImGui::DragFloat3("Off-hand position X/Y/Z (mm)", offhandMm, 1.f, -1000.f, 1000.f, "%.0f")) {
+    s.offhand_offset_x = offhandMm[0] / 1000.f;
+    s.offhand_offset_y = offhandMm[1] / 1000.f;
+    s.offhand_offset_z = offhandMm[2] / 1000.f;
+    changed = true;
+  }
+  ImGui::TextWrapped("Controller-local: X left/right, Y forward/back, Z up/down. Positive Y moves "
+                     "forward; negative Y moves back. Saved automatically.");
+  float offhandAngles[3] = {s.offhand_pitch, s.offhand_yaw, s.offhand_roll};
+  if (ImGui::DragFloat3("Off-hand pitch/yaw/roll", offhandAngles, 1.f, -180.f, 180.f, "%.0f deg")) {
+    s.offhand_pitch = offhandAngles[0];
+    s.offhand_yaw = offhandAngles[1];
+    s.offhand_roll = offhandAngles[2];
+    changed = true;
+  }
+  float shoulderMm = s.offhand_shoulder_up * 1000.f;
+  if (ImGui::DragFloat("Off-hand shoulder height (mm)", &shoulderMm, 1.f, -500.f, 200.f, "%.0f")) {
+    s.offhand_shoulder_up = shoulderMm / 1000.f;
+    changed = true;
+  }
+  ImGui::TextWrapped("Height adjustment from the native body shoulder: increase to raise it, decrease to lower it.");
+
   ImGui::SeparatorText("Scan visor");
   changed |= ImGui::Checkbox("Scan window zoom", &s.scan_zoom);
   ImGui::TextWrapped("Off, the scan window shows the view behind it unmagnified, keeping its frame.");
@@ -255,35 +280,12 @@ void DrawVrDebugTab() {
   changed |= ImGui::Checkbox("Space warp", &s.space_warp);
   ImGui::TextWrapped("The distortion around charged shots (also Flickerbats, Chozo Ghosts and Metroid Prime). "
                      "Off, it is not drawn in the headset.");
-  changed |= ImGui::Checkbox("Tracked off-hand arm (experimental)", &s.offhand_arm);
+  changed |= ImGui::Checkbox("Tracked off-hand arm", &s.offhand_arm);
   changed |= ImGui::Checkbox("Detailed off-hand diagnostic trace", &s.offhand_diagnostics);
   ImGui::TextWrapped("Writes user/offhand_diagnostics.jsonl with target and rendered joints, tracking poses, "
                      "camera frames and calibration. Twenty samples per second; files rotate at 32 MiB.");
   ImGui::TextWrapped("Uses the game arm model. Grip curls the fingers; trigger curls the index finger. "
                      "Visual only: does not add grabbing or change controls.");
-  float offhandMm[3] = {s.offhand_offset_x * 1000.f, s.offhand_offset_y * 1000.f,
-                         s.offhand_offset_z * 1000.f};
-  if (ImGui::DragFloat3("Off-hand position X/Y/Z (mm)", offhandMm, 1.f, -1000.f, 1000.f, "%.0f")) {
-    s.offhand_offset_x = offhandMm[0] / 1000.f;
-    s.offhand_offset_y = offhandMm[1] / 1000.f;
-    s.offhand_offset_z = offhandMm[2] / 1000.f;
-    changed = true;
-  }
-  ImGui::TextWrapped("Controller-local: X left/right, Y forward/back, Z up/down. Positive Y moves "
-                     "forward; negative Y moves back. Saved automatically.");
-  float offhandAngles[3] = {s.offhand_pitch, s.offhand_yaw, s.offhand_roll};
-  if (ImGui::DragFloat3("Off-hand pitch/yaw/roll", offhandAngles, 1.f, -180.f, 180.f, "%.0f deg")) {
-    s.offhand_pitch = offhandAngles[0];
-    s.offhand_yaw = offhandAngles[1];
-    s.offhand_roll = offhandAngles[2];
-    changed = true;
-  }
-  float shoulderMm = s.offhand_shoulder_up * 1000.f;
-  if (ImGui::DragFloat("Off-hand shoulder height (mm)", &shoulderMm, 1.f, -500.f, 200.f, "%.0f")) {
-    s.offhand_shoulder_up = shoulderMm / 1000.f;
-    changed = true;
-  }
-  ImGui::TextWrapped("Height adjustment from the native body shoulder: increase to raise it, decrease to lower it.");
   changed |= ImGui::Checkbox("Crosshair", &s.crosshair);
   ImGui::TextWrapped("The aiming crosshair. Off, it is not drawn in the headset; the lock-on, scan and "
                      "grapple reticles stay.");

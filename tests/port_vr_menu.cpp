@@ -240,22 +240,22 @@ void TestClicks() {
   Check(s.calibration_page == 2, "the page number is not a button");
   Click(s, v, view, kPreviousX, kPageY, now, actions);
   // SAMUS ARM PRESET is on page 2.
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 9), now, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 8), now, actions);
   Check(Near(v.model_offset_y, -0.3f) && Near(v.rot_offset_y, 20.0f) && Near(v.rot_offset_z, -90.0f),
         "Samus arm preset");
 
   // RESET CALIBRATION takes two clicks within six seconds.
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 7), now, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now, actions);
   Check(s.reset_confirm == kResetCalibration && Near(v.rot_offset_z, -90.0f), "reset armed");
   now += 7.0;
   Refresh(s, now);
   Check(s.reset_confirm == kNoReset, "confirmation expires");
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 7), now, actions);
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 7), now + 1.0, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now + 1.0, actions);
   Check(s.reset_confirm == kNoReset && Near(v.rot_offset_z, 0.0f) && Near(v.model_offset_y, -0.15f),
         "reset confirmed");
   // DETACH VR MENU FROM HAND.
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 10), now, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 9), now, actions);
   Check(v.vr_menu_floating, "detach toggle");
   // PREVIOUS goes back to page 1.
   Click(s, v, view, kPreviousX, kPageY, now, actions);
@@ -362,7 +362,7 @@ void TestConfig() {
   Check(!has(quest, PortItem::MirrorView) && has(quest, PortItem::Foveation) &&
             has(quest, PortItem::PerformanceLevel) && has(quest, PortItem::DirectPresent),
         "Quest rows");
-  Check(PageCount(kPortConfigTab, pc) == 3 && PageCount(kPortConfigTab, quest) == 4, "PC and Quest config pages");
+  Check(PageCount(kPortConfigTab, pc) == 3 && PageCount(kPortConfigTab, quest) == 3, "PC and Quest config pages");
 
   State s{};
   Click(s, v, pc, TabX(kPortConfigTab), kTabY, now, actions);
@@ -443,15 +443,17 @@ void TestConfig() {
         "floating HUD switch");
   // Page 3: crosshair, tracked arm and reset.
   Click(s, v, pc, kNextX, kPageY, now, actions);
-  Check(s.port_page == 2 && ItemCount(s, pc) == 10, "config page 3");
+  Check(s.port_page == 2 && ItemCount(s, pc) == 3, "config page 3");
   Check(v.crosshair && BuildRows(s, v, pc)[0].label == std::string("CROSSHAIR") &&
             BuildRows(s, v, pc)[0].value == "ON",
         "the crosshair shows by default");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 0), now, actions);
   Check(!v.crosshair && BuildRows(s, v, pc)[0].value == "OFF", "crosshair switch");
-  Check(!v.offhand_arm, "tracked arm is opt-in");
+  Check(v.offhand_arm, "tracked arm is enabled by default");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 1), now, actions);
-  Check(v.offhand_arm && BuildRows(s, v, pc)[1].value == "ON", "tracked arm toggle");
+  Check(!v.offhand_arm && BuildRows(s, v, pc)[1].value == "OFF", "tracked arm toggle");
+  s.tab = kCalibrationTab;
+  s.calibration_page = 2;
   for (uint32_t row = 2; row <= 7; ++row) {
     Check(RowIsNumeric(s, pc, row), "offhand alignment has numeric controls");
     s.selected = row;
@@ -474,13 +476,14 @@ void TestConfig() {
   v.offhand_yaw = -180.f;
   Adjust(s, v, pc, -1);
   Check(Near(v.offhand_yaw, -180.f), "offhand rotation clamps to its file limit");
-  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 9), now, actions);
+  s.tab = kPortConfigTab;
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
   Check(s.reset_confirm == kResetPortConfig && Near(v.render_scale, kVrRenderScaleMax), "reset config armed");
-  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 9), now, actions);
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
   Check(Near(v.render_scale, PortVrSettings{}.render_scale) && v.display_refresh_rate == 0.0f &&
             v.remove_cinematic_bars && v.look_to_lock_on && v.look_to_grapple && !v.look_lock_no_camera_turn &&
             !v.wrist_visor_enabled && Near(v.wrist_pitch, PortVrSettings{}.wrist_pitch) && v.cannon_targeting && v.room_scale && v.message_box_immersive && !v.floating_hud &&
-            v.crosshair && !v.offhand_arm && Near(v.offhand_yaw, 180.f) &&
+            v.crosshair && v.offhand_arm && Near(v.offhand_yaw, 180.f) &&
             Near(v.offhand_shoulder_up, 0.f) && Near(v.offhand_offset_y, -.025f) && Near(v.offhand_offset_x, -.03f) && Near(v.metroid_hud_size, 2.0f),
         "reset config");
 
@@ -1093,12 +1096,25 @@ int main() {
     PortVrSettings settings{};
     View view{};
     RecordingActions actions;
-    Check(ItemCount(state, view) == 2, "third calibration page holds X-ray blur and height calibration");
+    Check(ItemCount(state, view) == 10, "third calibration page holds X-ray blur, height and offhand calibration");
     Check(BuildRows(state, settings, view)[0].value == "ON", "X-ray blur defaults on");
     Click(state, settings, view, kLabelX, RowY(kCalibrationTab, 0), 1.0, actions);
     Check(!settings.xray_blur_enabled, "X-ray blur can be disabled");
     Click(state, settings, view, kLabelX, RowY(kCalibrationTab, 1), 1.2, actions);
     Check(actions.heightCalibrations==1,"height calibration has an explicit VR menu button");
+    settings.offhand_offset_x = .5f;
+    settings.offhand_yaw = 20.f;
+    settings.offhand_shoulder_up = -.2f;
+    settings.model_offset_x = .123f;
+    Click(state, settings, view, kLabelX, RowY(kCalibrationTab, 9), 2.0, actions);
+    Check(state.reset_confirm == kResetOffhand && Near(settings.offhand_offset_x,.5f),
+          "offhand reset requires confirmation");
+    Click(state, settings, view, kLabelX, RowY(kCalibrationTab, 9), 2.2, actions);
+    const PortVrSettings defaults{};
+    Check(Near(settings.offhand_offset_x,defaults.offhand_offset_x) &&
+          Near(settings.offhand_yaw,defaults.offhand_yaw) &&
+          Near(settings.offhand_shoulder_up,defaults.offhand_shoulder_up) &&
+          Near(settings.model_offset_x,.123f), "offhand reset preserves cannon calibration");
   }
   TestLiveSettings();
   TestImage();

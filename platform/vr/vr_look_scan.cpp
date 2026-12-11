@@ -37,6 +37,7 @@
 #include "Collision/CRayCastResult.hpp"
 #include "Kyoto/Math/CAABox.hpp"
 #include "Kyoto/Math/CMath.hpp"
+#include "Kyoto/Math/CRelAngle.hpp"
 #include "MetroidPrime/CActor.hpp"
 #include "MetroidPrime/CGameArea.hpp"
 #include "MetroidPrime/CPhysicsActor.hpp"
@@ -380,7 +381,11 @@ void VrLookTargetUpdate(CStateManager& mgr, const CPlayer& player) noexcept {
     // may be supporting the cannon). VrOffHandGrip also handles left-handed play.
     const bool offhandTargeting = !scanVisor &&
         VrOffHandGrip(player, camera, offhandGrip, offhandTrigger, offhandUnits, &offhandAim);
-    const LookScan::Ray grappleRay{ToLook(offhandAim.GetTranslation()), ToLook(offhandAim.GetForward())};
+    // OpenXR pointer poses sit above the natural glove/forearm aim on some
+    // controllers. Lower only grapple aim so acquisition requires lifting the
+    // offhand; leave the rendered hand, combat ray and shared input poses alone.
+    const CTransform4f grappleAim = offhandAim * CTransform4f::RotateX(CRelAngle::FromDegrees(-25.f));
+    const LookScan::Ray grappleRay{ToLook(offhandAim.GetTranslation()), ToLook(grappleAim.GetForward())};
     if (!cannonTargeting && !offhandTargeting &&
         (scanVisor ? !settings.patch_gun_ray_target : (!settings.look_to_lock_on && !settings.look_to_grapple))) {
         return;

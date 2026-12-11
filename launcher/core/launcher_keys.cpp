@@ -108,6 +108,13 @@ constexpr KeyInfo kKeys[] = {
     {"vr_look_yaw_sensitivity", K::Float, "1", 0.20f, 3.00f, 0.05f},
     {"vr_snap_turn_enabled", K::Bool, "0"},
     {"vr_snap_turn_degrees", K::Int, "45", 30.0f, 90.0f, 15.0f},
+    {"vr_offhand_offset_x", K::Float, "-0.03", -1.0f, 1.0f, 0.001f},
+    {"vr_offhand_offset_y", K::Float, "-0.025", -1.0f, 1.0f, 0.001f},
+    {"vr_offhand_offset_z", K::Float, "0.09", -1.0f, 1.0f, 0.001f},
+    {"vr_offhand_pitch", K::Float, "0", -180.0f, 180.0f, 1.0f},
+    {"vr_offhand_yaw", K::Float, "180", -180.0f, 180.0f, 1.0f},
+    {"vr_offhand_roll", K::Float, "0", -180.0f, 180.0f, 1.0f},
+    {"vr_offhand_shoulder_up", K::Float, "0", -0.5f, 0.2f, 0.001f},
     // Calibration
     {"vr_vr_overlays_enabled", K::Bool, "1"},
     {"vr_height_prompt_enabled", K::Bool, "1", 0, 0, 0, false},

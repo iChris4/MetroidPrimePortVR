@@ -86,11 +86,11 @@ int main() {
   {
     const Ray forward{{0,0,0},{0,1,0}};
     Metrics horizontal, vertical;
-    Check(MetricsForPoint(forward,{3,10,0},60,horizontal), "grapple equal-axis tolerance regression");
-    Check(MetricsForPoint(forward,{0,10,3},60,vertical), "grapple equal-axis tolerance regression");
+    Check(MetricsForPoint(forward,{1.125f,10,0},60,horizontal), "grapple equal-axis tolerance regression");
+    Check(MetricsForPoint(forward,{0,10,1.125f},60,vertical), "grapple equal-axis tolerance regression");
     Check(Near(GrappleAimPerp(forward,horizontal),1.f), "grapple equal-axis tolerance regression");
     Check(Near(GrappleAimPerp(forward,vertical),1.f), "grapple equal-axis tolerance regression");
-    Check(Near(horizontal.perp,3.f) && Near(vertical.perp,3.f), "grapple equal-axis tolerance regression");
+    Check(Near(horizontal.perp,1.125f) && Near(vertical.perp,1.125f), "grapple equal-axis tolerance regression");
     Metrics overhead;
     const Ray up{{0,0,0},{0,0,1}};
     Check(MetricsForPoint(up,{1,0,10},60,overhead), "grapple equal-axis tolerance regression");

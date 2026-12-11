@@ -74,7 +74,6 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("HUD")));
   auto* resetHud = new QPushButton(QObject::tr("Reset HUD"));
-  layout->addWidget(resetHud);
   ctx.Float(layout, QObject::tr("HUD distance"), "vr_metroid_hud_distance");
   ctx.Float(layout, QObject::tr("HUD size"), "vr_metroid_hud_size");
   AddHudAxis(ctx, layout, QObject::tr("HUD vertical"), "vr_metroid_hud_offset_up",
@@ -85,40 +84,60 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Targeting")));
   auto* resetTargeting = new QPushButton(QObject::tr("Reset Targeting"));
-  layout->addWidget(resetTargeting);
   ctx.Float(layout, QObject::tr("Target distance"), "vr_gun_targeting_distance");
   ctx.Float(layout, QObject::tr("Target radius"), "vr_gun_targeting_radius");
 
   ctx.Separator(layout);
-  layout->addWidget(ctx.Section(QObject::tr("Offset Tuning")));
-  auto* resetCalibration = new QPushButton(QObject::tr("Reset Calibration"));
-  layout->addWidget(resetCalibration);
+  layout->addWidget(ctx.Section(QObject::tr("Cannon Calibration")));
+  auto* resetCalibration = new QPushButton(QObject::tr("Reset Cannon Calibration"));
   ctx.Separator(layout);
-  layout->addWidget(ctx.Section(QObject::tr("Position")));
+  layout->addWidget(ctx.Section(QObject::tr("Cannon Position")));
   ctx.Float(layout, QObject::tr("Left / right"), "vr_model_offset_x");
   ctx.Float(layout, QObject::tr("Forward / back"), "vr_model_offset_y");
   ctx.Float(layout, QObject::tr("Up / down"), "vr_model_offset_z");
   ctx.Separator(layout);
-  layout->addWidget(ctx.Section(QObject::tr("Rotation")));
+  layout->addWidget(ctx.Section(QObject::tr("Cannon Rotation")));
   ctx.Float(layout, QObject::tr("Pitch offset"), "vr_rot_offset_x");
   ctx.Float(layout, QObject::tr("Yaw offset"), "vr_rot_offset_y");
   ctx.Float(layout, QObject::tr("Roll offset"), "vr_rot_offset_z");
 
   ctx.Separator(layout);
-  layout->addWidget(ctx.Section(QObject::tr("Presets")));
+  layout->addWidget(ctx.Section(QObject::tr("Cannon Presets")));
   auto* presetRow = new QHBoxLayout;
   auto* defaultPreset = new QPushButton;
   auto* samusPreset = new QPushButton;
   defaultPreset->setIcon(QIcon(QStringLiteral(":/default_arm.png")));
   defaultPreset->setIconSize(QSize(120, 90));
-  defaultPreset->setToolTip(QObject::tr("Default arm preset: zero offsets"));
+  defaultPreset->setToolTip(QObject::tr("Default cannon preset"));
   samusPreset->setIcon(QIcon(QStringLiteral(":/samus_arm.png")));
   samusPreset->setIconSize(QSize(120, 90));
-  samusPreset->setToolTip(QObject::tr("Samus arm preset"));
+  samusPreset->setToolTip(QObject::tr("Samus cannon preset"));
   presetRow->addWidget(defaultPreset);
   presetRow->addWidget(samusPreset);
   presetRow->addStretch();
   layout->addLayout(presetRow);
+  ctx.Separator(layout);
+  layout->addWidget(ctx.Section(QObject::tr("Off-hand Calibration")));
+  ctx.Float(layout, QObject::tr("Left / right"), "vr_offhand_offset_x");
+  ctx.Float(layout, QObject::tr("Forward / back"), "vr_offhand_offset_y");
+  ctx.Float(layout, QObject::tr("Up / down"), "vr_offhand_offset_z");
+  ctx.Float(layout, QObject::tr("Pitch"), "vr_offhand_pitch");
+  ctx.Float(layout, QObject::tr("Yaw"), "vr_offhand_yaw");
+  ctx.Float(layout, QObject::tr("Roll"), "vr_offhand_roll");
+  ctx.Float(layout, QObject::tr("Shoulder up / down"), "vr_offhand_shoulder_up");
+
+  ctx.Separator(layout);
+  layout->addWidget(ctx.Section(QObject::tr("Reset to Defaults")));
+  layout->addWidget(resetHud);
+  layout->addWidget(resetTargeting);
+  layout->addWidget(resetCalibration);
+  auto* resetOffhand = new QPushButton(QObject::tr("Reset Off-hand Calibration"));
+  layout->addWidget(resetOffhand);
+  QObject::connect(resetOffhand, &QPushButton::clicked, resetOffhand, [&ctx] {
+    ResetKeys(ctx, {"vr_offhand_offset_x", "vr_offhand_offset_y", "vr_offhand_offset_z",
+                    "vr_offhand_pitch", "vr_offhand_yaw", "vr_offhand_roll",
+                    "vr_offhand_shoulder_up"});
+  });
   layout->addStretch();
 
   QObject::connect(resetHud, &QPushButton::clicked, resetHud, [&ctx] {

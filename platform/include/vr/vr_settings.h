@@ -180,7 +180,7 @@ struct PortVrSettings {
     // draws it.
     bool crosshair = true;
     // Experimental visual-only tracked built-in arm; grip/trigger curl its fingers.
-    bool offhand_arm = false;
+    bool offhand_arm = true;
     bool offhand_diagnostics = false;
     // Controller-local metres and model-local rotation degrees about the wrist.
     float offhand_offset_x = -0.03f;

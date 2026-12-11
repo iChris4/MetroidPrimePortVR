@@ -2113,8 +2113,12 @@ void CPlayer::ApplyGrappleForces(const CFinalInput& input, CStateManager& mgr, f
 void CPlayer::UpdateGrappleArmTransform(const CVector3f& offset, CStateManager& mgr, float dt) {
   CTransform4f armXf = GetTransform();
 #ifdef TARGET_PC
+  // The model reflection does not move its world-space shoulder anchor.
+  // Mirror the authored lateral offset as well for a right-side offhand.
+  CVector3f armOffset = offset;
+  if (PortVr::VrMirrorWeaponModels()) armOffset.SetX(-armOffset.GetX());
   const CVector3f armPosition =
-      PortAnchorGunDown(GetTransform().Rotate(offset) + GetTranslation(), mgr);
+      PortAnchorGunDown(GetTransform().Rotate(armOffset) + GetTranslation(), mgr);
 #else
   const CVector3f armPosition = GetTransform().Rotate(offset) + GetTranslation();
 #endif

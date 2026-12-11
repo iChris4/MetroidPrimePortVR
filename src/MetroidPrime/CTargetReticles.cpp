@@ -1592,7 +1592,13 @@ void CCompoundTargetReticle::PortDrawVrCannonCrosshair(const CMatrix3f& rot,
 
   // Echoes uses this same procedural hexagonal centre and three-spike cursor.
   // Trace only for drawing: do not feed the result into aim assist, locks or shots.
-  const CTransform4f muzzle = player.GetPlayerGun()->PortBeamMuzzleTransform();
+  // Match the gun's presentation camera, including sub-tick rotation. Tracing
+  // the raw simulation muzzle against the interpolated world makes the cursor
+  // step during turns. This changes only the drawn cursor, never projectile aim.
+  const CTransform4f worldView = CGraphics::GetViewMatrix();
+  const CTransform4f gunView = player.GetPlayerGun()->PortGunView(mgr, worldView);
+  const CTransform4f muzzle = worldView * gunView.GetQuickInverse() *
+                             player.GetPlayerGun()->PortBeamMuzzleTransform();
   const CVector3f origin = muzzle.GetTranslation();
   CVector3f direction = muzzle.GetForward();
   if (!direction.CanBeNormalized()) return;
