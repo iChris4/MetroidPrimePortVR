@@ -465,7 +465,7 @@ void TestConfig() {
             BuildRows(s, v, pc)[3].value == "-26 mm", "offhand position shows physical millimetres");
   s.selected = 8;
   Adjust(s, v, pc, 1);
-  Check(Near(v.offhand_shoulder_up, .036f), "shoulder can be raised in millimetres");
+  Check(Near(v.offhand_shoulder_up, .001f), "shoulder can be raised in millimetres");
   s.selected = 2;
   v.offhand_offset_x = 1.f;
   Adjust(s, v, pc, 1);
@@ -481,7 +481,7 @@ void TestConfig() {
             v.remove_cinematic_bars && v.look_to_lock_on && v.look_to_grapple && !v.look_lock_no_camera_turn &&
             !v.wrist_visor_enabled && Near(v.wrist_pitch, PortVrSettings{}.wrist_pitch) && v.cannon_targeting && v.room_scale && v.message_box_immersive && !v.floating_hud &&
             v.crosshair && !v.offhand_arm && Near(v.offhand_yaw, 180.f) &&
-            Near(v.offhand_shoulder_up, .035f) && Near(v.offhand_offset_y, -.025f) && Near(v.offhand_offset_x, -.03f) && Near(v.metroid_hud_size, 2.0f),
+            Near(v.offhand_shoulder_up, 0.f) && Near(v.offhand_offset_y, -.025f) && Near(v.offhand_offset_x, -.03f) && Near(v.metroid_hud_size, 2.0f),
         "reset config");
 
   // Apple Vision Pro: Joy-Cons that aim with the hands, on the last page before the reset.

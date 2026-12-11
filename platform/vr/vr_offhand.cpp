@@ -336,6 +336,12 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     }
     grip =
         camera.GetRotation() * CTransform4f::RotateX(CRelAngle::FromDegrees(float(phase) * 25.f));
+    if (port::EnvFlag("MP_SMOKE_OFFHAND_PALM"))
+      grip = grip * CTransform4f::RotateZ(CRelAngle::FromDegrees(90.f));
+    if (port::EnvFlag("MP_SMOKE_OFFHAND_SIDE")) {
+      grip = camera.GetRotation() * CTransform4f::RotateY(CRelAngle::FromDegrees(-90.f));
+      handPosition = CVector3f(.2f, 1.25f, -.05f);
+    }
     grip.SetTranslation(handOrigin + camera.Rotate(handPosition));
     units = settings.world_scale;
     haveGrip = true;
@@ -352,7 +358,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
 #endif
   if (!s.model || s.suit != suit) {
     // These are the built-in first-person suit-arm characters, not an imported hand mesh.
-    static const int characters[] = {0, 2, 1, 3, 4, 6, 5, 7};
+    // GrappleArm ANCS uses native suit order: Power, Gravity, Varia, Phazon,
+    // then their Fusion variants. The debug menu's display order is different.
+    static const int characters[] = {0, 1, 2, 3, 4, 5, 6, 7};
     s.model = std::make_unique< CModelData >(
         CAnimRes(gpTweakGunRes->x8_grappleArm, characters[suit],
                  CVector3f(kOffhandModelScale, kOffhandModelScale, kOffhandModelScale), 41, false));
@@ -363,7 +371,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     s.supportBlend=0.f;
     s.suit = suit;
     s.bodyReference = NativeBodyReference(suit);
-    PortLog::Write("[vr] native off-hand arm loaded (suit %d); visual only\n", suit);
+    const auto& character = s.model->AnimationData()->GetCharacterInfo();
+    PortLog::Write("[vr] native off-hand arm loaded (suit %d, character %s, model %08x); visual only\n",
+                   suit, character.GetCharacterName().c_str(), unsigned(character.GetModelId()));
   }
   CAnimData& data = *s.model->AnimationData();
   data.PortInvalidatePose();
@@ -387,6 +397,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     const int phase = (mgr.GetUpdateFrameIndex() / 120) % 4;
     hand.squeeze_value = phase == 1 || phase == 2 ? 1.f : 0.f;
     hand.trigger_value = phase == 1 ? 1.f : 0.f;
+    hand.thumbstick_touch = phase == 1 || phase == 2;
     triggerPressed = false;
     hand.trigger_analog = hand.grip_analog = true;
     static int reportedPhase = -1;
@@ -417,6 +428,23 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   supportData.PreRender();
   supportData.BuildPose();
   const auto& supportPose=supportData.GetPose();
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  if (syntheticHand && port::EnvFlag("MP_SMOKE_THUMB_AUDIT")) {
+    static bool captured = false;
+    if (!captured && tick > 200) {
+      for (const auto* name : {"L_thumb_1", "L_thumb_2", "L_thumb_3"}) {
+        const auto id = layout.GetSegIdFromString(rstl::string(name));
+        const auto parent = layout.GetOriginalParent(id);
+        if (!supportPose.ContainsDataFor(id) || !supportPose.ContainsDataFor(parent)) continue;
+        const auto q = CQuaternion::FromMatrix(
+            supportPose.GetRotation(parent).GetTranspose() * supportPose.GetRotation(id));
+        PortLog::Write("[thumb-audit] %s native %.6f %.6f %.6f %.6f\n",
+                       name, q.GetScalar(), q.AxisX(), q.AxisY(), q.AxisZ());
+      }
+      captured = true;
+    }
+  }
+#endif
   const auto* gun=player.GetPlayerGun();
   CTransform4f supportTarget=CTransform4f::Identity();
   bool supportReady=gun && supportPose.ContainsDataFor(wrist);
@@ -474,6 +502,21 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   static const SamusHand::Suit handSuits[] = {SamusHand::kPower, SamusHand::kGravity,
                                               SamusHand::kVaria, SamusHand::kPhazon};
   const auto degrees = SamusHand::HandFromInputs(handSuits[suit % 4], inputs);
+  const auto thumbBase = layout.GetSegIdFromString(rstl::string_l("L_thumb_1"));
+  const auto thumbMiddle = layout.GetSegIdFromString(rstl::string_l("L_thumb_2"));
+  const auto thumbTip = layout.GetSegIdFromString(rstl::string_l("L_thumb_3"));
+  CVector3f thumbHinge = CVector3f::Zero();
+  if (layout.ContainsSegment(thumbBase) && layout.ContainsSegment(thumbMiddle) &&
+      layout.ContainsSegment(thumbTip)) {
+    // The thumb opposes the fingers: its knuckles curl in the plane of its
+    // authored phalanges, not around the generic finger hinge. Using the latter
+    // twists the padded thumb sideways, especially when the distal bone bends.
+    const auto proximal = layout.GetReferenceStanceOffset(thumbMiddle) -
+                          layout.GetReferenceStanceOffset(thumbBase);
+    const auto distal = layout.GetReferenceStanceOffset(thumbTip) -
+                        layout.GetReferenceStanceOffset(thumbMiddle);
+    thumbHinge = CVector3f::Cross(proximal, distal);
+  }
   static const char* fingers[] = {"thumb", "index", "middle", "ring", "pinky"};
   for (int f = 0; f < 5; ++f) {
     for (int j = 0; j < 2; ++j) {
@@ -487,7 +530,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       // hinge from its own joints instead of copying the full-body model's axes.
       const CVector3f along =
           layout.GetReferenceStanceOffset(tip) - layout.GetReferenceStanceOffset(id);
-      const CVector3f hinge = CVector3f::Cross(along, CVector3f(1.f, 0.f, 0.f));
+      const CVector3f hinge = f == 0 && j == 1 && thumbHinge.CanBeNormalized()
+                                  ? thumbHinge
+                                  : CVector3f::Cross(along, CVector3f(1.f, 0.f, 0.f));
       const auto& d = degrees.j[f * 2 + j];
       auto rotation=Curl(hinge,d.flex)*Curl(CVector3f(1.f,0.f,0.f),d.spread);
       const auto parent=layout.GetOriginalParent(id);
@@ -498,6 +543,32 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       }
       pb.Insert(id,rotation);
     }
+  }
+  // Retail gloves already weight the tip to L_thumb_3, but the two-joint
+  // reference hand left it rigid. Bend that existing distal joint too; keeping
+  // the original skin weights avoids cracks and does not alter gameplay rigs.
+  if (layout.ContainsSegment(thumbTip) && layout.ContainsSegment(thumbMiddle)) {
+    const float bend = .6f * std::max(0.f, degrees.j[1].flex);
+    auto rotation = Curl(thumbHinge, bend);
+    if (s.supportBlend > .001f && supportPose.ContainsDataFor(thumbTip) &&
+        supportPose.ContainsDataFor(thumbMiddle)) {
+      const auto native = CQuaternion::FromMatrix(
+          supportPose.GetRotation(thumbMiddle).GetTranspose() * supportPose.GetRotation(thumbTip));
+      rotation = CQuaternion::Slerp(rotation, native, s.supportBlend);
+    }
+    pb.Insert(thumbTip, rotation);
+#ifdef MP_ENABLE_SMOKE_DRIVER
+    if (syntheticHand) {
+      static int reportedPhase = -1, reportedSuit = -1;
+      const int phase = (mgr.GetUpdateFrameIndex() / 120) % 4;
+      if (phase != reportedPhase || suit != reportedSuit) {
+        PortLog::Write("[vr] thumb distal bend test: suit %d phase %d bone %d bend %.2f degrees\n",
+                       suit, phase, int(thumbTip.val()), bend);
+        reportedPhase = phase;
+        reportedSuit = suit;
+      }
+    }
+#endif
   }
   // Estimate the shoulder from the player's body frame, independently of hand
   // rotation. The hand stays tracked while shoulder/elbow/wrist form a connected chain.
@@ -590,7 +661,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       CTransform4f::LookAt(CVector3f::Zero(), forward, CVector3f(0.f, 0.f, 1.f));
   s.mirrored = !settings.use_right_hand;
   const float handSide = s.mirrored ? 1.f : -1.f;
-  const CVector3f wristWorld=physicalWrist*(1.f-s.supportBlend)+
+  CVector3f wristWorld=physicalWrist*(1.f-s.supportBlend)+
       supportTarget.GetTranslation()*s.supportBlend;
   auto anchor = ArmIK::ShoulderAnchor({head.GetX(), head.GetY(), head.GetZ()},
                                       {forward.GetX(), forward.GetY(), forward.GetZ()}, handSide,
@@ -626,8 +697,15 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   // arm lengths into this first-person skin telescopes the rigid armour shells.
   const double upperLength = upperRest.Magnitude() * kOffhandModelScale;
   const double foreLength = forearmRest.Magnitude() * kOffhandModelScale;
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_REACH")) {
+    const auto direction = (wristWorld - shoulderWorld).AsNormalized();
+    wristWorld = shoulderWorld + direction * float((upperLength + foreLength) * 1.1);
+  }
+#endif
+  const double reachExtension = ArmIK::ExtraReach(vec(shoulderWorld), vec(wristWorld), upperLength, foreLength);
   const auto solved =
-      ArmIK::Solve(vec(shoulderWorld), vec(wristWorld), vec(pole), upperLength, foreLength);
+      ArmIK::Solve(vec(shoulderWorld), vec(wristWorld), vec(pole), upperLength + reachExtension, foreLength);
   CTransform4f root = body;
   if (s.mirrored)
     root = root * CTransform4f::Scale(-1.f, 1.f, 1.f);
@@ -652,6 +730,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
           .BuildNormalized();
   pb.Insert(shoulderBone, upperRotation);
   pb.Insert(elbowBone, upperRotation.BuildInverted() * forearmRotation);
+  // Lengthen only the hidden shoulder-to-elbow section when a longer reach is
+  // needed. Forearm geometry, wrist offsets and hand proportions stay native.
+  pb.Insert(elbowBone, upperRest * float((upperLength + reachExtension) / upperLength));
   // The wrist, rather than the whole arm, follows the controller's rotation.
   const CTransform4f basis(-1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 0.f, 0.f);
   const CTransform4f modelRotation =
@@ -689,6 +770,12 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     const CVector3f actualWrist = root * (data.GetPose().GetOffset(wrist) * kOffhandModelScale);
     const CVector3f actualShoulder =
         root * (data.GetPose().GetOffset(shoulderBone) * kOffhandModelScale);
+    if (port::EnvFlag("MP_SMOKE_OFFHAND_REACH")) {
+      const float trackedError = (actualWrist - wristWorld).Magnitude() / units;
+      PortLog::Write("[offhand-reach-smoke] extension %.4f m tracked wrist error %.6f m\n",
+                     reachExtension / units, trackedError);
+      if (trackedError > .001f) std::abort();
+    }
     PortLog::Write("[vr] arm IK test: wrist error %.6f shoulder error %.6f\n",
                    (actualWrist - prime(solved.wrist)).Magnitude(),
                    (actualShoulder - shoulderWorld).Magnitude());
@@ -745,7 +832,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
           .Key("reach_clamp_metres")
           .Number(ArmIK::Length(solved.wrist - vec(wristWorld)) / units);
       j.Key("native_arm_proportions")
-          .Bool(true)
+          .Bool(reachExtension < 1.e-7)
+          .Key("hidden_upper_arm_extension_metres")
+          .Number(reachExtension / units)
           .Key("body_crouch")
           .Bool(s.bodyReference.valid && s.bodyReference.hasHips);
       j.Key("body_skeleton_anchor")
@@ -833,6 +922,12 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
   const CColor xrayColor(.18f,.48f,1.f,.65f);
   const auto flags=xray ? CModelFlags::AlphaBlended(xrayColor) : CModelFlags::Normal();
   const auto drawArm=[&](const CModelFlags& pass) {
+#ifdef MP_ENABLE_SMOKE_DRIVER
+    if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_MASK")) {
+      state->model->FlatDraw(CModelData::kWM_Normal,state->transform,false,pass);
+      return;
+    }
+#endif
     if (thermal) {
       bool previous; float x,y;
       CCubeModel::PortGetThermalOverride(previous,x,y);
@@ -895,10 +990,11 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
     }
   } maskScope{anim};
   anim.PortSetRenderPoseOverride(&visiblePose);
-  // Forearm midpoint is invisible; full opacity is reached at 75 percent
-  // toward the wrist. Use the existing stereo-correct plane transformation.
-  const CVector3f normal = axis * (4.f / axis.MagSquared());
-  const CVector3f start = visibleElbowWorld + axis * .5f;
+  // Keep the forearm, rather than cutting it halfway off. Its rear end
+  // dissolves from transparent at the elbow to opaque 45% toward the wrist;
+  // the wrist and hand stay opaque. The shader applies a smoothstep alpha band.
+  const CVector3f normal = axis * (1.f / (.45f * axis.MagSquared()));
+  const CVector3f start = visibleElbowWorld;
   const CTransform4f& view = CGraphics::GetViewMatrix();
   const f32 fadePlane[4] = {CVector3f::Dot(view.GetColumn(kDX), normal),
                             CVector3f::Dot(view.GetColumn(kDZ), normal),
@@ -941,9 +1037,9 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
     TraceVec(j, "drawn_wrist_view", inverse * wrist);
     j.Key("forearm_aims_at_shoulder").Bool(true);
     j.Key("forearm_fade_start")
-        .Number(.5)
+        .Number(0.)
         .Key("forearm_fade_end")
-        .Number(.75)
+        .Number(.45)
         .Key("upper_arm_hidden")
         .Bool(true);
     j.Key("model_id")

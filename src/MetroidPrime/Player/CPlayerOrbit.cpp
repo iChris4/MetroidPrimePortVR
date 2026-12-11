@@ -196,6 +196,13 @@ CPlayer::EOrbitValidationResult CPlayer::ValidateOrbitTargetId(const TUniqueId i
   const CVector3f eyeToOrbit = orbitPosition - GetEyePosition();
   CVector3f eyeToOrbitFlat = eyeToOrbit;
   eyeToOrbitFlat.SetZ(0.f);
+#ifdef TARGET_PC
+  // VR offhand grapple aiming is independent of the body's vertical screen box.
+  // Range, power-up, visor and line-of-sight checks still apply to these points.
+  const bool vrGrapple = PortVr::VrImmersive() &&
+      TCastToConstPtr<CScriptGrapplePoint>(act) != nullptr;
+  if (!vrGrapple) {
+#endif
   if (eyeToOrbitFlat.CanBeNormalized() && eyeToOrbitFlat.Magnitude() > 1.f) {
     const float angle = static_cast< float >(
         asin(CMath::Limit(CMath::AbsF(eyeToOrbit.GetZ()) / eyeToOrbit.Magnitude(), 1.f)));
@@ -206,6 +213,9 @@ CPlayer::EOrbitValidationResult CPlayer::ValidateOrbitTargetId(const TUniqueId i
   } else {
     return kOVR_ExtremeHorizonAngle;
   }
+#ifdef TARGET_PC
+  }
+#endif
   const uchar flags = act->GetTargetableVisorFlags();
   if (mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_Combat && (flags & 1) == 0) {
     return kOVR_PlayerNotReadyToTarget;
@@ -256,7 +266,12 @@ void CPlayer::UpdateOrbitTarget(CStateManager& mgr) {
   case kOS_OrbitObject: {
     const CActor* const act = static_cast< const CActor* >(mgr.GetObjectById(GetOrbitTargetId()));
     if (act && act->GetDoTargetDistanceTest() &&
-        (distance >= GetOrbitMaxLockDistance(mgr) || distance < .5f)) {
+        (distance >= GetOrbitMaxLockDistance(mgr) ||
+         (distance < .5f
+#ifdef TARGET_PC
+          && !(PortVr::VrImmersive() && TCastToConstPtr<CScriptGrapplePoint>(act))
+#endif
+         ))) {
       if (distance < .5f) {
         BreakOrbit(kOB_BadVerticalAngle, mgr);
       } else {
@@ -1626,6 +1641,12 @@ void CPlayer::BreakGrapple(EOrbitBrokenType type, CStateManager& mgr) {
 
 void CPlayer::BeginGrapple(CVector3f& direction, CStateManager& mgr) {
   direction.SetZ(0.f);
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive() && !direction.CanBeNormalized()) {
+    direction = GetTransform().GetForward();
+    direction.SetZ(0.f);
+  }
+#endif
   if (direction.CanBeNormalized()) {
     x3c0_grappleSwingAxis.SetX(direction.GetY());
     x3c0_grappleSwingAxis.SetY(-direction.GetX());
@@ -1692,8 +1713,15 @@ void CPlayer::UpdateGrappleState(const CFinalInput& input, CStateManager& mgr) {
     CVector3f playerToPoint = point->GetTranslation() - eyePosition;
     CVector3f playerToPointFlat = playerToPoint;
     playerToPointFlat.SetZ(0.f);
-    if (playerToPoint.CanBeNormalized() && playerToPointFlat.CanBeNormalized() &&
-        playerToPointFlat.Magnitude() > 2.f) {
+    if (playerToPoint.CanBeNormalized() &&
+#ifdef TARGET_PC
+        (PortVr::VrImmersive() ||
+#endif
+        (playerToPointFlat.CanBeNormalized() && playerToPointFlat.Magnitude() > 2.f)
+#ifdef TARGET_PC
+        )
+#endif
+    ) {
       switch (x304_orbitState) {
       case kOS_Grapple:
         switch (static_cast< int >(gpTweakPlayer->GetGrappleJumpMode())) {

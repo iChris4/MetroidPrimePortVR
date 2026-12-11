@@ -237,6 +237,12 @@ void CSkinnedModel::Draw(const CModelFlags& flags) const {
   }
 }
 
+const CVector3f* CSkinnedModel::GetPositions() const {
+  return x28_vertWorkspace.null()
+      ? reinterpret_cast<const CVector3f*>(x4_model->GetPositions())
+      : reinterpret_cast<const CVector3f*>(x28_vertWorkspace.get());
+}
+
 void CSkinnedModel::Draw(const TDrawFunc func, void* data) {
   CGraphics::sRenderState.SetSkinnedArraySizes(
       x10_skinRules->GetNumPoints() * 12,

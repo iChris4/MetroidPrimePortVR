@@ -44,6 +44,8 @@
 #include "port_debug.h"
 #include "vr/vr_view.h"
 #include "vr/vr_look_scan.h"
+#include "vr/vr_grapple_target.h"
+#include "vr/vr_billboard_math.h"
 #include "vr/vr_settings.h"
 #include <algorithm>
 #include <cmath>
@@ -503,10 +505,14 @@ void CCompoundTargetReticle::Update(float dt, const CStateManager& mgr) {
   }
 
   // 10. Grapple point tracking
+  TUniqueId grappleHover = xf2_nextTargetId;
+#ifdef TARGET_PC
+  PortVr::VrGrappleHoverTarget(mgr, grappleHover);
+#endif
   const CScriptGrapplePoint* castResult = TCastToConstPtr< CScriptGrapplePoint >(
-      mgr.GetObjectListById(kOL_All).GetObjectById(xf2_nextTargetId));
+      mgr.GetObjectListById(kOL_All).GetObjectById(grappleHover));
   const CScriptGrapplePoint* grapplePoint = nullptr;
-  if (xf2_nextTargetId != kInvalidUniqueId) {
+  if (grappleHover != kInvalidUniqueId) {
     grapplePoint = castResult;
   }
   if (grapplePoint != nullptr) {
@@ -554,7 +560,10 @@ void CCompoundTargetReticle::Update(float dt, const CStateManager& mgr) {
 
 void CCompoundTargetReticle::UpdateCurrLockOnGroup(float dt, const CStateManager& mgr) {
   const CPlayer* player = mgr.GetPlayer();
-  const TUniqueId targetId = player->GetOrbitTargetId();
+  TUniqueId targetId = player->GetOrbitTargetId();
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive() && IsGrappleTarget(targetId, mgr)) targetId = kInvalidUniqueId;
+#endif
 
   if (targetId != xf0_targetId) {
     if (xf0_targetId != targetId && targetId != kInvalidUniqueId) {
@@ -650,6 +659,10 @@ void CCompoundTargetReticle::UpdateCurrLockOnGroup(float dt, const CStateManager
 void CCompoundTargetReticle::UpdateNextLockOnGroup(float dt, const CStateManager& mgr) {
   const CPlayer* player = mgr.GetPlayer();
   TUniqueId nextTargetId = player->GetOrbitNextTargetId();
+#ifdef TARGET_PC
+  PortVr::VrCombatHoverTarget(mgr, nextTargetId);
+  if (PortVr::VrImmersive() && IsGrappleTarget(nextTargetId, mgr)) nextTargetId = kInvalidUniqueId;
+#endif
   if (mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_Scan &&
       player->GetOrbitTargetId() != kInvalidUniqueId) {
     nextTargetId = player->GetOrbitTargetId();
@@ -840,6 +853,10 @@ void CCompoundTargetReticle::DrawGrapplePoint(const CScriptGrapplePoint& point, 
                                               const CStateManager& mgr, const CMatrix3f& rot,
                                               bool zEqual) const {
   CVector3f orbitPos = point.GetOrbitPosition(mgr);
+#ifdef TARGET_PC
+  // The grapple marker must follow the drawn anchor, not its fixed-tick pose.
+  orbitPos = point.PortPresentedPoint(orbitPos);
+#endif
 
   const CColor& selectColor = point.GetGrappleParameters().GetLockSwingTurn()
                                   ? gpTweakTargeting->x1ac_lockedGrapplePointSelectColor
@@ -852,7 +869,25 @@ void CCompoundTargetReticle::DrawGrapplePoint(const CScriptGrapplePoint& point, 
                                       gpTweakTargeting->x1a0_grappleClampMax, mgr);
   scale *= t;
 
-  CMatrix3f scaledRot = rot * CMatrix3f::Scale(scale);
+  CMatrix3f markerRot = rot;
+#ifdef TARGET_PC
+  if (PortVr::VrImmersive()) {
+    // A world-space grapple icon faces the viewer's POSITION. Using the head's
+    // changing gaze made the icon tilt/wobble when looking or swinging around
+    // a fixed anchor. Keep its center on the presented point and its up upright.
+    const auto view = PortVr::VrHeadViewTransform(CGraphics::GetViewMatrix());
+    const auto viewer = view.GetTranslation();
+    const auto basis = PortVr::billboard_math::Facing(
+        {orbitPos.GetX(), orbitPos.GetY(), orbitPos.GetZ()},
+        {viewer.GetX(), viewer.GetY(), viewer.GetZ()}, {0.f, 0.f, 1.f});
+    const auto vector = [](const PortVr::billboard_math::Vec3& v) {
+      return CVector3f(v[0], v[1], v[2]);
+    };
+    markerRot = CTransform4f::FromColumns(vector(basis.right), vector(basis.forward),
+                                         vector(basis.up), CVector3f::Zero()).BuildMatrix3f();
+  }
+#endif
+  CMatrix3f scaledRot = markerRot * CMatrix3f::Scale(scale);
   gpRender->SetModelMatrix(CTransform4f(scaledRot, orbitPos));
 
   const CModel* model = x94_grapple.GetObject();
@@ -867,7 +902,11 @@ void CCompoundTargetReticle::DrawCurrLockOnGroup(const CMatrix3f& rot,
   CVector3f position = x10c_currGroupInterp.GetTargetPositionWorld();
   float radius = x10c_currGroupInterp.GetRadiusWorld();
 
-  if (x1e0_grapplePoint0T + x1e4_grapplePoint1T > 0.f)
+  if (x1e0_grapplePoint0T + x1e4_grapplePoint1T > 0.f
+#ifdef TARGET_PC
+      && !PortVr::VrImmersive()
+#endif
+  )
     return;
 
   float factor = x10c_currGroupInterp.GetFactor();

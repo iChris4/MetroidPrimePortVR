@@ -189,7 +189,7 @@ struct PortVrSettings {
     float offhand_pitch = 0.f;
     float offhand_yaw = 180.f;
     float offhand_roll = 0.f;
-    float offhand_shoulder_up = 0.035f; // height trim from the native body shoulder, metres
+    float offhand_shoulder_up = 0.f; // height trim from the native body shoulder, metres
 
     // The scan visor window's zoom in the headset. The window copies the view
     // behind its centre and stretches it over its pane, which magnifies each

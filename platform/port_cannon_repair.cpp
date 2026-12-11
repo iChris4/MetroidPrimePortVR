@@ -151,7 +151,7 @@ void Seam(Vertex& v) {
     v.n = Normalize(v.n);
   }
 }
-Vertex Interpolate(const Vertex& a, const Vertex& b, float t) {
+Vertex Interpolate(const Vertex& a, const Vertex& b, float t, bool mirrorSeam = true) {
   Vertex v;
   v.p = a.p * (1 - t) + b.p * t;
   v.n = Normalize(a.n * (1 - t) + b.n * t);
@@ -159,7 +159,8 @@ Vertex Interpolate(const Vertex& a, const Vertex& b, float t) {
     for (unsigned j = 0; j < 2; ++j)
       v.uv[i][j] = a.uv[i][j] * (1 - t) + b.uv[i][j] * t;
   v.weights = BlendWeights(a.weights, b.weights, t);
-  Seam(v);
+  if (mirrorSeam)
+    Seam(v);
   return v;
 }
 struct Triangle {
@@ -190,7 +191,7 @@ Key VertexKey(const Vertex& v) {
   return k;
 }
 
-bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = false) {
+bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = false, bool hand = false) {
   const size_t count = U32(model, 36), matSets = U32(model, 40);
   size_t offset = (44 + count * 4 + 31) & ~size_t(31);
   std::vector< Bytes > parts;
@@ -202,12 +203,14 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
     offset += len;
   }
   const auto flags = U32(model, 8);
-  if ((!arm && (matSets != 5 || parts.size() != 19 || flags != 5)) ||
+  if ((!arm && !hand && (matSets != 5 || parts.size() != 19 || flags != 5)) ||
       (arm && (matSets != 1 || (parts.size() != 8 && parts.size() != 9) || flags != 6)))
+    return false;
+  if (hand && (matSets != 1 || parts.size() != 8 || flags != 5))
     return false;
   const size_t posPart = matSets, normPart = matSets + 1, uvPart = matSets + 3;
   const size_t si = matSets + 4 + ((flags & 4) != 0), ns = U32(parts[si], 0);
-  if ((!arm && ns != 8) || (arm && (ns < 1 || ns > 2)))
+  if ((!arm && !hand && ns != 8) || (hand && ns != 1) || (arm && (ns < 1 || ns > 2)))
     return false;
   std::vector< Weights > skinWeights;
   size_t sp = 4;
@@ -224,8 +227,11 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
     sp += 4;
     skinWeights.insert(skinWeights.end(), len, w);
   }
-  if (!arm && (skinWeights.size() != 1920 || parts[posPart].size() != 1920 * 12 ||
+  if (!arm && !hand && (skinWeights.size() != 1920 || parts[posPart].size() != 1920 * 12 ||
                parts[normPart].size() != 1920 * 12))
+    return false;
+  if (hand && (skinWeights.empty() || parts[posPart].size() < skinWeights.size() * 12 ||
+               parts[normPart].size() < skinWeights.size() * 12))
     return false;
   const auto& mats = parts[0];
   size_t mp = 4 + U32(mats, 0) * 4;
@@ -261,9 +267,9 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
     if (mi >= descs.size())
       return false;
     const auto desc = descs[mi];
-    if (desc != 0xf0f && desc != 0x3f0f)
+    if (desc != 0xf0f && desc != 0x3f0f && !(hand && desc == 0x30f))
       return false;
-    const size_t nuv = desc == 0xf0f ? 2 : 3, stride = 4 + nuv * 2;
+    const size_t nuv = desc == 0x30f ? 1 : desc == 0xf0f ? 2 : 3, stride = 4 + nuv * 2;
     uvCounts[surf] = nuv;
     size_t at = (0x4b + U32(data, 28)) & ~size_t(31);
     const size_t end = at + (U32(data, 16) & 0x7fffffff);
@@ -293,7 +299,7 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
         const size_t uv = U16(data, corner + 4 + j * 2) * 8;
         v.uv[j] = {F32(parts[uvPart], uv), F32(parts[uvPart], uv + 4)};
       }
-      if (std::abs(v.p.x) < 1.e-6f && v.weights == ReflectWeights(v.weights))
+      if (!hand && std::abs(v.p.x) < 1.e-6f && v.weights == ReflectWeights(v.weights))
         Seam(v);
       return v;
     };
@@ -301,6 +307,10 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
       std::vector< Vertex > poly = {load(begin + a * stride), load(begin + b * stride),
                                     load(begin + c * stride)},
                             clipped;
+      if (hand) {
+        output.push_back({{poly[0], poly[1], poly[2]}, surf, format});
+        return;
+      }
       // The four nozzle wings are already complete in retail. Retain BOTH sides,
       // original corners, normals, UVs and bone assignments: no mirror or seam edit.
       if (OriginalWing(poly[0].weights)) {
@@ -382,6 +392,41 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
         return false;
       at += n * stride;
     }
+  }
+  if (hand) {
+    if (output.empty()) return false;
+    float rear = output.front().v[0].p.y, front = rear;
+    for (const auto& t : output)
+      for (const auto& v : t.v) {
+        rear = std::min(rear, v.p.y);
+        front = std::max(front, v.p.y);
+      }
+    // User-marked cut: remove the rear third of the internal forearm, retaining
+    // the wrist and hand. Intersect faces at that line; do not shrink the hand,
+    // alter the separate suit arm, or change the cannon's existing fade.
+    const float cutY = rear + (front - rear) / 3.f;
+    std::vector<Triangle> shortened;
+    for (const auto& t : output) {
+      std::vector<Vertex> polygon;
+      for (size_t i = 0; i < 3; ++i) {
+        const auto& v = t.v[i];
+        const auto& prev = t.v[(i + 2) % 3];
+        const bool inside = v.p.y >= cutY, was = prev.p.y >= cutY;
+        if (inside != was) {
+          auto cut = Interpolate(prev, v, (cutY - prev.p.y) / (v.p.y - prev.p.y), false);
+          cut.p.y = cutY;
+          polygon.push_back(cut);
+        }
+        if (inside) polygon.push_back(v);
+      }
+      for (size_t i = 1; i + 1 < polygon.size(); ++i) {
+        Triangle cut{{polygon[0], polygon[i], polygon[i + 1]}, t.surface, t.format};
+        const auto cross = Cross(cut.v[1].p - cut.v[0].p, cut.v[2].p - cut.v[0].p);
+        if (Dot(cross, cross) >= 1.e-18f) shortened.push_back(cut);
+      }
+    }
+    output = std::move(shortened);
+    if (output.empty()) return false;
   }
   // UVs are corner attributes: they do not split the welded position/normal/weight vertices.
   // Sort by influence set because CSKR stores consecutive virtual-bone runs.
@@ -487,7 +532,8 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
   if (!arm)
     result.skin = {0x43534b52, std::move(newSkin)};
   result.triangles = output.size();
-  return result.triangles > (arm ? 100 : 2000) && result.seamVertices > 0;
+  return hand ? result.triangles > 100 :
+      result.triangles > (arm ? 100 : 2000) && result.seamVertices > 0;
 }
 const std::map< uint32_t, uint64_t > armHashes = {
     {0x07111aa7, UINT64_C(0x6792a11272965d6b)}, // Power
@@ -501,7 +547,8 @@ const std::map< uint32_t, uint64_t > armHashes = {
 };
 std::mutex mutex;
 bool attempted = false;
-Result cached;
+Result cached, cachedHand;
+bool attemptedHand = false;
 std::map< uint32_t, Result > arms;
 } // namespace
 bool Build(const Bytes& model, const Bytes& skin, const Bytes& skeleton, Result& result) {
@@ -534,11 +581,33 @@ bool BuildArm(uint32_t id, const Bytes& model, Result& result) {
     return false;
   }
 }
-bool IsResource(uint32_t id) { return id == kModel || id == kSkin || armHashes.count(id) != 0; }
+bool BuildHand(const Bytes& model, const Bytes& skin, const Bytes& skeleton, Result& result) {
+  result = Result{};
+  if (Hash(model) != UINT64_C(0x38d64a18fec09dda) ||
+      Hash(skin) != UINT64_C(0xb11b07ec43886add) ||
+      Hash(skeleton) != UINT64_C(0xbf1c1effaa14dcb7)) return false;
+  try {
+    Result rebuilt;
+    if (!Rebuild(model, skin, rebuilt, false, true)) return false;
+    result = std::move(rebuilt);
+    return true;
+  } catch (const std::exception&) { return false; }
+}
+bool IsResource(uint32_t id) { return id == kModel || id == kSkin || id == kHandModel || id == kHandSkin || armHashes.count(id) != 0; }
 const PortCustomRes::Resource* Find(uint32_t id, const PortCustomRes::DiscReader& read) {
   if (!IsResource(id))
     return nullptr;
   std::lock_guard< std::mutex > lock(mutex);
+  if (id == kHandModel || id == kHandSkin) {
+    if (!attemptedHand) {
+      attemptedHand = true;
+      Bytes m, s, b;
+      if (read(kHandModel, m) && read(kHandSkin, s) && read(kHandSkeleton, b))
+        BuildHand(m, s, b, cachedHand);
+    }
+    if (cachedHand.model.data.empty()) return nullptr;
+    return id == kHandModel ? &cachedHand.model : &cachedHand.skin;
+  }
   if (armHashes.count(id)) {
     auto it = arms.find(id);
     if (it == arms.end()) {
@@ -563,6 +632,8 @@ const PortCustomRes::Resource* Find(uint32_t id, const PortCustomRes::DiscReader
 void Reset() {
   std::lock_guard< std::mutex > lock(mutex);
   cached = Result{};
+  cachedHand = Result{};
+  attemptedHand = false;
   attempted = false;
   arms.clear();
 }

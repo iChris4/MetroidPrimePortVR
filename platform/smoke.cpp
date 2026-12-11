@@ -23,6 +23,9 @@
 #include "Kyoto/Math/CQuaternion.hpp"
 #include "Kyoto/Math/CRelAngle.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptWater.hpp"
+#include "MetroidPrime/ScriptObjects/CScriptGrapplePoint.hpp"
+#include "MetroidPrime/Player/CGrappleArm.hpp"
+#include "MetroidPrime/Tweaks/CTweakPlayer.hpp"
 #include "MetroidPrime/CFluidPlaneCPU.hpp"
 #include "MetroidPrime/TCastTo.hpp"
 #include <dolphin/pad.h>
@@ -640,6 +643,69 @@ void PortSmokeStick(CStateManager& mgr) {
 }
 
 void PortSmokeVisor(CStateManager& mgr) {
+  if (port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE") && mgr.GetGameState()==CStateManager::kGS_Running &&
+      mgr.GetPlayerState() && !mgr.GetCameraManager()->IsInCinematicCamera()) {
+    static unsigned ticks = 0;
+    static TUniqueId anchor = kInvalidUniqueId;
+    auto* player = mgr.Player();
+    auto& arm = player->GetPlayerGun()->GetGrappleArm();
+    if (++ticks == 120) {
+      mgr.PlayerState()->SetPowerUp(CPlayerState::kIT_GrappleBeam,1);
+      mgr.PlayerState()->SetPickup(CPlayerState::kIT_GrappleBeam,1);
+      anchor = mgr.AllocateUniqueId();
+      const auto camera = mgr.GetCameraManager()->GetCurrentCameraTransform(mgr);
+      auto xf = CTransform4f::Translate(player->GetEyePosition()+camera.Rotate(CVector3f(0.f,8.f,2.5f)));
+      mgr.AddObject(rs_new CScriptGrapplePoint(anchor,rstl::string_l("isolated grapple render test"),
+          CEntityInfo(player->GetCurrentAreaId(),rstl::vector<SConnection>()),xf,true,
+          CGrappleParameters(0,0,0,0,0,0,0,0,0,0,0,false)));
+      player->SetOrbitTargetId(anchor,mgr);
+      player->SetOrbitState(CPlayer::kOS_OrbitObject,mgr);
+      arm.Activate(true);
+      PortConsoleRun("god on");
+      PortConsoleRun("grappleshoot 0");
+      PortLog::Write("[active-grapple-smoke] created test anchor %04x\n",anchor.Value());
+    }
+    if (ticks >= 120) {
+      PADStatus held{}; held.err = PAD_ERR_NONE;
+      held.button = PAD_TRIGGER_L | PAD_BUTTON_A; held.triggerLeft = 0xff;
+      PADSetVirtualStatus(0,&held);
+      if (ticks == 200 && !arm.IsSuitLoading()) {
+        // Keep the swing fixture clear of this room's floor/ceiling collision.
+        // All objects and settings belong only to the isolated smoke profile.
+        auto clear = player->GetTransform();
+        clear.SetTranslation(player->GetTranslation()+CVector3f(0.f,0.f,1000.f));
+        player->Teleport(clear,mgr,false);
+        player->SetVelocityWR(CVector3f::Zero());
+        anchor = mgr.AllocateUniqueId();
+        mgr.AddObject(rs_new CScriptGrapplePoint(anchor,rstl::string_l("isolated swing render test"),
+            CEntityInfo(player->GetCurrentAreaId(),rstl::vector<SConnection>()),
+            CTransform4f::Translate(player->GetTranslation()+CVector3f(0.f,1.f,gpTweakPlayer->GetGrappleSwingLength())),
+            true,CGrappleParameters(0,0,0,0,0,0,0,0,0,0,0,false)));
+        PortConsoleRun("grappletoggle 0");
+        player->SetOrbitTargetId(anchor,mgr);
+        arm.SetActive(true);
+        arm.SetAnimState(CGrappleArm::kAS_Connected);
+        arm.SetBeamActive(true);
+        auto direction = static_cast<const CActor*>(mgr.GetObjectById(anchor))->GetTranslation()-player->GetEyePosition();
+        player->HolsterGun(mgr);
+        player->BeginGrapple(direction,mgr);
+        // Initialize the isolated render fixture at the native pull-to-swing
+        // threshold, then restore the test room position before the next tick.
+        // This exercises the real Swinging state without a private-state setter.
+        const auto savedPosition = player->GetTranslation();
+        const auto anchorPosition = static_cast<const CActor*>(mgr.GetObjectById(anchor))->GetTranslation();
+        player->SetTranslation(anchorPosition-CVector3f(0.f,0.f,gpTweakPlayer->GetGrappleSwingLength())+
+                               CVector3f(.001f,0.f,0.f));
+        player->ApplyGrappleForces(mgr.GetFinalInput(),mgr,1.f/60.f);
+        player->SetTranslation(savedPosition);
+        player->SetVelocityWR(CVector3f::Zero());
+      }
+      if (ticks % 60 == 0)
+        PortLog::Write("[active-grapple-smoke] tick %u grapple %d orbit %d arm %d render %d\n",
+            ticks,int(player->GetGrappleState()),int(player->GetOrbitState()),int(arm.GetAnimState()),int(arm.CanRender()));
+    }
+  }
+
   if (port::EnvFlag("MP_SMOKE_PLAYER_SUITS") && mgr.GetGameState()==CStateManager::kGS_Running &&
       mgr.GetPlayerState() && !mgr.GetCameraManager()->IsInCinematicCamera() && PortDebug::StateManager()==&mgr) {
     static unsigned suitTicks=0;
@@ -715,7 +781,7 @@ bool PortSmokeScriptedInput() {
     // MP_CONSOLE carries a port, so it is on by the console's own rule (PortConsole::Start):
     // set, not empty and not 0.
     const char* const console = port::EnvString("MP_CONSOLE");
-    return port::EnvFlag("MP_SMOKE_BEAM_SWITCH") || port::EnvString("MP_SMOKE_SCRIPT") != nullptr ||
+    return port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE") || port::EnvFlag("MP_SMOKE_BEAM_SWITCH") || port::EnvString("MP_SMOKE_SCRIPT") != nullptr ||
            port::EnvString("MP_SMOKE_FRONTEND") != nullptr || port::EnvFlag("MP_SMOKE_DASH") ||
            (console != nullptr && console[0] != '\0' && std::strcmp(console, "0") != 0) ||
            PortSmokeContinueEnabled();

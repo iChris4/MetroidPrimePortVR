@@ -226,6 +226,12 @@ inline Vec ElbowPole(Vec forward, double side) {
 inline Vec VisibleForearmElbow(Vec shoulder, Vec wrist, Vec previousDirection, double length) {
   return wrist - Unit(wrist - shoulder, Unit(previousDirection)) * length;
 }
+// Add reach only beyond the authored arm length, through the hidden upper arm.
+// Keep the visible glove/forearm rigid and cap the allowance at 15% of total reach.
+inline double ExtraReach(Vec shoulder, Vec wrist, double upper, double forearm) {
+  const double total = std::max(upper + forearm, 1e-5);
+  return std::clamp(Length(wrist - shoulder) / .999 - total, 0., total * .15);
+}
 struct Pose {
   Vec shoulder, elbow, wrist;
   double upperLength, forearmLength;

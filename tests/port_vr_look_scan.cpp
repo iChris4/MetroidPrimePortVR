@@ -22,6 +22,12 @@ bool Near(float a, float b) { return std::fabs(a - b) < 0.0001f; }
 
 int main() {
   using namespace PortVr::LookScan;
+  Check(PreferredLockTarget(12, 34, -1) == 34,
+        "grapple takes activation priority when both hands have a target");
+  Check(PreferredLockTarget(12, -1, -1) == 12,
+        "combat still locks when the offhand has no grapple point");
+  Check(PreferredLockTarget(-1, -1, -1) == -1,
+        "no target does not create a lock");
 
   // World sprites must face the head's position even to either side of the
   // body's camera, at the poles, or with a translated tracking origin.
@@ -74,6 +80,24 @@ int main() {
   Check(MetricsForPoint(ray, {0.f, -0.3f, 2.f}, 60.f, m) && Near(m.along, 0.f) && Near(m.perp, std::sqrt(4.09f)),
         "a point just behind the eye is measured from the eye");
   Check(!MetricsForPoint(ray, {0.f, 70.f, 0.f}, 60.f, m), "a point beyond the reach is ignored");
+
+  // Grapple detection is equally wider horizontally and vertically; combat
+  // metrics stay unchanged. Overhead rays must remain finite and usable.
+  {
+    const Ray forward{{0,0,0},{0,1,0}};
+    Metrics horizontal, vertical;
+    Check(MetricsForPoint(forward,{3,10,0},60,horizontal), "grapple equal-axis tolerance regression");
+    Check(MetricsForPoint(forward,{0,10,3},60,vertical), "grapple equal-axis tolerance regression");
+    Check(Near(GrappleAimPerp(forward,horizontal),1.f), "grapple equal-axis tolerance regression");
+    Check(Near(GrappleAimPerp(forward,vertical),1.f), "grapple equal-axis tolerance regression");
+    Check(Near(horizontal.perp,3.f) && Near(vertical.perp,3.f), "grapple equal-axis tolerance regression");
+    Metrics overhead;
+    const Ray up{{0,0,0},{0,0,1}};
+    Check(MetricsForPoint(up,{1,0,10},60,overhead), "grapple equal-axis tolerance regression");
+    Check(std::isfinite(GrappleAimPerp(up,overhead)), "grapple equal-axis tolerance regression");
+    Check(GrappleAimPerp(up,overhead)<overhead.perp, "grapple equal-axis tolerance regression");
+  }
+
 
   // A box on the gaze: the entry point, its extent across the gaze.
   const Aabb ahead{{-1.f, 9.f, -1.f}, {1.f, 11.f, 1.f}};

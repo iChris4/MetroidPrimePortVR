@@ -1718,8 +1718,11 @@ void CCubeModel::PortDrawThermalOverride(const float* positions, const float* no
   } else {
     SetArraysCurrent();
   }
-  const CModelFlags opaque(CModelFlags::kT_Opaque, static_cast< uchar >(flags.GetShaderSet()),
-                           static_cast< CModelFlags::EFlags >(flags.GetOtherFlags()), CColor::White());
+  const CModelFlags opaque(flags.GetTrans() == CModelFlags::kT_Blend
+                               ? CModelFlags::kT_Blend : CModelFlags::kT_Opaque,
+                           static_cast< uchar >(flags.GetShaderSet()),
+                           static_cast< CModelFlags::EFlags >(flags.GetOtherFlags()),
+                           flags.GetTrans() == CModelFlags::kT_Blend ? flags.GetColor() : CColor::White());
   const CCubeMaterial::EPortPBRThermal outerThermal = CCubeMaterial::sPortPBRThermal;
   CCubeMaterial::sPortPBRThermal = CCubeMaterial::kPT_Override;
   for (int pass = 0; pass < 2; ++pass) {

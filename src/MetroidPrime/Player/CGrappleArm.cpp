@@ -10,6 +10,14 @@
 #include "port_model_variant.h"
 #include "port_room_env.h"
 #include "vr/vr_model_mirror.h"
+#include "vr/vr_view.h"
+#include "port_env.h"
+#include "port_log.h"
+#include "Kyoto/Animation/CCharLayoutInfo.hpp"
+#include "Kyoto/Graphics/CModel.hpp"
+#include <limits>
+#include "Kyoto/Animation/CPoseAsTransforms.hpp"
+#include <dolphin/gx/GXExtra.h>
 #include "port_third_person_body.h"
 #endif
 #include "Kyoto/Animation/CVertexMorphEffect.hpp"
@@ -19,6 +27,7 @@
 #include "Kyoto/Graphics/CGraphics.hpp"
 #include "Kyoto/Graphics/CModelFlags.hpp"
 #include "Kyoto/Math/CTransform4f.hpp"
+#include "Kyoto/Math/CRelAngle.hpp"
 #include "Kyoto/Particles/CElementGen.hpp"
 #include "Kyoto/Particles/CParticleSwoosh.hpp"
 #include "MetaRender/CCubeRenderer.hpp"
@@ -73,6 +82,88 @@ static void PortSetXRayPart(CModelData& model, const char* name) {
   if (gpResourceFactory->GetResourceTypeById(variant) == 'CMDL') {
     model.SetXRayModel(rstl::pair< CAssetId, CAssetId >(variant, 0));
   }
+}
+#endif
+
+#ifdef TARGET_PC
+namespace {
+template<class Draw>
+void PortDrawGrappleArmFade(const CModelData& model, const CTransform4f& xf,
+                            const CModelFlags& flags, Draw draw, const CModelData* geometry = nullptr) {
+  bool fade = PortVr::VrImmersive();
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  fade = fade || port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE");
+#endif
+  if (!fade) { draw(flags); return; }
+  auto* anim = const_cast<CAnimData*>(model.GetAnimationData());
+  if (!anim) { draw(flags); return; }
+  anim->BuildPose();
+  const auto& layout = *anim->GetCharLayoutInfo();
+  const auto elbow = layout.GetSegIdFromString(rstl::string_l("L_elbow"));
+  const auto wrist = layout.GetSegIdFromString(rstl::string_l("L_wrist"));
+  const auto& pose = anim->PortPresentedPose();
+  if (!layout.ContainsSegment(elbow) || !layout.ContainsSegment(wrist) ||
+      !pose.ContainsDataFor(elbow) || !pose.ContainsDataFor(wrist)) { draw(flags); return; }
+  const auto scale = model.GetScale();
+  const auto toWorld = xf * CTransform4f::Scale(scale.GetX(), scale.GetY(), scale.GetZ());
+  const auto elbowWorld = toWorld * pose.GetOffset(elbow);
+  const auto axis = toWorld * pose.GetOffset(wrist) - elbowWorld;
+  if (axis.MagSquared() < 1.e-8f) { draw(flags); return; }
+  const auto* geometryAnim = geometry ? geometry->GetAnimationData() : anim;
+  if (!geometryAnim) { draw(flags); return; }
+  const auto& skin = geometryAnim->GetModelData();
+  // Connected/swing animations deform the arm far away from its bind pose.
+  // Prepare exactly the presented skin used by the following draw, including
+  // the X-ray skeleton, then locate its real rear edge in that animated pose.
+  // Do not emit rain while measuring this extra skin pass.
+  const auto pointGen = CSkinnedModel::sPointGen;
+  auto* pointData = CSkinnedModel::sPointGenData;
+  CSkinnedModel::ClearPointGeneratorFunc();
+  anim->SetupRender(**skin, rstl::optional_object<CVertexMorphEffect>(), nullptr);
+  CSkinnedModel::SetPointGeneratorFunc(pointData, pointGen);
+  const auto* points = skin->GetPositions();
+  if (!points) { draw(flags); return; }
+  float firstSkin = std::numeric_limits<float>::infinity();
+  for (int i = 0; i < skin->GetNumPoints(); ++i)
+    firstSkin = std::min(firstSkin,
+        CVector3f::Dot(toWorld * points[i] - elbowWorld, axis) / axis.MagSquared());
+  if (!std::isfinite(firstSkin)) { draw(flags); return; }
+  // Fade the rear/upper arm into the forearm; the wrist and hand remain opaque.
+  const float fadeEnd = std::min(.85f, std::max(.35f, firstSkin + .45f));
+  const float width = std::max(.15f, fadeEnd - firstSkin);
+  const auto fadeStart = elbowWorld + axis * firstSkin;
+  const auto normal = axis * (1.f / (width * axis.MagSquared()));
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  if (port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE")) {
+    static unsigned count = 0;
+    if (++count % 60 == 0) {
+      int faded = 0, opaque = 0;
+      for (int i = 0; i < skin->GetNumPoints(); ++i) {
+        const float t = CVector3f::Dot(toWorld * points[i] - fadeStart, normal);
+        faded += t > .001f && t < .999f;
+        opaque += t >= .999f;
+      }
+      PortLog::Write("[grapple-fade-smoke] posed mesh %08x: fade %d opaque %d start %.3f end %.3f\n",
+          unsigned(geometryAnim->GetCharacterInfo().GetModelId()), faded, opaque, firstSkin, fadeEnd);
+    }
+  }
+#endif
+  const auto& view = CGraphics::GetViewMatrix();
+  f32 plane[4] = {CVector3f::Dot(view.GetColumn(kDX), normal),
+                   CVector3f::Dot(view.GetColumn(kDZ), normal),
+                   -CVector3f::Dot(view.GetColumn(kDY), normal),
+                   CVector3f::Dot(normal, view.GetTranslation() - fadeStart)};
+  struct Reset { ~Reset() { GXSetClipPlane(GX_FALSE, nullptr); } } reset;
+  plane[3] -= 1.f;
+  GXSetClipPlane(GX_TRUE, plane);
+  draw(flags);
+  // A second visual pass must not emit the rain's skinning points twice.
+  CSkinnedModel::ClearPointGeneratorFunc();
+  plane[3] += 1.f;
+  GXSetClipPlaneFade(plane);
+  draw(CModelFlags::AlphaBlendedDepthCompareUpdate(flags.GetColor(), true, false)
+           .UseShaderSet(flags.GetShaderSet()));
+}
 }
 #endif
 
@@ -203,8 +294,29 @@ void CGrappleArm::Render(const CStateManager& mgr, const CVector3f& pos, const C
 #endif
 #ifdef TARGET_PC
     const PortVr::ModelMirrorScope mirrorScope;
-    const CTransform4f xf = CTransform4f::Translate(pos) *
-                            PortVr::VrWeaponModelTransform(x220_xf) * x2e0_auxXf;
+    CTransform4f xf = CTransform4f::Translate(pos) *
+                      PortVr::VrWeaponModelTransform(x220_xf) * x2e0_auxXf;
+#ifdef MP_ENABLE_SMOKE_DRIVER
+    // Inspect the native CONNECTED animation from its side without changing
+    // its pose, skin, materials, fade, grapple state, or beam endpoint physics.
+    if (port::EnvFlag("MP_SMOKE_GRAPPLE_PREVIEW")) {
+      auto* previewAnim = const_cast<CAnimData*>(x0_grappleArmModel->GetAnimationData());
+      const auto& previewSkin = previewAnim->GetModelData();
+      previewAnim->SetupRender(**previewSkin, rstl::optional_object<CVertexMorphEffect>(), nullptr);
+      const auto* points = previewSkin->GetPositions();
+      CVector3f low = points[0], high = low;
+      for (int i=1; i<previewSkin->GetNumPoints(); ++i) {
+        low = CVector3f(std::min(low.GetX(),points[i].GetX()),std::min(low.GetY(),points[i].GetY()),std::min(low.GetZ(),points[i].GetZ()));
+        high = CVector3f(std::max(high.GetX(),points[i].GetX()),std::max(high.GetY(),points[i].GetY()),std::max(high.GetZ(),points[i].GetZ()));
+      }
+      const auto center = (low+high)*.5f;
+      const auto camera = CGraphics::GetViewMatrix();
+      xf = camera.GetRotation() * CTransform4f::RotateZ(CRelAngle::FromDegrees(-90.f));
+      const auto scale = x0_grappleArmModel->GetScale();
+      xf.SetTranslation(camera*CVector3f(0.f,1.3f,.1f)-
+          xf.Rotate(CVector3f(center.GetX()*scale.GetX(),center.GetY()*scale.GetY(),center.GetZ()*scale.GetZ())));
+    }
+#endif
 #else
     const CTransform4f xf = CTransform4f::Translate(pos) * x220_xf * x2e0_auxXf;
 #endif
@@ -221,7 +333,8 @@ void CGrappleArm::Render(const CStateManager& mgr, const CVector3f& pos, const C
       if (x3a4_rainSplashGenerator.get() && x3a4_rainSplashGenerator->IsRaining()) {
         CSkinnedModel::SetPointGeneratorFunc(x3a4_rainSplashGenerator.get(), PointGenerator);
       }
-      RenderXRayModel(mgr, xf, xrayFlags);
+      PortDrawGrappleArmFade(*x0_grappleArmModel, xf, xrayFlags,
+          [&](const CModelFlags& pass) { RenderXRayModel(mgr, xf, pass); }, &*x50_grappleArmSkeletonModel);
       if (x3a4_rainSplashGenerator.get() && x3a4_rainSplashGenerator->IsRaining()) {
         CSkinnedModel::ClearPointGeneratorFunc();
         x3a4_rainSplashGenerator->Draw(xf);
@@ -238,7 +351,12 @@ void CGrappleArm::Render(const CStateManager& mgr, const CVector3f& pos, const C
     }
 #endif
     if (x50_grappleArmSkeletonModel) {
+#ifdef TARGET_PC
+      PortDrawGrappleArmFade(*x0_grappleArmModel, xf, flags,
+          [&](const CModelFlags& pass) { RenderXRayModel(mgr, xf, pass); }, &*x50_grappleArmSkeletonModel);
+#else
       RenderXRayModel(mgr, xf, flags);
+#endif
     }
     const bool xray = mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_XRay;
     const CModelFlags useFlags = xray ? CModelFlags::AlphaBlended(0.25f) : flags;
@@ -246,7 +364,12 @@ void CGrappleArm::Render(const CStateManager& mgr, const CVector3f& pos, const C
     if (x3a4_rainSplashGenerator.get() && x3a4_rainSplashGenerator->IsRaining()) {
       CSkinnedModel::SetPointGeneratorFunc(x3a4_rainSplashGenerator.get(), PointGenerator);
     }
+#ifdef TARGET_PC
+    PortDrawGrappleArmFade(*x0_grappleArmModel, xf, useFlags,
+        [&](const CModelFlags& pass) { x0_grappleArmModel->Render(mgr, xf, useLights, pass); });
+#else
     x0_grappleArmModel->Render(mgr, xf, useLights, useFlags);
+#endif
     if (x3a4_rainSplashGenerator.get() && x3a4_rainSplashGenerator->IsRaining()) {
       CSkinnedModel::ClearPointGeneratorFunc();
       x3a4_rainSplashGenerator->Draw(xf);
@@ -416,6 +539,20 @@ void CGrappleArm::Update(float swingT, float dt, CStateManager& mgr) {
   } else if (x50_grappleArmSkeletonModel) {
     x50_grappleArmSkeletonModel = rstl::optional_object< CModelData >();
   }
+#ifdef TARGET_PC
+  // Derive from authored scale every tick, never compound the 15% reduction.
+  // Gear and scaled locators must match, so the beam still starts at the nozzle.
+  bool shrink = PortVr::VrImmersive();
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  shrink = shrink || port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE");
+#endif
+  const auto vrScale = x31c_scale * (shrink ? .85f : 1.f);
+  x0_grappleArmModel->SetScale(vrScale);
+  xa0_grappleGearModel.SetScale(vrScale);
+  xec_grapNoz1Model.SetScale(vrScale);
+  x138_grapNoz2Model.SetScale(vrScale);
+  if (x50_grappleArmSkeletonModel) x50_grappleArmSkeletonModel->SetScale(vrScale);
+#endif
   float speed = 1.f;
   if (!x3b2_27_armMoving) {
     speed = mgr.GetPlayer()->GetPlayerMovementState() != NPlayer::kMS_OnGround &&

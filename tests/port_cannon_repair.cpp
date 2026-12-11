@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "port_cannon_repair.h"
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,6 +33,56 @@ int main(int argc, char** argv) {
   if (argc < 2)
     return 0;
   const std::filesystem::path folder = argv[1];
+  const auto handModel = Read(folder / "0EF58656.CMDL"), handSkin = Read(folder / "65DA2980.CSKR"),
+             handBones = Read(folder / "AAB7487E.CINF");
+  Check(BuildHand(handModel, handSkin, handBones, result), "cut the identified internal right forearm");
+  auto readWord = [](const std::vector<uint8_t>& b, size_t at) {
+    return uint32_t(b.at(at)) << 24 | uint32_t(b.at(at+1)) << 16 |
+           uint32_t(b.at(at+2)) << 8 | b.at(at+3);
+  };
+  auto readFloat = [&](const std::vector<uint8_t>& b, size_t at) {
+    const auto bits = readWord(b, at); float value; std::memcpy(&value, &bits, 4); return value;
+  };
+  const float cutY = readFloat(handModel, 16) +
+      (readFloat(handModel, 28) - readFloat(handModel, 16)) / 3.f;
+  Check(std::abs(readFloat(result.model.data, 16) - cutY) < 1.e-6f,
+        "right forearm ends at the marked rear-third cut");
+  Check(readWord(result.model.data, 28) == readWord(handModel, 28),
+        "hand's forward end unchanged");
+  std::set<std::array<uint32_t,3>> originalHandPoints;
+  size_t sourcePos = (44 + readWord(handModel, 36)*4 + 31) & ~size_t(31);
+  sourcePos += readWord(handModel, 44);
+  for (size_t i = 0; i < readWord(handModel, 48)/12; ++i)
+    originalHandPoints.insert({readWord(handModel, sourcePos+i*12),
+        readWord(handModel, sourcePos+i*12+4), readWord(handModel, sourcePos+i*12+8)});
+  size_t pos = (44 + readWord(result.model.data, 36)*4 + 31) & ~size_t(31);
+  pos += readWord(result.model.data, 44);
+  size_t skinPos = 4, vertex = 0;
+  for (size_t group = 0; group < readWord(result.skin.data, 0); ++group) {
+    const size_t influences = readWord(result.skin.data, skinPos); skinPos += 4;
+    Check(influences > 0 && influences <= 4, "valid skin influences at cut");
+    float sum = 0;
+    for (size_t i = 0; i < influences; ++i) {
+      sum += readFloat(result.skin.data, skinPos + 4); skinPos += 8;
+    }
+    Check(std::abs(sum - 1.f) < 1.e-5f, "cut skin weights remain normalized");
+    const size_t count = readWord(result.skin.data, skinPos); skinPos += 4;
+    for (size_t i = 0; i < count; ++i, ++vertex) {
+      const size_t at = pos + vertex*12;
+      const float y = readFloat(result.model.data, at + 4);
+      Check(y >= cutY - 1.e-6f, "no internal rear forearm vertices remain");
+      if (y > cutY + 1.e-6f)
+        Check(originalHandPoints.count({readWord(result.model.data, at),
+            readWord(result.model.data, at+4), readWord(result.model.data, at+8)}) != 0,
+            "retained hand and forearm vertices are not moved or mirrored");
+    }
+  }
+  std::ofstream(folder / "right-hand-cut.CMDL", std::ios::binary)
+      .write(reinterpret_cast<const char*>(result.model.data.data()), result.model.data.size());
+  std::ofstream(folder / "right-hand-cut.CSKR", std::ios::binary)
+      .write(reinterpret_cast<const char*>(result.skin.data.data()), result.skin.data.size());
+  std::printf("Internal right forearm: %zu triangles; cut Y %.6f; original hand retained\n",
+              result.triangles, cutY);
   const auto m = Read(folder / "19AE626C.CMDL"), s = Read(folder / "7281CDBA.CSKR"),
              b = Read(folder / "46ED31E0.CINF");
   Check(Build(m, s, b, result), "rebuild canonical local retail assets");

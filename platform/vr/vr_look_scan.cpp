@@ -28,6 +28,7 @@
 // view; vr_look_lock_no_camera_turn freezes that view heading when enabled.
 
 #include "vr/vr_look_scan.h"
+#include "vr/vr_grapple_target.h"
 #include "vr/vr_settings.h"
 #include "vr/vr_view.h"
 
@@ -86,6 +87,7 @@ struct LookState {
     bool lockOn = false;
     bool grapple = false;
     TUniqueId lockTarget = kInvalidUniqueId;
+    TUniqueId grappleTarget = kInvalidUniqueId;
 };
 LookState s_look;
 
@@ -285,10 +287,10 @@ bool GrapplePointUsable(const CStateManager& mgr, const CPlayer& player, const C
     return true;
 }
 
-// `cannonRay`: the tracked cannon's ray picks, every kind of target alike;
-// otherwise the head's gaze picks the kinds the look settings give it.
+// Combat uses the cannon (or configured head gaze). Tracked grapple targets
+// use their own physical offhand ray; native range and visibility rules remain.
 void UpdateLock(CStateManager& mgr, const CPlayer& player, const PortVrSettings& settings, const LookScan::Ray& ray,
-                const CVector3f& origin, TUniqueId previous, bool cannonRay) noexcept {
+                const CVector3f& origin, TUniqueId previous, bool cannonRay, const LookScan::Ray* grappleRay, TUniqueId previousGrapple) noexcept {
     const float targetingRadius = LookScan::TargetingRadius(settings.gun_targeting_radius);
     const float maxAlong = LookScan::MaxAlong(settings.gun_targeting_distance);
     const float untestedAlong = maxAlong * kUntestedReach;
@@ -301,6 +303,8 @@ void UpdateLock(CStateManager& mgr, const CPlayer& player, const PortVrSettings&
     const float maxTargetDistance = player.GetOrbitMaxTargetDistance(mgr);
     Ranked targets[kMaxTargets];
     int targetCount = 0;
+    Ranked grappleTargets[kMaxTargets];
+    int grappleCount = 0;
     for (auto it = nearList.begin(); it != nearList.end(); ++it) {
         const CActor* actor = TCastToConstPtr< CActor >(mgr.GetObjectById(*it));
         // The current target is not a next one (FindBestOrbitableObject).
@@ -309,7 +313,7 @@ void UpdateLock(CStateManager& mgr, const CPlayer& player, const PortVrSettings&
             continue;
         }
         const CScriptGrapplePoint* point = TCastToConstPtr< CScriptGrapplePoint >(actor);
-        if (!cannonRay && (point != nullptr ? !settings.look_to_grapple : !settings.look_to_lock_on)) {
+        if (!cannonRay && (point != nullptr ? (!grappleRay && !settings.look_to_grapple) : !settings.look_to_lock_on)) {
             continue;
         }
         // The game's own target rules (CPlayer::FindOrbitableObjects).
@@ -324,17 +328,23 @@ void UpdateLock(CStateManager& mgr, const CPlayer& player, const PortVrSettings&
             continue;
         }
         const float along = actor->GetDoTargetDistanceTest() ? maxAlong : untestedAlong;
-        const LookScan::Metrics metrics = MeasureActor(*actor, mgr, ray, along, targetingRadius);
+        const auto& aimRay = point != nullptr && grappleRay ? *grappleRay : ray;
+        LookScan::Metrics metrics = MeasureActor(*actor, mgr, aimRay, along, targetingRadius);
         if (!metrics.valid) {
             continue;
         }
         const float cone = LookScan::LockConePerp(targetingRadius, metrics, point != nullptr);
+        if (point != nullptr) metrics.perp = LookScan::GrappleAimPerp(aimRay, metrics);
         if (metrics.perp <= cone) {
-            Insert(targets, targetCount, kMaxTargets, actor->GetUniqueId(), LookScan::TargetScore(metrics, cone));
+            if (point != nullptr)
+                Insert(grappleTargets, grappleCount, kMaxTargets, actor->GetUniqueId(), LookScan::TargetScore(metrics, cone));
+            else
+                Insert(targets, targetCount, kMaxTargets, actor->GetUniqueId(), LookScan::TargetScore(metrics, cone));
         }
     }
 
     s_look.lockTarget = PickInSight(mgr, eye, targets, targetCount, previous);
+    s_look.grappleTarget = PickInSight(mgr, eye, grappleTargets, grappleCount, previousGrapple);
 }
 
 } // namespace
@@ -342,12 +352,14 @@ void UpdateLock(CStateManager& mgr, const CPlayer& player, const PortVrSettings&
 void VrLookTargetUpdate(CStateManager& mgr, const CPlayer& player) noexcept {
     const TUniqueId previousScan = s_look.target;
     const TUniqueId previousLock = s_look.lockTarget;
+    const TUniqueId previousGrapple = s_look.grappleTarget;
     s_look.stamp = mgr.GetUpdateFrameIndex();
     s_look.active = false;
     s_look.target = kInvalidUniqueId;
     s_look.nearbyCount = 0;
     s_look.lockActive = false;
     s_look.lockTarget = kInvalidUniqueId;
+    s_look.grappleTarget = kInvalidUniqueId;
     if (!VrImmersive() || player.GetMorphballTransitionState() != CPlayer::kMS_Unmorphed) {
         return;
     }
@@ -361,17 +373,27 @@ void VrLookTargetUpdate(CStateManager& mgr, const CPlayer& player) noexcept {
     // settings say, rather than nothing doing so.
     const bool cannonTargeting =
         settings.CannonTargetingForVisor(scanVisor) && VrCannonAim(player, camera, origin, direction);
-    if (!cannonTargeting &&
+    CTransform4f offhandGrip = CTransform4f::Identity(), offhandAim = CTransform4f::Identity();
+    bool offhandTrigger = false;
+    float offhandUnits = 0.f;
+    // Use the physical offhand's OpenXR aim pose, not the rendered glove (which
+    // may be supporting the cannon). VrOffHandGrip also handles left-handed play.
+    const bool offhandTargeting = !scanVisor &&
+        VrOffHandGrip(player, camera, offhandGrip, offhandTrigger, offhandUnits, &offhandAim);
+    const LookScan::Ray grappleRay{ToLook(offhandAim.GetTranslation()), ToLook(offhandAim.GetForward())};
+    if (!cannonTargeting && !offhandTargeting &&
         (scanVisor ? !settings.patch_gun_ray_target : (!settings.look_to_lock_on && !settings.look_to_grapple))) {
         return;
     }
     if (!cannonTargeting && !VrHeadGaze(camera, origin, direction)) {
-        return;
+        if (!offhandTargeting) return;
+        origin = offhandAim.GetTranslation();
+        direction = offhandAim.GetForward();
     }
     s_look.active = scanVisor;
     s_look.lockActive = !scanVisor;
     s_look.lockOn = cannonTargeting || settings.look_to_lock_on;
-    s_look.grapple = cannonTargeting || settings.look_to_grapple;
+    s_look.grapple = offhandTargeting || cannonTargeting || settings.look_to_grapple;
     // Orbit disable sources (CPlayer::UpdateOrbitableObjects): nothing to target.
     if (player.CheckOrbitDisableSourceList()) {
         return;
@@ -380,7 +402,8 @@ void VrLookTargetUpdate(CStateManager& mgr, const CPlayer& player) noexcept {
     if (scanVisor) {
         UpdateScan(mgr, player, settings, ray, origin, previousScan);
     } else {
-        UpdateLock(mgr, player, settings, ray, origin, previousLock, cannonTargeting);
+        UpdateLock(mgr, player, settings, ray, origin, previousLock, cannonTargeting,
+                   offhandTargeting ? &grappleRay : nullptr, previousGrapple);
     }
 }
 
@@ -429,10 +452,23 @@ bool VrLookToLockTarget(const CStateManager& mgr, TUniqueId gamePick, TUniqueId&
     if (!FreshLock(mgr)) {
         return false;
     }
-    id = s_look.lockTarget;
-    if (id == kInvalidUniqueId && gamePick != kInvalidUniqueId && !HeadPicks(mgr, gamePick)) {
+    // The hands retain independent hover targets; only activation is arbitrated.
+    // A valid offhand grapple wins when both hands have a candidate.
+    id = LookScan::PreferredLockTarget(s_look.lockTarget, s_look.grappleTarget, kInvalidUniqueId);
+    if (id == kInvalidUniqueId && gamePick != kInvalidUniqueId && !HeadPicks(mgr, gamePick))
         id = gamePick;
-    }
+    return true;
+}
+
+bool VrCombatHoverTarget(const CStateManager& mgr, TUniqueId& id) noexcept {
+    if (!FreshLock(mgr) || !s_look.lockOn) return false;
+    id = s_look.lockTarget;
+    return true;
+}
+bool VrGrappleHoverTarget(const CStateManager& mgr, TUniqueId& id) noexcept {
+    if (!FreshLock(mgr)) return false;
+    const auto locked = mgr.GetPlayer()->GetOrbitTargetId();
+    id = IsGrapplePoint(mgr.GetObjectById(locked)) ? locked : s_look.grappleTarget;
     return true;
 }
 

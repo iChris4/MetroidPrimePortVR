@@ -15,6 +15,16 @@ static void CheckAt(bool value, int line) {
 int main(int argc, char** argv) {
   using namespace PortVr::ArmIK;
   {
+    const Vec shoulder{0,0,0};
+    Check(ExtraReach(shoulder,{0,.8,0},.5,.5)==0.);
+    const auto added=ExtraReach(shoulder,{0,1.1,0},.5,.5);
+    const auto reached=Solve(shoulder,{0,1.1,0},{1,0,0},.5+added,.5);
+    Check(Length(reached.wrist-Vec{0,1.1,0})<1.e-7);
+    Check(std::abs(reached.forearmLength-.5)<1.e-9);
+    Check(std::abs(Length(reached.wrist-reached.elbow)-.5)<1.e-8);
+    Check(std::abs(ExtraReach(shoulder,{0,5,0},.5,.5)-.15)<1.e-9);
+  }
+  {
     Check(PortVr::CannonGripDistance({0.f,.5f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})==0.f);
     Check(std::abs(PortVr::CannonGripDistance({.3f,.5f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})-.3f)<1e-5f);
     Check(std::abs(PortVr::CannonGripDistance({0.f,1.2f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})-.2f)<1e-5f);

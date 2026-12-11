@@ -9,6 +9,9 @@
 #include "port_ap_world.h"
 #include "port_custom_res.h"
 #include "port_cannon_repair.h"
+#ifdef MP_ENABLE_SMOKE_DRIVER
+#include "port_env.h"
+#endif
 #include "port_offhand_repair.h"
 #include "vr/vr_settings.h"
 #include "port_disc.h"
@@ -175,8 +178,13 @@ bool PortReadDisc(uint id, std::vector< uint8_t >& out, uint* type = nullptr) {
 } // namespace
 
 const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId asset, const bool load) {
+  bool vrRepair = PortVr::GetVrSettings().enabled;
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  // Exercise the real VR mesh-loading path in a flat, isolated render test.
+  vrRepair = vrRepair || port::EnvFlag("MP_SMOKE_CANNON_REPAIR");
+#endif
   if (!sReadingOriginalCannon && (PortCannonRepair::IsResource(asset) || PortOffhandRepair::IsResource(asset)) &&
-      PortVr::GetVrSettings().enabled) {
+      vrRepair) {
     // Read the currently selected PAK resources, not an assumed vanilla disc copy.
     // Build checks all three fingerprints, so Remastered/custom skins remain untouched.
     struct SourceReadScope {
@@ -200,6 +208,11 @@ const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId ass
           PortLog::Write("VR off-hand: closed elbow gaps and bridged wrist seams using original skin weights\n");
           sOffhandRepairReported = true;
         }
+        return repaired;
+      }
+      if (asset == PortCannonRepair::kHandModel || asset == PortCannonRepair::kHandSkin) {
+        if (asset == PortCannonRepair::kHandModel)
+          PortLog::Write("VR internal right hand: removed rear forearm at marked cut, original bones preserved\n");
         return repaired;
       }
       const bool cannon = asset == PortCannonRepair::kModel || asset == PortCannonRepair::kSkin;

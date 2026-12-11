@@ -26,6 +26,13 @@
 
 namespace PortVr::LookScan {
 
+// Selection only: reticle histories and scores remain separate. A tracked
+// grapple point has activation priority over a simultaneous combat candidate.
+template<class Id>
+constexpr Id PreferredLockTarget(Id combat, Id grapple, Id invalid) noexcept {
+    return grapple != invalid ? grapple : combat;
+}
+
 struct Vec3 {
     float x = 0.0f;
     float y = 0.0f;
@@ -233,6 +240,12 @@ inline float TargetConePerp(float targetingRadius, const Metrics& metrics) noexc
 inline float LockConePerp(float targetingRadius, const Metrics& metrics, bool grapplePoint) noexcept {
     const float cone = TargetConePerp(targetingRadius, metrics);
     return grapplePoint ? cone * 1.3f : cone;
+}
+
+// Offhand grapple acquisition uses three times the previous tolerance,
+// equally in every direction. Preserve the existing box-distance slack.
+inline float GrappleAimPerp(const Ray&, const Metrics& metrics) noexcept {
+    return metrics.perp / 3.f;
 }
 
 // The wide cone an object shows its scan icon in (PrimedGun ScanVisualAimConePerp).

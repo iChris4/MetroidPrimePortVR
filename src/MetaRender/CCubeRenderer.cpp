@@ -2500,7 +2500,22 @@ void CCubeRenderer::DoThermalModelDraw(const CCubeModel& model, const CColor& mu
   GXSetTevColor(GX_TEVREG0, mulCol.GetGXColor());
 
   CGX::SetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
+#ifdef TARGET_PC
+  // A spatial arm-fade pass needs source alpha. The thermal ramp normally adds
+  // ONE/ONE and never uses alpha, so fading only alpha left a solid glowing rim.
+  // Preserve additive heat colour while allowing the shader's fade to weight it.
+  const bool spatialFade = flags.GetTrans() == CModelFlags::kT_Blend;
+  if (spatialFade) {
+    CGX::SetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_KONST);
+    auto fadeConstant = addCol.GetGXColor();
+    fadeConstant.a = flags.GetColorRef().GetAlphau8();
+    CGX::SetTevKColor(GX_KCOLOR0, fadeConstant);
+    CGX::SetTevKAlphaSel(GX_TEVSTAGE0, GX_TEV_KASEL_K0_A);
+  }
+  CGX::SetBlendMode(GX_BM_BLEND, spatialFade ? GX_BL_SRCALPHA : GX_BL_ONE, GX_BL_ONE, GX_LO_CLEAR);
+#else
   CGX::SetBlendMode(GX_BM_BLEND, GX_BL_ONE, GX_BL_ONE, GX_LO_CLEAR);
+#endif
 
   CGX::SetZMode(
       (flags.GetOtherFlags() & CModelFlags::kF_DepthCompare) == CModelFlags::kF_DepthCompare,
