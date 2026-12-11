@@ -749,16 +749,20 @@ bool TrackedCannonPose(const CPlayer& player, const CTransform4f& cameraXf,
     // PrimedGun's position offsets: x right, y up, z back (OpenXR axes), in metres.
     const CVector3f relative =
         PrimeFromXr(relativeXr) * scale +
-        CVector3f(settings.offset_x * scale, -settings.offset_z * scale, settings.offset_y * scale);
+        CVector3f((settings.use_right_hand ? settings.offset_x : -settings.offset_x) * scale,
+                  -settings.offset_z * scale, settings.offset_y * scale);
 
     const CQuaternion body = BodyYaw(cameraXf);
     worldPosition = player.GetEyePosition() + body.Transform(relative);
 
     // PrimedGun's rotation offsets are local yaw (about up), pitch (about
     // right) and roll (about the aim), applied in that order to the controller.
-    const CQuaternion offsets = AxisQuaternion(0.f, 0.f, 1.f, settings.rot_offset_y * kDegreesToRadians) *
+    // Reflect calibration across local X for the opposite hand: yaw and roll
+    // reverse, pitch stays the same. Keep the user's stored numbers unchanged.
+    const float handSign = settings.use_right_hand ? 1.f : -1.f;
+    const CQuaternion offsets = AxisQuaternion(0.f, 0.f, 1.f, handSign * settings.rot_offset_y * kDegreesToRadians) *
                                 AxisQuaternion(1.f, 0.f, 0.f, settings.rot_offset_x * kDegreesToRadians) *
-                                AxisQuaternion(0.f, 1.f, 0.f, -settings.rot_offset_z * kDegreesToRadians);
+                                AxisQuaternion(0.f, 1.f, 0.f, -handSign * settings.rot_offset_z * kDegreesToRadians);
     worldRotation = (body * PrimeFromXr(hand.aim_pose.orientation) * offsets).BuildNormalized();
     return true;
 }
@@ -801,7 +805,7 @@ bool VrCannonTransform(const CStateManager& mgr, const CPlayer& player, const CT
 
     gunXf = s_cannon.smoothRotation.BuildTransform4f();
     gunXf.SetTranslation(s_cannon.smoothPosition);
-    const CVector3f modelLocal(settings.model_offset_x * scale,
+    const CVector3f modelLocal((settings.use_right_hand ? settings.model_offset_x : -settings.model_offset_x) * scale,
                                (kModelForwardBackOffset + settings.model_offset_y) * scale,
                                settings.model_offset_z * scale);
     s_cannon.modelOffsetWorld = gunXf.Rotate(modelLocal);

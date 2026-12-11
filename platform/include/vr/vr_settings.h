@@ -134,11 +134,11 @@ struct PortVrSettings {
     float offset_y = 0.0f;
     float offset_z = 0.0f;
     float model_offset_x = 0.0f;
-    float model_offset_y = -0.150f; // arm cannon forward/back, metres
+    float model_offset_y = -0.300f; // arm cannon forward/back, metres
     float model_offset_z = 0.0f;
     float rot_offset_x = 0.0f;
-    float rot_offset_y = 0.0f;
-    float rot_offset_z = 0.0f;
+    float rot_offset_y = 20.0f;
+    float rot_offset_z = -90.0f;
     float world_scale = 1.50f;         // game units per metre (PrimedGun GFX_VR_UNITS_PER_METER)
     bool rumble_enabled = true;
     float rumble_intensity = 1.0f;
@@ -220,7 +220,7 @@ struct PortVrSettings {
     float metroid_hud_offset_left = 0.0f;
     float metroid_hud_offset_right = 0.0f;
     bool position_marker_enabled = true;
-    bool xr_dpad_enabled = true;
+    bool xr_dpad_enabled = false;
     float xr_dpad_head_radius = 0.28f;
     float xr_dpad_head_y_below = 0.02f;
     float xr_dpad_deadzone = 0.45f;

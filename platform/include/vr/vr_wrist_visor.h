@@ -144,13 +144,13 @@ public:
         if (!active) { Reset(); return StickAction::None; }
         if (!pressed) {
             const auto action=down && !fired ?
-                (now-started>=2. ? StickAction::SetHeight:StickAction::TogglePanel):StickAction::None;
+                (now-started>=1. ? StickAction::SetHeight:StickAction::TogglePanel):StickAction::None;
             ready=true; down=fired=false;
             return action;
         }
         if (!ready) return StickAction::None;
         if (!down) { down=true; started=now; fired=false; }
-        if (!fired && now-started>=2.) { fired=true; return StickAction::SetHeight; }
+        if (!fired && now-started>=1.) { fired=true; return StickAction::SetHeight; }
         return StickAction::None;
     }
 };

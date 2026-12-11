@@ -94,7 +94,7 @@ constexpr KeyInfo kKeys[] = {
     {"vr_trackpad_press_threshold", K::Float, "0.5", 0.05f, 1.0f, 0.05f},
     {"vr_index_grip_press_threshold", K::Float, "0.5", 0.05f, 1.0f, 0.05f},
     {"vr_rumble_intensity", K::Float, "1", 0.0f, 1.0f, 0.05f},
-    {"vr_xr_dpad_enabled", K::Bool, "1"},
+    {"vr_xr_dpad_enabled", K::Bool, "0"},
     {"vr_xr_dpad_head_radius", K::Float, "0.28", 0.08f, 0.28f, 0.01f},
     {"vr_xr_dpad_head_y_below", K::Float, "0.02", 0.02f, 0.25f, 0.01f},
     {"vr_xr_dpad_deadzone", K::Float, "0.45", 0.20f, 0.80f, 0.01f},
@@ -142,11 +142,11 @@ constexpr KeyInfo kKeys[] = {
     {"vr_offset_y", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_offset_z", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_model_offset_x", K::Float, "0", -2.0f, 2.0f, 0.01f},
-    {"vr_model_offset_y", K::Float, "-0.15", -2.0f, 2.0f, 0.01f},
+    {"vr_model_offset_y", K::Float, "-0.3", -2.0f, 2.0f, 0.01f},
     {"vr_model_offset_z", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_rot_offset_x", K::Float, "0", -180.0f, 180.0f, 0.5f},
-    {"vr_rot_offset_y", K::Float, "0", -180.0f, 180.0f, 0.5f},
-    {"vr_rot_offset_z", K::Float, "0", -180.0f, 180.0f, 0.5f},
+    {"vr_rot_offset_y", K::Float, "20", -180.0f, 180.0f, 0.5f},
+    {"vr_rot_offset_z", K::Float, "-90", -180.0f, 180.0f, 0.5f},
     // Cannon Textures: the launcher applies it by copying files, so Reset All
     // leaves it with the files it describes.
     {"vr_cannon_texture_slot", K::Int, "0", 0.0f, 5.0f, 1.0f, true, false},

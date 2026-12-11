@@ -52,7 +52,10 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Visor selection")));
-  layout->addWidget(ctx.Section(QObject::tr("Right stick: tap for quick panel, hold 2 seconds to set height")));
+  layout->addWidget(ctx.Section(QObject::tr("Right stick: tap for quick panel, hold 1 second to set height")));
+  ctx.Check(layout, QObject::tr("Near-head visor gesture (optional)"), "vr_xr_dpad_enabled", {},
+            QObject::tr("Hold the offhand near your headset and use its stick to select visors. "
+                        "Off by default; use the floating visor panel instead."));
   ctx.Float(layout, QObject::tr("Head radius"), "vr_xr_dpad_head_radius");
   ctx.Float(layout, QObject::tr("Below head"), "vr_xr_dpad_head_y_below");
   ctx.Float(layout, QObject::tr("Stick deadzone"), "vr_xr_dpad_deadzone");

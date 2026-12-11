@@ -252,7 +252,7 @@ void TestClicks() {
   Check(s.reset_confirm == kNoReset, "confirmation expires");
   Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now, actions);
   Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now + 1.0, actions);
-  Check(s.reset_confirm == kNoReset && Near(v.rot_offset_z, 0.0f) && Near(v.model_offset_y, -0.15f),
+  Check(s.reset_confirm == kNoReset && Near(v.rot_offset_z, -90.0f) && Near(v.rot_offset_y, 20.0f) && Near(v.model_offset_y, -0.30f),
         "reset confirmed");
   // DETACH VR MENU FROM HAND.
   Click(s, v, view, kLabelX, RowY(kCalibrationTab, 9), now, actions);
@@ -283,10 +283,11 @@ void TestClicks() {
   Click(s, v, view, kLabelX, RowY(kControlTab, 2), now, actions);
   Check(v.rumble_hand == RumbleHand::Split, "rumble cycles back to split");
   v.rumble_hand = RumbleHand::Both;
-  // The control tab's second page: VISOR GESTURE, then back.
+  Check(!v.xr_dpad_enabled, "near-head visor selection defaults off");
+  // The control tab's second page: optional near-head gesture, then back.
   Click(s, v, view, kNextX, kPageY, now, actions);
   Click(s, v, view, kLabelX, RowY(kControlTab, 2), now, actions);
-  Check(s.control_page == 1 && !v.xr_dpad_enabled, "visor gesture on control page 2");
+  Check(s.control_page == 1 && v.xr_dpad_enabled, "visor gesture on control page 2");
   Click(s, v, view, kPreviousX, kPageY, now, actions);
   Check(s.control_page == 0, "control page 1 again");
   // Movement: SNAP TURN ANGLE steps through PrimedGun's choices.

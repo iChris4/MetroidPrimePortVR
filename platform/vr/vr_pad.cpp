@@ -471,7 +471,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         if (playerState.HasPowerUp(CPlayerState::kIT_ThermalVisor)) wristOwned |= 8u;
         if (playerState.HasPowerUp(CPlayerState::kIT_XRayVisor)) wristOwned |= 2u;
     }
-    // Preserve custom binding compatibility: tap opens on release; a two-second
+    // Preserve custom binding compatibility: tap opens on release; a one-second
     // hold calibrates once and can never fall through to a panel-opening tap.
     const bool quickPressed = settings.custom_layout_enabled
         ? ControllerLayout::Pressed(snapshot.controllers, settings.custom_height, ControllerLayout::Thresholds(settings))
@@ -487,7 +487,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     if (quickAction==QuickPanel::StickAction::SetHeight) {
         g_quickOpen=false;
         OpenXRRequestHeightCalibration();
-        PortLog::Write("[quick-panel] height set by two-second stick hold\n");
+        PortLog::Write("[quick-panel] height set by one-second stick hold\n");
     } else if (quickAction==QuickPanel::StickAction::TogglePanel) {
         g_quickOpen=!g_quickOpen;
         PortLog::Write("[quick-panel] %s by stick release\n",g_quickOpen ? "opened":"closed");
@@ -545,7 +545,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
             const bool holdMode = settings.custom_visor_mode == 1;
             const bool held = ControllerLayout::Pressed(snapshot.controllers, settings.custom_visor_hold, ControllerLayout::Thresholds(settings));
             in.armed = gameplay && hand.connected && settings.custom_visor_mode != 2 &&
-                       (holdMode ? held : (hand.aim_pose.valid && snapshot.head_pose.valid));
+                       (holdMode ? held : (settings.xr_dpad_enabled && hand.aim_pose.valid && snapshot.head_pose.valid));
             if (holdMode) {
                 in.near_head = held;
                 if (!held) g_visor.Reset();
@@ -565,7 +565,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         in.connected = hand.connected;
         in.stick_x = hand.thumbstick_x;
         in.near_head = (look_hand == visor_hand && visor.zone) ||
-                       (!settings.custom_layout_enabled && hand.aim_pose.valid && snapshot.head_pose.valid &&
+                       (!settings.custom_layout_enabled && settings.xr_dpad_enabled && hand.aim_pose.valid && snapshot.head_pose.valid &&
                         VisorDpad::HandNearHead(hand.aim_pose.position, snapshot.head_pose.position,
                                                 settings.xr_dpad_head_radius, settings.xr_dpad_head_y_below));
         in.accepting = gameplay && !visor_changing;

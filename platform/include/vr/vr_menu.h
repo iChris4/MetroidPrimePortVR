@@ -1116,7 +1116,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
         } else {
             rows.push_back({"INDEX GRIP SOURCE", v.grip_inputs_use_trackpad ? "TRACKPAD" : "GRIP"});
             rows.push_back({"INDEX TOUCHPAD PRESSURE", FloatText(v.trackpad_press_threshold, 2)});
-            rows.push_back({"VISOR GESTURE", OnOff(v.xr_dpad_enabled)});
+            rows.push_back({"NEAR-HEAD VISOR GESTURE", OnOff(v.xr_dpad_enabled)});
             rows.push_back({"INDEX GRIP PRESSURE", FloatText(v.index_grip_press_threshold, 2)});
             rows.push_back({"HEAD RADIUS", FloatText(v.xr_dpad_head_radius, 2)});
             rows.push_back({"HEAD BELOW", FloatText(v.xr_dpad_head_y_below, 2)});
@@ -1187,7 +1187,7 @@ inline void DrawLayoutTextPage(Pixels& pixels) {
     constexpr const char* title = "CONTROLLER LAYOUT";
     DrawString(pixels, width, height, title, (width - TextWidth(title, 3)) / 2, 124, 3, title_color);
 
-    constexpr const char* visor_help = "PLACE OFFHAND NEAR YOUR HEAD AND USE THE CONTROL STICK TO CHANGE VISORS";
+    constexpr const char* visor_help = "TAP R STICK: VISORS/MAP/PAUSE - HOLD 1S: SET HEIGHT";
     DrawString(pixels, width, height, visor_help, (width - TextWidth(visor_help, 2)) / 2, 174, 2, accent_color);
 
     constexpr int left_x = 72;
@@ -1203,7 +1203,7 @@ inline void DrawLayoutTextPage(Pixels& pixels) {
         "LEFT STICK CLICK - VR SETTINGS", "LEFT GRIP - HOLD CANNON",    "L TRIGGER - LOCK ON"};
     constexpr std::array<const char*, 6> right_rows = {
         "RIGHT STICK - LOOK/JUMP",        "B BUTTON - BEAM SELECT", "A BUTTON - SELECT",
-        "R CLICK - PANEL / HOLD 2S HEIGHT", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
+        "R CLICK - TAP PANEL / HOLD 1S", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
     for (int i = 0; i < 6; ++i) {
         const int y = 262 + i * 34;
         FillRect(pixels, width, height, left_x - 14, y - 8, 398, 26, row_color);
@@ -1506,7 +1506,7 @@ inline void ResetController(PortVrSettings& v) {
     v.game_menu_screen_enabled = false;
     v.message_box_immersive = true;
     v.floating_hud = false;
-    v.xr_dpad_enabled = true;
+    v.xr_dpad_enabled = PortVrSettings{}.xr_dpad_enabled;
     v.xr_dpad_head_radius = 0.28f;
     v.xr_dpad_head_y_below = 0.02f;
     v.xr_dpad_deadzone = 0.45f;
@@ -1891,14 +1891,18 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             if (ConfirmReset(s, reset_action, now)) {
                 v.model_offset_x = v.model_offset_z = 0.0f;
                 v.model_offset_y = PortVrSettings{}.model_offset_y;
-                v.rot_offset_x = v.rot_offset_y = v.rot_offset_z = 0.0f;
+                v.rot_offset_x = PortVrSettings{}.rot_offset_x;
+                v.rot_offset_y = PortVrSettings{}.rot_offset_y;
+                v.rot_offset_z = PortVrSettings{}.rot_offset_z;
             }
             break;
         case 19: // DEFAULT ARM PRESET
             v.offset_x = v.offset_y = v.offset_z = 0.0f;
             v.model_offset_x = v.model_offset_z = 0.0f;
             v.model_offset_y = PortVrSettings{}.model_offset_y;
-            v.rot_offset_x = v.rot_offset_y = v.rot_offset_z = 0.0f;
+            v.rot_offset_x = PortVrSettings{}.rot_offset_x;
+                v.rot_offset_y = PortVrSettings{}.rot_offset_y;
+                v.rot_offset_z = PortVrSettings{}.rot_offset_z;
             break;
         case 20: // SAMUS ARM PRESET
             v.offset_x = v.offset_y = v.offset_z = 0.0f;

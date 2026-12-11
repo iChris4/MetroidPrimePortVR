@@ -42,7 +42,7 @@ ships no disc image, and neither does any package or release built from it.
 4. Once in game, tap and release the right stick to open or close a floating panel with
    four visor buttons, Map and Pause. Touch a button with the off-hand index
    finger; no grip press is needed. Lift the finger away before another press.
-   Hold the right-stick click for **2 seconds** to set height instead.
+   Hold the right-stick click for **1 second** to set height instead.
    Click the left stick for the in-headset settings menu.
 5. Use **Calibration** to adjust the arm cannon and **Cannon Textures** to select
    its appearance.

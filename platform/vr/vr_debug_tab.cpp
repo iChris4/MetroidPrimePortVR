@@ -352,8 +352,8 @@ void DrawVrDebugTab() {
   }
 
   ImGui::SeparatorText("Visor selection");
-  ImGui::TextWrapped("Tap and release the right stick for the floating visor, map and pause panel; hold for 2 seconds to set height. Touch a button with the off-hand index finger; no grip press is needed.");
-  changed |= ImGui::Checkbox("Pick visors with the off hand next to the head", &s.xr_dpad_enabled);
+  ImGui::TextWrapped("Tap and release the right stick for the floating visor, map and pause panel; hold for 1 second to set height. Touch a button with the off-hand index finger; no grip press is needed.");
+  changed |= ImGui::Checkbox("Near-head visor gesture (optional)", &s.xr_dpad_enabled);
   ImGui::TextWrapped("Hold the off-hand controller beside the headset and push its stick: up combat, left scan, "
                      "down thermal, right X-ray. Meanwhile that stick does not move Samus.");
   changed |= ImGui::SliderFloat("Head zone radius", &s.xr_dpad_head_radius, 0.05f, 0.6f, "%.2f m");

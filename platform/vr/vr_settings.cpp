@@ -422,7 +422,9 @@ void ResetVrCalibrationOffsets() noexcept {
     settings.offset_x = settings.offset_y = settings.offset_z = 0.0f;
     settings.model_offset_x = settings.model_offset_z = 0.0f;
     settings.model_offset_y = PortVrSettings{}.model_offset_y;
-    settings.rot_offset_x = settings.rot_offset_y = settings.rot_offset_z = 0.0f;
+    settings.rot_offset_x = PortVrSettings{}.rot_offset_x;
+    settings.rot_offset_y = PortVrSettings{}.rot_offset_y;
+    settings.rot_offset_z = PortVrSettings{}.rot_offset_z;
     settings.world_scale = 1.50f;
     SetVrSettings(settings);
 }
