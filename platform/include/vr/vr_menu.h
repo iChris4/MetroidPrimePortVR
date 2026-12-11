@@ -35,6 +35,7 @@
 
 #pragma once
 
+#include "port_suit_choices.h"
 #include "vr/openxr_screen_math.h"
 #include "vr/vr_settings.h"
 
@@ -295,6 +296,7 @@ struct View {
     bool foveation_live = false; // this session has density maps: a level applies at once
     bool multiview_available = true; // false on a GPU Aurora keeps on a pass per eye (Adreno 6xx)
     bool in_game = false;        // a game is running (the cheats need one)
+    int suit_choice = 0;
     bool invulnerable = false;
     bool streamed_audio = true;
     bool musyx_audio = true;
@@ -341,6 +343,7 @@ public:
     // DEBUG: the F1 overlay's cheats, audio and log switches.
     virtual void FullHealth() = 0;
     virtual void GrantEverything() = 0;
+    virtual void SetSuit(int choice) {}
     virtual void SetInvulnerable(bool on) = 0;
     virtual void SetStreamedAudio(bool on) = 0;
     virtual void SetMusyxAudio(bool on) = 0;
@@ -485,8 +488,9 @@ enum class DebugItem : uint8_t {
     GameFrames,    // readout
     Draws,         // readout
     QuickResume,
+    Suit,
 };
-inline constexpr uint32_t kDebugItems = 13;
+inline constexpr uint32_t kDebugItems = 14;
 
 // DEBUG's second page, TELEPORT: the overlay's Teleport block. Its room and
 // world pickers are lists here, on the pages after it, which the last rows
@@ -961,6 +965,8 @@ inline Row DebugRow(const State& s, const PortVrSettings& v, const View& view, D
         return {"DRAWS PER FRAME", std::to_string(view.draws)};
     case DebugItem::QuickResume:
         return {"QUICK RESUME", OnOff(view.quick_resume)};
+    case DebugItem::Suit:
+        return {"SUIT - CLICK TO CYCLE",view.in_game ? PortSuitChoices::Names[std::clamp(view.suit_choice,0,7)]:"NO GAME"};
     }
     return {};
 }
@@ -2168,6 +2174,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case DebugItem::QuickResume:
             actions.SetQuickResume(!view.quick_resume);
+            break;
+        case DebugItem::Suit:
+            if (view.in_game) actions.SetSuit((std::clamp(view.suit_choice,0,7)+1)%8);
             break;
         default:
             break; // readouts

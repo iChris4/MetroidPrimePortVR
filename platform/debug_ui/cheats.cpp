@@ -4,6 +4,9 @@
 #include "debug_ui_internal.h"
 
 #include "port_collision_view.h"
+#include "port_suit_choices.h"
+#include "MetroidPrime/Player/CMorphBall.hpp"
+#include "MetroidPrime/Player/CPlayer.hpp"
 #include "port_debug.h"
 #include "port_discord.h"
 #include "port_freecam.h"
@@ -54,6 +57,24 @@ bool CheatFullHealth() {
 }
 
 void SyncTempleTotems(CStateManager& mgr, const CPlayerState& ps);
+
+int CheatSuitChoice() {
+  const auto* state=CheatPlayerState();
+  return state ? PortSuitChoices::Choice(int(state->GetCurrentSuitRaw()),state->GetIsFusionEnabled()):0;
+}
+bool CheatWearSuit(int choice) {
+  if (choice<0 || choice>=int(PortSuitChoices::Names.size()) || !sStateManager || !sStateManager->Player()) return false;
+  auto* state=CheatPlayerState();
+  if (!state) return false;
+  const int native=PortSuitChoices::Native[choice];
+  state->PortEquipSuit(static_cast<CPlayerState::EPlayerSuit>(native%4),native>=4);
+  auto* player=sStateManager->Player();
+  player->AsyncLoadSuit(*sStateManager);
+  if (player->GetMorphballTransitionState()!=CPlayer::kMS_Unmorphed)
+    player->MorphBall()->LoadMorphBallModel(*sStateManager);
+  std::fprintf(stderr,"[debug] equipped %s suit for testing\n",PortSuitChoices::Names[choice]);
+  return true;
+}
 
 bool CheatGrantEverything() {
   CPlayerState* ps = CheatPlayerState();
@@ -210,6 +231,12 @@ void DrawCheats() {
     SetBoostSteer(boostSteer);
   }
   ImGui::SetItemTooltip("The stick turns a boosted ball's course, keeping its speed. Not saved.");
+
+  ImGui::SeparatorText("Suit testing");
+  int suitChoice=CheatSuitChoice();
+  if (ImGui::Combo("Equip suit",&suitChoice,PortSuitChoices::Names.data(),int(PortSuitChoices::Names.size())))
+    CheatWearSuit(suitChoice);
+  ImGui::SetItemTooltip("Switch suits immediately for testing. Suit pickup inventory is unchanged.");
 
   ImGui::SeparatorText("Abilities");
   struct SItemToggle {

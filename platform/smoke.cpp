@@ -3,6 +3,7 @@
 #include "port_log.h"
 #include "compat.h"
 #include "port_debug.h"
+#include "port_suit_choices.h"
 #include "port_mouse.h"
 #include "port_smoke.h"
 #include "port_console.h"
@@ -638,7 +639,30 @@ void PortSmokeStick(CStateManager& mgr) {
   PortLog::Write("[stick-smoke] passed: yaw %.4f -> %.4f\n", sStartYaw, PortDebug::AimYaw());
 }
 
-void PortSmokeVisor(CStateManager& mgr) {  static const bool enabled = port::EnvFlag("MP_SMOKE_VISOR");
+void PortSmokeVisor(CStateManager& mgr) {
+  if (port::EnvFlag("MP_SMOKE_PLAYER_SUITS") && mgr.GetGameState()==CStateManager::kGS_Running &&
+      mgr.GetPlayerState() && !mgr.GetCameraManager()->IsInCinematicCamera() && PortDebug::StateManager()==&mgr) {
+    static unsigned suitTicks=0;
+    static int previous=-1;
+    const int choice=std::min(int(suitTicks++/90),7);
+    if (choice!=previous) {
+      const auto* state=mgr.GetPlayerState();
+      int capacity[CPlayerState::kIT_Max],amount[CPlayerState::kIT_Max];
+      for (int i=0;i<CPlayerState::kIT_Max;++i) {
+        capacity[i]=state->GetItemCapacity(static_cast<CPlayerState::EItemType>(i));
+        amount[i]=state->GetItemAmount(static_cast<CPlayerState::EItemType>(i));
+      }
+      MouseCheck(PortDebug::CheatWearSuit(choice),"live suit selection failed");
+      MouseCheck(PortDebug::CheatSuitChoice()==choice,"equipped suit disagrees with selection");
+      for (int i=0;i<CPlayerState::kIT_Max;++i) {
+        MouseCheck(capacity[i]==state->GetItemCapacity(static_cast<CPlayerState::EItemType>(i)) &&
+            amount[i]==state->GetItemAmount(static_cast<CPlayerState::EItemType>(i)),"suit selection changed inventory");
+      }
+      PortLog::Write("[suit-smoke] equipped %s; inventory unchanged\n",PortSuitChoices::Names[choice]);
+      previous=choice;
+    }
+  }
+  static const bool enabled = port::EnvFlag("MP_SMOKE_VISOR");
   if (!enabled) return;
   static unsigned sTicks = 0;
   static bool sRequested = false;

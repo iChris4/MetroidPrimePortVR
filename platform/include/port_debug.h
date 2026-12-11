@@ -745,6 +745,8 @@ void SetInvulnerable(bool enabled);
 // tanks (F1 > Debug > cheats, the headset's VR menu). False, doing nothing, with no game
 // running. Main thread.
 bool CheatFullHealth();
+int CheatSuitChoice();
+bool CheatWearSuit(int choice);
 bool CheatGrantEverything();
 // Cheat: the Phazon Beam takes the Power Beam's place, anywhere (F1 > Debug > Cheats).
 bool PhazonBeamCheat();

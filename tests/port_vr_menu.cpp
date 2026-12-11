@@ -43,6 +43,8 @@ uint32_t At(const Pixels& pixels, int x, int y) { return pixels[static_cast<size
 class RecordingActions final : public Actions {
 public:
   int heightCalibrations = 0;
+  int chosenSuit = -1;
+  void SetSuit(int choice) override { chosenSuit = choice; }
   void CalibrateHeight() override { ++heightCalibrations; }
   void SaveSettings() override { ++saves; }
   void ExitGame() override { ++exits; }
@@ -525,6 +527,18 @@ void TestDebug() {
   State s{};
   Click(s, v, view, TabX(kDebugTab), kTabY, now, actions);
   Check(s.tab == kDebugTab && ItemCount(s, view) == kDebugItems, "debug tab");
+  Check(BuildRows(s,v,view)[13].value=="NO GAME","suit selector is disabled without a game");
+  Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
+  Check(actions.chosenSuit==-1,"suit action requires a running game");
+  view.in_game=true;
+  view.suit_choice=0;
+  Check(BuildRows(s,v,view)[13].value=="Power","suit row shows the equipped suit");
+  Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
+  Check(actions.chosenSuit==1,"suit action cycles to Varia");
+  view.suit_choice=7;
+  Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
+  Check(actions.chosenSuit==0,"last Fusion suit wraps to Power");
+  view.in_game=false;
   // No game: the cheats say so and do nothing.
   Check(BuildRows(s, v, view)[0].value == "NO GAME", "no game");
   Click(s, v, view, kLabelX, RowY(kDebugTab, 0), now, actions);
