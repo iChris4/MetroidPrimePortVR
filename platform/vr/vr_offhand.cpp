@@ -62,6 +62,8 @@ struct OffhandArm::Impl {
   int supportBeam=-1;
   CannonGrip cannonGrip;
   float supportBlend=0.f;
+  bool undersideSupport=false;
+  float undersideAlong=.45f;
   float armLengthScale=1.f;
   float forearmTwist=0.f;
   int suit = -1;
@@ -524,17 +526,63 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   const bool wasAttached=s.cannonGrip.attached;
   float gripDistance=100.f;
   if (supportReady) {
-    const auto front=gun->PortBeamMuzzleTransform().GetTranslation()+VrCannonModelOffsetWorld()+
-        mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr);
+    // Both contacts are in the unshaken tracking frame. Keep the selected
+    // contact latched until release, so rolling the cannon cannot flip grips.
+    const auto cannon=gun->GetGunMotionTransform();
+    const auto rear=cannon.GetTranslation()+VrCannonModelOffsetWorld();
+    const auto front=gun->PortBeamMuzzleTransform().GetTranslation()+VrCannonModelOffsetWorld();
+    const auto barrel=front-rear;
+    const float length2=barrel.MagSquared();
+    const float contactAlong=length2>1e-6f ? std::clamp(
+        CVector3f::Dot(physicalWrist-rear,barrel)/length2,.25f,.70f) : .45f;
+    const auto undersidePoint=[&](float along) {
+      return rear+barrel*along-cannon.GetUp()*(.12f*units)-
+          cannon.GetRight()*(side*.06f*units);
+    };
     const auto toArray=[](const CVector3f& p) { return std::array<float,3>{p.GetX(),p.GetY(),p.GetZ()}; };
-    // Accept contact along the cannon, not just at the canonical resting wrist.
-    gripDistance=CannonGripDistance(toArray(physicalWrist),toArray(supportTarget.GetTranslation()),toArray(front))/units;
+    const float underDistance=CannonGripDistance(toArray(physicalWrist),
+        toArray(undersidePoint(.25f)),toArray(undersidePoint(.70f)))/units;
+    if (!wasAttached && gripHeld && !s.cannonGrip.blocked && supportUsable) {
+      const auto axisPoint=rear+barrel*contactAlong;
+      s.undersideSupport=CVector3f::Dot(physicalWrist-axisPoint,cannon.GetUp())<-.04f*units &&
+          underDistance<=.22f;
+      s.undersideAlong=contactAlong;
+    }
+    if (s.undersideSupport) {
+      // Fit the native glove's finger/thumb basis to a cupped palm facing the
+      // cannon underside. Use cannon-local up, so this also works when rolled.
+      const auto bindDirection=[&](const char* name,CVector3f fallback) {
+        const auto bone=layout.GetSegIdFromString(rstl::string(name));
+        if (!layout.ContainsSegment(bone)) return fallback;
+        const auto delta=layout.GetReferenceStanceOffset(bone)-layout.GetReferenceStanceOffset(wrist);
+        return delta.CanBeNormalized() ? delta.AsNormalized() : fallback;
+      };
+      const auto fingers=bindDirection("L_middle_1",CVector3f(0.f,1.f,0.f));
+      auto thumb=bindDirection("L_thumb_1",CVector3f(-1.f,0.f,0.f));
+      thumb=thumb-fingers*CVector3f::Dot(thumb,fingers);
+      if (thumb.CanBeNormalized()) {
+        thumb.Normalize();
+        const auto bind=CTransform4f::FromColumns(fingers,thumb,
+            CVector3f::Cross(fingers,thumb),CVector3f::Zero());
+        // Rotate the underside hold 180 degrees around the finger/forearm
+        // direction: the native glove's palm, not its back, meets the cannon.
+        const auto desired=CTransform4f::FromColumns(cannon.GetRight()*side,
+            cannon.GetForward(),cannon.GetUp(),CVector3f::Zero());
+        supportTarget=desired*bind.GetQuickInverse();
+        supportTarget.SetTranslation(undersidePoint(s.undersideAlong));
+      }
+      gripDistance=(physicalWrist-supportTarget.GetTranslation()).Magnitude()/units;
+    } else {
+      // Preserve the original vanilla support pose and its broad contact area.
+      gripDistance=CannonGripDistance(toArray(physicalWrist),
+          toArray(supportTarget.GetTranslation()),toArray(front))/units;
+    }
   }
   s.cannonGrip.Update(supportReady && supportUsable,gripHeld,gripDistance);
   if (wasAttached!=s.cannonGrip.attached) {
-    const auto local=gun->PortCannonSupportFrame(mgr).GetQuickInverse()*supportTarget.GetTranslation();
-    PortLog::Write("[vr] cannon support %s; vanilla wrist %.3f %.3f %.3f\n",
-        s.cannonGrip.attached?"attached":"released",local.GetX(),local.GetY(),local.GetZ());
+    PortLog::Write("[vr] cannon support %s; pose=%s distance=%.3f m\n",
+        s.cannonGrip.attached?"attached":"released",
+        s.undersideSupport?"underside":"vanilla",gripDistance);
   }
   s.supportBlend=Smooth(s.supportBlend,s.cannonGrip.attached?1.f:0.f,dt);
   if (!supportReady) s.supportBlend=0.f;
@@ -592,7 +640,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       if (s.supportBlend>.001f && supportPose.ContainsDataFor(id) && supportPose.ContainsDataFor(parent)) {
         const auto native=CQuaternion::FromMatrix(
             supportPose.GetRotation(parent).GetTranspose()*supportPose.GetRotation(id));
-        rotation=CQuaternion::Slerp(rotation,native,s.supportBlend);
+        rotation=CQuaternion::SlerpLocal(rotation,native,s.supportBlend).BuildNormalized();
       }
       pb.Insert(id,rotation);
     }
@@ -607,7 +655,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
         supportPose.ContainsDataFor(thumbMiddle)) {
       const auto native = CQuaternion::FromMatrix(
           supportPose.GetRotation(thumbMiddle).GetTranspose() * supportPose.GetRotation(thumbTip));
-      rotation = CQuaternion::Slerp(rotation, native, s.supportBlend);
+      rotation = CQuaternion::SlerpLocal(rotation, native, s.supportBlend).BuildNormalized();
     }
     pb.Insert(thumbTip, rotation);
 #ifdef MP_ENABLE_SMOKE_DRIVER
@@ -780,8 +828,10 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     // it back. Both the native support pose and tracked pose follow handedness.
     const auto reflection=CTransform4f::Scale(-1.f,1.f,1.f);
     if (s.mirrored) { normal=normal*reflection; target=target*reflection; }
-    handOrientation=CQuaternion::Slerp(CQuaternion::FromMatrix(normal),
-        CQuaternion::FromMatrix(target),s.supportBlend).BuildTransform4f();
+    // FromMatrix may return equivalent quaternions with opposite signs.
+    // Select their common hemisphere so attachment never takes a full spin.
+    handOrientation=CQuaternion::SlerpLocal(CQuaternion::FromMatrix(normal).BuildNormalized(),
+        CQuaternion::FromMatrix(target).BuildNormalized(),s.supportBlend).BuildNormalized().BuildTransform4f();
     if (s.mirrored) handOrientation=handOrientation*reflection;
   }
   // Read anatomical axes from this suit's native bind skeleton, then apply
