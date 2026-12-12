@@ -309,6 +309,10 @@ void CGunWeapon::Update(float dt, CStateManager& mgr) {
 
       LoadFxIdle(dt, mgr);
 #ifdef TARGET_PC
+      // Retained beam assets may be ready before the separately requested suit
+      // arm. LoadGunModels only tries once: keep polling that asynchronous load
+      // here, and never declare the beam ready without an actual arm model.
+      if (x218_28_suitArmLocked) LoadSuitArm(mgr);
       // Readiness below checks the NORMAL gun, even with Thermal/X-ray active.
       // Touch(mgr) alone requests the active visor's model, so it cannot ensure
       // that the normal model's textures ever finish loading. Request those
@@ -325,7 +329,8 @@ void CGunWeapon::Update(float dt, CStateManager& mgr) {
         CSkinnedModel& model = x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal);
         bool flag1 = model.GetModel()->IsLoaded(x20c_shaderIdx);
 #ifdef TARGET_PC
-        bool flag2 = xb0_suitArmModelData->IsLoaded(mPortDreadCannon ? x20c_shaderIdx : 0);
+        bool flag2 = xb0_suitArmModelData &&
+                     xb0_suitArmModelData->IsLoaded(mPortDreadCannon ? x20c_shaderIdx : 0);
 #else
         bool flag2 = xb0_suitArmModelData->IsLoaded(0);
 #endif
@@ -839,6 +844,44 @@ const TToken< CWeaponDescription >* CGunWeapon::PortStackedWeapon(int chargeStat
   return &mPortStackWeapons[chargeState];
 }
 
+void CGunWeapon::PortPinResource(const CToken& token) {
+  if (!token.HasReference()) return;
+  for (const auto& held : mPortResidentResources)
+    if (held.GetRef()==token.GetRef()) return;
+  mPortResidentResources.push_back(token);
+  mPortResidentResources.back().Lock();
+  if (token.GetReferenceType()=='CMDL') mPortResidentModelsPending.push_back(token);
+  mPortResidencyReady=false;
+}
+
+void CGunWeapon::PortKeepResourcesResident() {
+  if (!mPortResidencyStarted) {
+    mPortResidencyStarted=true;
+    for (const auto& token : x12c_deps) PortPinResource(token);
+    PortPinResource(x104_gunCharacter);
+    PortPinResource(x160_xferEffect);
+    for (const auto& token : x16c_muzzleEffects) PortPinResource(token);
+    for (const auto& token : x144_weapons) PortPinResource(token);
+    for (const auto& token : x188_frozenEffects) PortPinResource(token);
+  }
+  if (mPortResidencyReady) return;
+  // Nonblocking: inspect only models already delivered by the resource loader.
+  // Pin texture-token copies, not the model's active material. Retail shader
+  // changes/timeouts may unlock their own copies without evicting these assets.
+  for (size_t i=0;i<mPortResidentModelsPending.size();) {
+    if (!mPortResidentModelsPending[i].IsLoaded()) { ++i; continue; }
+    TToken<CModel> model(mPortResidentModelsPending[i]);
+    for (int set=0;set<model.GetT()->GetNumMaterialSets();++set)
+      for (const auto& texture : model.GetT()->PortMaterialTextures(set)) PortPinResource(texture);
+    mPortResidentModelsPending.erase(mPortResidentModelsPending.begin()+i);
+  }
+  if (!mPortResidentModelsPending.empty()) return;
+  for (const auto& token : mPortResidentResources) if (!token.IsLoaded()) return;
+  mPortResidencyReady=true;
+  PortLog::Write("[weapon-residency] beam %d ready: %zu resources retained for this session\n",
+                 int(x200_beamId),mPortResidentResources.size());
+}
+
 void CGunWeapon::PortLockStackTokens() {
   if (PortStackTokensLocked()) {
     return;
@@ -936,6 +979,15 @@ CAABox CGunWeapon::GetBounds(const CTransform4f& xf) const {
 }
 
 void CGunWeapon::Touch(const CStateManager& mgr) {
+#ifdef TARGET_PC
+  if (mPortResidencyStarted && xb0_suitArmModelData && mPortResidentArm!=x13c_armCharacter.GetRef()) {
+    if (const auto* animation=xb0_suitArmModelData->GetAnimationData()) {
+      PortPinResource(x13c_armCharacter);
+      PortPinResource(gpSimplePool->GetObj(SObjectTag('CMDL',animation->GetCharacterInfo().GetModelId())));
+      mPortResidentArm=x13c_armCharacter.GetRef();
+    }
+  }
+#endif
   if (x10_solidModelData) {
     x10_solidModelData->Touch(mgr, x20c_shaderIdx);
     if (xb0_suitArmModelData)
@@ -1016,6 +1068,9 @@ void CGunWeapon::PortLogLoadState() const {
     PortLog::Write("beam load models: gunTextures=%d armTextures=%d\n",
                    int(model.GetModel()->IsLoaded(x20c_shaderIdx)),
                    xb0_suitArmModelData ? int(xb0_suitArmModelData->IsLoaded(mPortDreadCannon ? x20c_shaderIdx : 0)) : -1);
+    for (int set=0;set<model.GetModel()->GetNumMaterialSets();++set)
+      for (const auto& texture : model.GetModel()->PortMaterialTextures(set))
+        blocked(texture,"gun-texture");
   }
 }
 #endif

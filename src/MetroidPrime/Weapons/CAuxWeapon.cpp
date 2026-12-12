@@ -400,3 +400,13 @@ void CAuxWeapon::Load(int curBeam, CStateManager& mgr) {
 }
 
 void CAuxWeapon::LoadIdle() { x80_24_isLoaded = x28_combos[x78_loadBeamId].TryCache(); }
+
+#ifdef TARGET_PC
+void CAuxWeapon::PortKeepResourcesResident() {
+  if (!mPortResidentCombos.empty()) return;
+  for (const auto& combo : x28_combos) {
+    mPortResidentCombos.push_back(combo);
+    mPortResidentCombos.back().Lock();
+  }
+}
+#endif

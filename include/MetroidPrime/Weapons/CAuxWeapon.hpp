@@ -37,6 +37,9 @@ public:
   void AcceptScriptMsg(EScriptObjectMessage, TUniqueId, CStateManager&);
 
   bool IsLoaded() const { return x80_24_isLoaded; }
+#ifdef TARGET_PC
+  void PortKeepResourcesResident();
+#endif
 
 private:
   void FreeComboVoiceId();
@@ -63,6 +66,9 @@ private:
   int x78_loadBeamId;
   CSfxHandle x7c_comboSfx;
   bool x80_24_isLoaded : 1;
+#ifdef TARGET_PC
+  rstl::reserved_vector<CToken,5> mPortResidentCombos;
+#endif
 };
 CHECK_SIZEOF(CAuxWeapon, 0x84)
 

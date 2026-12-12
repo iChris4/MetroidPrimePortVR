@@ -1181,6 +1181,17 @@ void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateM
   } updateOffhand{mPortOffhandArm,mgr,dt};
 #endif
 #ifdef TARGET_PC
+  bool retainWeapons=PortVr::VrImmersive();
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  retainWeapons=retainWeapons || port::EnvFlag("MP_SMOKE_KEEP_WEAPONS");
+#endif
+  if (retainWeapons) {
+    x744_auxWeapon->PortKeepResourcesResident();
+    // Warm all common beams without selecting them, granting ownership, or
+    // running inactive weapon controllers/effects. Phazon is warmed as well.
+    for (auto* beam : x760_selectableBeams) if (beam) beam->PortKeepResourcesResident();
+    if (x75c_phazonBeam.get()!=nullptr) x75c_phazonBeam->PortKeepResourcesResident();
+  }
   if (!PortDebug::StackBeams()) {
     PortReleaseStackedBeams();
   }

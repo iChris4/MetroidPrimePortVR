@@ -64,6 +64,10 @@ public:
   void VerifyCurrentShader(int shader) const;
 
 #ifdef TARGET_PC
+  // Read every material set without switching the model's active shader.
+  const rstl::vector<TCachedToken<CTexture>>& PortMaterialTextures(int set) const {
+    return x18_matSets[set].x0_textures;
+  }
   // Port: the first cached texture of the first material set (the touch wheels' HUD icons).
   const CTexture* PortFirstTexture(uint* id) const {
     if (x18_matSets.empty()) {

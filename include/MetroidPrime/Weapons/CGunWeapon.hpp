@@ -16,6 +16,7 @@
 #include "Kyoto/TToken.hpp"
 #ifdef TARGET_PC
 #include "Kyoto/Particles/CPortEffectSet.hpp"
+#include <vector>
 #endif
 
 #include "Collision/CMaterialList.hpp"
@@ -118,6 +119,7 @@ public:
                                          const float chargeFactor2);
   // Locks this beam's projectile descriptions independently of Load/Unload (idempotent).
   void PortLockStackTokens();
+  void PortKeepResourcesResident();
   void PortUnlockStackTokens();
   bool PortStackTokensLocked() const { return mPortStackWeapons.size() != 0; }
   // True when the Muzzle PART is Remastered: normal shots then start mPortMuzzleFlash
@@ -280,6 +282,11 @@ protected:
   // xb0_suitArmModelData holds the Dread cannon (port_dread_samus_mod.h): it is drawn in place
   // of the gun model, which it carries along with the arm.
   bool mPortDreadCannon = false;
+  // Separate owning locks survive retail Load/Unload, but end with this gun.
+  void PortPinResource(const CToken& token);
+  std::vector<CToken> mPortResidentResources, mPortResidentModelsPending;
+  bool mPortResidencyStarted=false, mPortResidencyReady=false;
+  const CObjectReference* mPortResidentArm=nullptr;
 #endif
 };
 CHECK_SIZEOF(CGunWeapon, 0x21c)
