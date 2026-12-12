@@ -522,6 +522,7 @@ bool VrMessageBoxCinematic() noexcept { return s_messageBoxCinematic; }
 bool VrFloatingHud() noexcept { return GetVrSettings().floating_hud; }
 
 namespace {
+unsigned s_gameMenuGeneration = 0;
 bool s_gameMenuOpen = false; // game thread only, like the message box note
 // The 3D map: its centre 1.2 m ahead, the map camera's view 0.45 m above and
 // below it (about the angle the TV's map fills), nothing nearer than 0.3 m.
@@ -531,7 +532,11 @@ constexpr float kMapHologramClearanceMeters = 0.5f;
 constexpr float kMapHologramNearMeters = 0.3f;
 } // namespace
 
-void VrNoteGameMenu(bool open) noexcept { s_gameMenuOpen = open; }
+void VrNoteGameMenu(bool open) noexcept {
+    if (s_gameMenuOpen != open) ++s_gameMenuGeneration;
+    s_gameMenuOpen = open;
+}
+unsigned VrGameMenuGeneration() noexcept { return s_gameMenuGeneration; }
 
 bool VrGameMenuOpen() noexcept { return s_gameMenuOpen; }
 

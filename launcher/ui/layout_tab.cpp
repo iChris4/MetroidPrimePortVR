@@ -20,8 +20,8 @@ void BuildLayoutTab(TabContext& ctx, QTabWidget* tabs) {
   auto* page = new QWidget(tabs);
   auto* layout = new QVBoxLayout(page);
   layout->setContentsMargins(14, 10, 14, 10);
-  layout->addWidget(ctx.Section(QObject::tr("Controller Layout")));
-  auto* customNotice = new QLabel(QObject::tr("Custom layout is active. View or edit your bindings in Controller > Customize controller layout. The picture below shows the standard layout."));
+  layout->addWidget(ctx.Section(QObject::tr("Standard Controller Layout (reference image)")));
+  auto* customNotice = new QLabel(QObject::tr("Custom layout is active. View or edit your bindings in Controller > Customize controller layout. The picture below is a standard right-handed reference. The VR menu Layout tab shows your active bindings."));
   customNotice->setWordWrap(true);
   customNotice->setObjectName("PrimedGunNotice");
   layout->addWidget(customNotice);

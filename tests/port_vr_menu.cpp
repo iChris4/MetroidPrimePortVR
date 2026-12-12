@@ -109,7 +109,41 @@ const float kPageY = static_cast<float>(kPageButtonY) + 14.0f;
 const float kPreviousX = static_cast<float>(kPreviousButtonX) + 100.0f;
 const float kNextX = static_cast<float>(kNextButtonX) + 100.0f;
 
+void TestActiveLayout() {
+  Check(LayoutHelp(PortVrSettings{})[2].empty(), "bottom height instruction is removed");
+  PortVrSettings v{};
+  State state{}; View view{};
+  const auto original=ViewKey(state,v,view,false);
+  Check(LayoutLines(v)[6]=="LOCK/GRAPPLE: L TRIGGER", "default grapple control");
+  v.use_right_hand=false;
+  Check(LayoutLines(v)[6]=="LOCK/GRAPPLE: R TRIGGER" && LayoutLines(v)[10]=="SHOOT: L TRIGGER",
+        "standard controls follow weapon handedness");
+  Check(LayoutHelp(v)[0].find("R STICK")!=std::string::npos,
+        "standard quick panel stays on physical right stick");
+  v.custom_layout_enabled=true; v.custom_label_profile=3;
+  v.custom_lock=20; v.custom_shoot=1; v.custom_height=7;
+  v.custom_move_hand=1; v.custom_look_hand=0;
+  v.custom_menu_long_press=true; v.custom_menu_hold_seconds=1.25f;
+  auto lines=LayoutLines(v);
+  Check(lines[0]=="MOVE: R STICK" && lines[8]=="LOOK/TURN: L STICK", "custom movement hands");
+  Check(lines[6]=="LOCK/GRAPPLE: R GRIP" && lines[10]=="SHOOT: L SQUARE",
+        "custom physical inputs and controller labels are preserved in left-handed mode");
+  Check(lines[4].find("1.25S")!=std::string::npos, "menu guide shows configured hold duration");
+  Check(LayoutHelp(v)[0].find("L TOUCHPAD")!=std::string::npos, "panel help follows remapped input");
+  v.custom_height=0;
+  Check(LayoutHelp(v)[0].find("UNASSIGNED")!=std::string::npos, "unassigned panel is explained");
+  Check(original!=ViewKey(state,v,view,false), "guide invalidates on settings changes");
+  const auto before=ViewKey(state,v,view,false);v.custom_lock=3;
+  Check(before!=ViewKey(state,v,view,false), "binding edits refresh the visible guide immediately");
+}
+
 void TestImage() {
+  // A mixed-case help sentence must render its letters, not just punctuation.
+  Pixels lower(1024 * 32, 0), upper(1024 * 32, 0);
+  DrawString(lower, 1024, 32, "click right stick for visors/map - hold to reset height", 0, 0, 2, 0xffffffffu);
+  DrawString(upper, 1024, 32, "CLICK RIGHT STICK FOR VISORS/MAP - HOLD TO RESET HEIGHT", 0, 0, 2, 0xffffffffu);
+  Check(lower == upper && lower[2] != 0, "sentence-case help renders all letters");
+
   const State state{};
   const PortVrSettings settings{};
   const Pixels pixels = BuildPixels(state, settings, View{}, false);
@@ -132,6 +166,25 @@ void TestImage() {
     lime = At(pixels, x, 175) == 0xFF40F0E0u;
   }
   Check(lime, "layout help line");
+  bool grappleText = false;
+  for (int y = 466; y < 480; ++y)
+    for (int x = 80; x < 950; ++x)
+      grappleText |= At(pixels, x, y) == 0xFF40F0E0u;
+  Check(grappleText, "grapple instructions are visible below the controls");
+  if (const char* preview = std::getenv("MP_VR_MENU_PREVIEW")) {
+    FILE* file = std::fopen(preview, "wb");
+    Check(file != nullptr, "open menu preview");
+    std::fprintf(file, "P6\n%d %d\n255\n", kWidth, kMenuHeight);
+    for (int y = 0; y < kMenuHeight; ++y)
+      for (int x = 0; x < kWidth; ++x) {
+        const auto color = At(pixels,x,y);
+        std::fputc(color & 255, file);
+        std::fputc((color >> 8) & 255, file);
+        std::fputc((color >> 16) & 255, file);
+      }
+    std::fclose(file);
+  }
+
   // The sprite strip: nothing between the canvas and it, the laser block and the dot.
   Check(At(pixels, 1, 515) == 0u, "gap below the canvas");
   Check(At(pixels, kLaserRect.x, kLaserRect.y) == kPointerColor &&
@@ -1118,6 +1171,7 @@ int main() {
           Near(settings.model_offset_x,.123f), "offhand reset preserves cannon calibration");
   }
   TestLiveSettings();
+  TestActiveLayout();
   TestImage();
   TestRows();
   TestClicks();

@@ -150,6 +150,8 @@ bool VrFloatingHud() noexcept;
 void VrNoteGameMenu(bool open) noexcept;
 // The note, for the frame's game mode (main.cpp: Paused).
 bool VrGameMenuOpen() noexcept;
+// Changes on both entry and exit, including when simulation updates are paused.
+unsigned VrGameMenuGeneration() noexcept;
 // The noted menu is shown in the immersive view: the headset runs and the
 // policy would show a Paused frame immersively (vr_game_menu_screen_enabled
 // off). The world then keeps being drawn under the pause blur, as for a box.

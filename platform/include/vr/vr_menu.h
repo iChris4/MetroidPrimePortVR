@@ -79,6 +79,8 @@ inline constexpr uint32_t kPointerColor = 0xE080D8FFu;
 using Pixels = std::vector<uint32_t>;
 
 inline std::array<uint8_t, 7> Glyph(char ch) {
+    // The bitmap alphabet is uppercase; accept ordinary sentence-case help too.
+    if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
     switch (ch) {
     case 'A': return {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
     case 'B': return {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E};
@@ -119,6 +121,7 @@ inline std::array<uint8_t, 7> Glyph(char ch) {
     case '.': return {0, 0, 0, 0, 0, 0x0C, 0x0C};
     case '-': return {0, 0, 0, 0x1F, 0, 0, 0};
     case '+': return {0, 0x04, 0x04, 0x1F, 0x04, 0x04, 0};
+    case ':': return {0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00};
     case '/': return {0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10};
     default: return {};
     }
@@ -1175,43 +1178,86 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
 
 // --- Drawing ---
 
-inline void DrawLayoutTextPage(Pixels& pixels) {
-    constexpr int width = kWidth;
-    constexpr int height = kMenuHeight;
-    constexpr uint32_t title_color = 0xFFFFE6B8u;
-    constexpr uint32_t body_color = 0xFFD8C0A0u;
-    constexpr uint32_t accent_color = 0xFF40F0E0u;
-    constexpr uint32_t row_color = 0x50201810u;
-    constexpr uint32_t rule_color = 0x80FFB030u;
-
-    constexpr const char* title = "CONTROLLER LAYOUT";
-    DrawString(pixels, width, height, title, (width - TextWidth(title, 3)) / 2, 124, 3, title_color);
-
-    constexpr const char* visor_help = "TAP R STICK: VISORS/MAP/PAUSE - HOLD 1S: SET HEIGHT";
-    DrawString(pixels, width, height, visor_help, (width - TextWidth(visor_help, 2)) / 2, 174, 2, accent_color);
-
-    constexpr int left_x = 72;
-    constexpr int right_x = 570;
-    constexpr int heading_y = 220;
-    DrawString(pixels, width, height, "LEFT HAND", left_x, heading_y, 2, title_color);
-    DrawString(pixels, width, height, "RIGHT HAND", right_x, heading_y, 2, title_color);
-    FillRect(pixels, width, height, left_x, heading_y + 24, 360, 3, rule_color);
-    FillRect(pixels, width, height, right_x, heading_y + 24, 360, 3, rule_color);
-
-    constexpr std::array<const char*, 6> left_rows = {
-        "LEFT STICK - MOVE",          "Y BUTTON - START/PAUSE", "X BUTTON - MORPH BALL",
-        "LEFT STICK CLICK - VR SETTINGS", "LEFT GRIP - HOLD CANNON",    "L TRIGGER - LOCK ON"};
-    constexpr std::array<const char*, 6> right_rows = {
-        "RIGHT STICK - LOOK/JUMP",        "B BUTTON - BEAM SELECT", "A BUTTON - SELECT",
-        "R CLICK - TAP PANEL / HOLD 1S", "RIGHT GRIP - MISSILES", "RIGHT TRIGGER - SHOOT"};
-    for (int i = 0; i < 6; ++i) {
-        const int y = 262 + i * 34;
-        FillRect(pixels, width, height, left_x - 14, y - 8, 398, 26, row_color);
-        FillRect(pixels, width, height, right_x - 14, y - 8, 398, 26, row_color);
-        FillRect(pixels, width, height, left_x - 14, y - 8, 5, 26, rule_color);
-        FillRect(pixels, width, height, right_x - 14, y - 8, 5, 26, rule_color);
-        DrawString(pixels, width, height, left_rows[static_cast<size_t>(i)], left_x, y, 2, body_color);
-        DrawString(pixels, width, height, right_rows[static_cast<size_t>(i)], right_x, y, 2, body_color);
+// Physical inputs are already stored per hand; custom bindings must never be
+// mirrored again when the cannon's handedness changes.
+inline std::string LayoutInput(int binding, int profile = 5) {
+    if (binding < 1 || binding > 36) return "UNASSIGNED";
+    if (binding > 32) return binding == 33 ? "R X" : binding == 34 ? "R Y" :
+                            binding == 35 ? "L EXTRA 3" : "L EXTRA 4";
+    const bool left = binding <= 16;
+    const int part = (binding - 1) % 16;
+    const char* names[] = {"PRIMARY", "SECONDARY", "TRIGGER", "GRIP", "STICK CLICK", "MENU",
+        "TOUCHPAD", "STICK UP", "STICK DOWN", "STICK LEFT", "STICK RIGHT",
+        "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "SHOULDER"};
+    std::string name = names[part];
+    if (part < 2) {
+        if (profile == 0) name = part == 0 ? (left ? "X" : "A") : (left ? "Y" : "B");
+        else if (profile == 1) name = part == 0 ? "A" : "B";
+        else if (profile == 3) name = part == 0 ? (left ? "SQUARE" : "CROSS") : (left ? "TRIANGLE" : "CIRCLE");
+        else if (profile == 4 && left) name = part == 0 ? "D-PAD DOWN" : "D-PAD UP";
+    }
+    if (profile == 2 && part == 4) name = "TRACKPAD CLICK";
+    return std::string(left ? "L " : "R ") + name;
+}
+inline std::array<std::string,16> LayoutLines(const PortVrSettings& v) {
+    const bool custom = v.custom_layout_enabled;
+    const int weapon = v.use_right_hand ? 16 : 0, off = v.use_right_hand ? 0 : 16;
+    const int profile = custom ? v.custom_label_profile : 5;
+    const auto input = [&](int binding) { return LayoutInput(binding,profile); };
+    const auto mapped = [&](int configured,int standard) { return input(custom ? configured : standard); };
+    const bool moveRight = custom ? v.custom_move_hand == 1 : v.directional_movement_use_right_stick;
+    const bool lookRight = custom ? v.custom_look_hand == 1 : !v.directional_movement_use_right_stick;
+    std::string jump = custom ? input(v.custom_jump) : input((lookRight ? 16 : 0)+8);
+    if (custom && v.custom_jump_extra) jump += "/" + input(v.custom_jump_extra);
+    if (!custom && v.combat_jump_use_primary_button) jump += "/" + input(weapon+1);
+    std::string menu = mapped(v.custom_menu,5);
+    if (custom ? v.custom_menu_long_press : v.vr_menu_hold_left_stick)
+        menu += Format(" HOLD %.2fS",custom ? v.custom_menu_hold_seconds : float(kLongPressSeconds));
+    if (!custom && v.vr_menu_requires_head_zone) menu += " NEAR HEAD";
+    return {std::string("MOVE: ")+(moveRight ? "R STICK" : "L STICK"),
+        "JUMP: "+jump, "MORPH: "+mapped(v.custom_morph,off+1),
+        "PAUSE: "+mapped(v.custom_pause,off+2), "VR MENU: "+menu,
+        "HOLD CANNON: "+input(off+4), "LOCK/GRAPPLE: "+mapped(v.custom_lock,off+3),
+        "MAP: "+mapped(v.custom_map,0),
+        std::string("LOOK/TURN: ")+(lookRight ? "R STICK" : "L STICK"),
+        "BEAM SELECT: "+mapped(v.custom_beam,weapon+2),
+        "SHOOT: "+mapped(v.custom_shoot,weapon+3),
+        "MISSILES: "+mapped(v.custom_missile,v.grip_inputs_enabled ? weapon+4 : 0),
+        "SELECT: "+mapped(v.custom_confirm,17), "BACK: "+mapped(v.custom_back,18),
+        "PANEL/HEIGHT: "+mapped(v.custom_height,21), "MAP MARK: "+mapped(v.custom_map_mark,1)};
+}
+inline std::array<std::string,3> LayoutHelp(const PortVrSettings& v) {
+    auto panel = LayoutInput(v.custom_layout_enabled ? v.custom_height : 21,
+                                  v.custom_layout_enabled ? v.custom_label_profile : 5);
+    if ((v.custom_layout_enabled ? v.custom_height : 21) == 0)
+        return {"PANEL/HEIGHT: UNASSIGNED - ASSIGN IN CUSTOM CONTROLS",
+                "GRAPPLE: AIM OFFHAND AT A GRAPPLE POINT AND HOLD LOCK-ON.",
+                ""};
+    if (panel.size() >= 6 && panel.compare(panel.size()-6,6," CLICK")==0)
+        panel.resize(panel.size()-6);
+    return {"CLICK "+panel+" FOR VISORS/MAP - HOLD TO RESET HEIGHT",
+            "GRAPPLE: AIM OFFHAND AT A GRAPPLE POINT AND HOLD LOCK-ON.",
+            ""};
+}
+inline void DrawLayoutTextPage(Pixels& pixels, const PortVrSettings& v) {
+    constexpr int width=kWidth, height=kMenuHeight;
+    constexpr uint32_t title_color=0xFFFFE6B8u,body_color=0xFFD8C0A0u,accent_color=0xFF40F0E0u;
+    const char* title=v.custom_layout_enabled ? "YOUR CUSTOM CONTROLS" : "YOUR CURRENT CONTROLS";
+    DrawString(pixels,width,height,title,(width-TextWidth(title,3))/2,124,3,title_color);
+    const auto help=LayoutHelp(v);
+    for (int i=0;i<3;++i) {
+        const int y=i==0 ? 174 : i==1 ? 466 : 486;
+        const int scale=TextWidth(help[i].c_str(),2)<=width-32 ? 2 : 1;
+        DrawString(pixels,width,height,help[i].c_str(),(width-TextWidth(help[i].c_str(),scale))/2,y,scale,
+                   i==2 ? body_color : accent_color);
+    }
+    const auto lines=LayoutLines(v);
+    for(int i=0;i<16;++i) {
+        const int x=i<8 ? 72 : 570,y=220+(i%8)*29;
+        FillRect(pixels,width,height,x-14,y-5,398,24,0x50201810u);
+        FillRect(pixels,width,height,x-14,y-5,5,24,0x80FFB030u);
+        const int scale=TextWidth(lines[i].c_str(),2)<=380 ? 2 : 1;
+        DrawString(pixels,width,height,lines[i].c_str(),x,y,scale,body_color);
     }
 }
 
@@ -1273,7 +1319,7 @@ inline Pixels BuildPixels(const State& s, const PortVrSettings& v, const View& v
     }
 
     if (s.tab == kLayoutTab) {
-        DrawLayoutTextPage(pixels);
+        DrawLayoutTextPage(pixels, v);
     } else {
         draw_button("SAVE SETTINGS", 52, 108, 220);
         draw_button(s.reset_confirm == kResetAll ? "ARE YOU SURE?" : "RESET ALL", 300, 108, 220);
@@ -1336,6 +1382,10 @@ inline std::string ViewKey(const State& s, const PortVrSettings& v, const View& 
     key += FpsText(view);
     if (s.tab == kDebugTab) {
         key += DebugHeadline(view, DebugPageAt(view, Page(s, view)));
+    }
+    if (s.tab == kLayoutTab) {
+        for (const auto& line : LayoutLines(v)) { key += '|'; key += line; }
+        for (const auto& line : LayoutHelp(v)) { key += '|'; key += line; }
     }
     if (s.tab != kLayoutTab) {
         key += '|';

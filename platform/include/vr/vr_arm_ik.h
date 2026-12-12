@@ -167,6 +167,18 @@ struct HandTurnCue {
 // Primoid CPlayerGun::PortVrUpdateBody, vrikFollowHead path. Head direction
 // is pitch-compensated with the head-up vector; torso turning has its original
 // 20-degree trigger zone, 180 deg/s speed and two-degree completion tolerance.
+// A menu can open and close without a single arm simulation update. Remember
+// its transition generation as well as explicitly hidden Morph Ball frames.
+struct ShoulderContinuity {
+  bool pending = true;
+  unsigned menuGeneration = 0;
+  void NoteMenu(unsigned generation) {
+    if (generation != menuGeneration) pending = true;
+    menuGeneration = generation;
+  }
+  void Suspend() { pending = true; }
+  bool Resume() { const bool result = pending; pending = false; return result; }
+};
 struct Heading {
   Vec forward{0, 1, 0};
   double offset = 0;
@@ -226,11 +238,18 @@ inline Vec ElbowPole(Vec forward, double side) {
 inline Vec VisibleForearmElbow(Vec shoulder, Vec wrist, Vec previousDirection, double length) {
   return wrist - Unit(wrist - shoulder, Unit(previousDirection)) * length;
 }
-// Add reach only beyond the authored arm length, through the hidden upper arm.
-// Keep the visible glove/forearm rigid and cap the allowance at 15% of total reach.
-inline double ExtraReach(Vec shoulder, Vec wrist, double upper, double forearm) {
+// Fit both segments to the tracked reach, retaining a small natural elbow bend.
+// Ease shortening, but permit immediate extension when needed to keep the wrist
+// on the controller. Limits prevent a folded pose from collapsing the arm.
+inline double FlexibleScale(Vec shoulder, Vec wrist, double upper, double forearm,
+                            double previous, double dt) {
   const double total = std::max(upper + forearm, 1e-5);
-  return std::clamp(Length(wrist - shoulder) / .999 - total, 0., total * .15);
+  const double reach = Length(wrist - shoulder) / total;
+  const double wanted = std::clamp(reach / .95, .85, 1.15);
+  const double blend = 1. - std::exp(-std::clamp(dt, 0., .1) / .12);
+  const double eased = std::clamp(previous, .85, 1.15) +
+                       (wanted - std::clamp(previous, .85, 1.15)) * blend;
+  return std::clamp(std::max(eased, reach / .999), .85, 1.15);
 }
 struct Pose {
   Vec shoulder, elbow, wrist;

@@ -15,14 +15,46 @@ static void CheckAt(bool value, int line) {
 int main(int argc, char** argv) {
   using namespace PortVr::ArmIK;
   {
+    ShoulderContinuity continuity;
+    Check(continuity.Resume());
+    Check(!continuity.Resume());
+    continuity.NoteMenu(2); // opened and closed while simulation was paused
+    Check(continuity.Resume());
+    Check(!continuity.Resume());
+    continuity.Suspend(); // Morph Ball, cutscene, or cinema view
+    Check(continuity.Resume());
+    continuity.NoteMenu(2);
+    Check(!continuity.Resume());
+    Heading heading;
+    const Vec forward{0,1,0}, turned{1,0,0};
+    heading.Update(forward,{0,0,1},forward,true,1./60.,0.);
+    heading.Update(turned,{0,0,1},forward,true,1./60.,0.);
+    Check(Dot(heading.forward,forward)>.999); // ordinary head-only look stays put
+    heading = {}; // re-anchor once on return
+    heading.Update(turned,{0,0,1},forward,true,1./60.,0.);
+    Check(Dot(heading.forward,turned)>.999);
+    heading.Update(forward,{0,0,1},forward,true,1./60.,0.);
+    Check(Dot(heading.forward,turned)>.999); // then resume hand-guided following
+  }
+
+  {
     const Vec shoulder{0,0,0};
-    Check(ExtraReach(shoulder,{0,.8,0},.5,.5)==0.);
-    const auto added=ExtraReach(shoulder,{0,1.1,0},.5,.5);
-    const auto reached=Solve(shoulder,{0,1.1,0},{1,0,0},.5+added,.5);
-    Check(Length(reached.wrist-Vec{0,1.1,0})<1.e-7);
-    Check(std::abs(reached.forearmLength-.5)<1.e-9);
-    Check(std::abs(Length(reached.wrist-reached.elbow)-.5)<1.e-8);
-    Check(std::abs(ExtraReach(shoulder,{0,5,0},.5,.5)-.15)<1.e-9);
+    double scale=1.;
+    for(int i=0;i<120;++i) scale=FlexibleScale(shoulder,{0,.6,0},.5,.5,scale,1./60.);
+    Check(std::abs(scale-.85)<1e-6);
+    auto shortArm=Solve(shoulder,{0,.6,0},{1,0,0},.5*scale,.5*scale);
+    auto native=Solve(shoulder,{0,.6,0},{1,0,0},.5,.5);
+    Check(std::abs(shortArm.elbow.x)<std::abs(native.elbow.x));
+    Check(Length(shortArm.wrist-Vec{0,.6,0})<1e-7);
+    scale=FlexibleScale(shoulder,{0,1.1,0},.5,.5,.85,1./60.);
+    auto extended=Solve(shoulder,{0,1.1,0},{1,0,0},.5*scale,.5*scale);
+    Check(Length(extended.wrist-Vec{0,1.1,0})<1e-7);
+    Check(std::abs(extended.upperLength-extended.forearmLength)<1e-9);
+    Check(FlexibleScale(shoulder,{0,5,0},.5,.5,1.,1./60.)==1.15);
+    Check(FlexibleScale(shoulder,{0,.2,0},.5,.5,1.,1./60.)>.85);
+    const auto left=FlexibleScale({-.2,0,0},{-.4,.5,0},.5,.5,1.,1./60.);
+    const auto right=FlexibleScale({.2,0,0},{.4,.5,0},.5,.5,1.,1./60.);
+    Check(left==right);
   }
   {
     Check(PortVr::CannonGripDistance({0.f,.5f,0.f},{0.f,0.f,0.f},{0.f,1.f,0.f})==0.f);

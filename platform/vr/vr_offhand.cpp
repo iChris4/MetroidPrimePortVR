@@ -57,6 +57,7 @@ struct OffhandArm::Impl {
   int supportBeam=-1;
   CannonGrip cannonGrip;
   float supportBlend=0.f;
+  float armLengthScale=1.f;
   int suit = -1;
   bool visible = false;
   bool mirrored = false;
@@ -64,6 +65,7 @@ struct OffhandArm::Impl {
   CTransform4f transform = CTransform4f::Identity();
   CTransform4f simulationView = CTransform4f::Identity();
   ArmIK::Heading shoulderHeading;
+  ArmIK::ShoulderContinuity shoulderContinuity;
   ArmIK::HandTurnCue handTurnCue;
   ArmIK::BodyReference bodyReference;
   OffhandTrace trace;
@@ -279,7 +281,15 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   const CPlayer& player = *mgr.GetPlayer();
   s.trace.Enable(settings.offhand_diagnostics);
   const auto tick = mgr.GetUpdateFrameIndex();
+  s.shoulderContinuity.NoteMenu(VrGameMenuGeneration());
+  if (s.shoulderContinuity.pending) {
+    s.cannonGrip.Update(false,true,0.f);
+    s.supportBlend=0.f;
+  }
   const auto traceStatus = [&](const char* reason) {
+    const std::string status(reason);
+    if (status=="morph_ball" || status=="cinematic" || status=="game_menu" ||
+        status=="not_immersive" || status=="arm_disabled") s.shoulderContinuity.Suspend();
     if (std::string(reason) != "active") {
       s.handTurnCue.Reset();
       s.cannonGrip.Update(false,true,0.f);
@@ -301,6 +311,10 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   }
   if (!VrImmersive() && !TestHand()) {
     traceStatus("not_immersive");
+    return;
+  }
+  if (VrGameMenuOpen() || mgr.GetGameState()!=CStateManager::kGS_Running) {
+    traceStatus("game_menu");
     return;
   }
   if (mgr.GetCameraManager()->IsInCinematicCamera()) {
@@ -614,6 +628,15 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     headTracked = true;
   }
 #endif
+  if (s.shoulderContinuity.Resume()) {
+    // Hidden modes may change both physical facing and the game's camera base.
+    // Seed once from the current upright view; never carry their old turn cue,
+    // cannon latch or torso offset into the first visible arm frame.
+    s.shoulderHeading = {};
+    s.handTurnCue.Reset();
+    s.cannonGrip.Update(false,true,0.f);
+    s.supportBlend=0.f;
+  }
   const auto headingBefore = s.shoulderHeading;
   const CVector3f bodyForward = player.GetTransform().GetForward();
   CVector3f torsoGaze = gaze, torsoUp = headUp;
@@ -700,12 +723,15 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
 #ifdef MP_ENABLE_SMOKE_DRIVER
   if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_REACH")) {
     const auto direction = (wristWorld - shoulderWorld).AsNormalized();
-    wristWorld = shoulderWorld + direction * float((upperLength + foreLength) * 1.1);
+    wristWorld = shoulderWorld + direction * float((upperLength + foreLength) *
+        (port::EnvFlag("MP_SMOKE_OFFHAND_SHORT_REACH") ? .7 : 1.1));
   }
 #endif
-  const double reachExtension = ArmIK::ExtraReach(vec(shoulderWorld), vec(wristWorld), upperLength, foreLength);
-  const auto solved =
-      ArmIK::Solve(vec(shoulderWorld), vec(wristWorld), vec(pole), upperLength + reachExtension, foreLength);
+  s.armLengthScale = float(ArmIK::FlexibleScale(vec(shoulderWorld),vec(wristWorld),
+                                               upperLength,foreLength,s.armLengthScale,dt));
+  const double reachExtension = upperLength * (s.armLengthScale - 1.f);
+  const auto solved = ArmIK::Solve(vec(shoulderWorld),vec(wristWorld),vec(pole),
+                                  upperLength*s.armLengthScale,foreLength*s.armLengthScale);
   CTransform4f root = body;
   if (s.mirrored)
     root = root * CTransform4f::Scale(-1.f, 1.f, 1.f);
@@ -730,9 +756,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
           .BuildNormalized();
   pb.Insert(shoulderBone, upperRotation);
   pb.Insert(elbowBone, upperRotation.BuildInverted() * forearmRotation);
-  // Lengthen only the hidden shoulder-to-elbow section when a longer reach is
-  // needed. Forearm geometry, wrist offsets and hand proportions stay native.
-  pb.Insert(elbowBone, upperRest * float((upperLength + reachExtension) / upperLength));
+  // Both bone lengths follow reach; the hand/finger skeleton stays unscaled.
+  pb.Insert(elbowBone, upperRest * s.armLengthScale);
+  pb.Insert(wrist, forearmRest * s.armLengthScale);
   // The wrist, rather than the whole arm, follows the controller's rotation.
   const CTransform4f basis(-1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 0.f, 0.f);
   const CTransform4f modelRotation =
@@ -831,7 +857,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
           .String("primoid_hand_gated")
           .Key("reach_clamp_metres")
           .Number(ArmIK::Length(solved.wrist - vec(wristWorld)) / units);
-      j.Key("native_arm_proportions")
+      j.Key("authored_arm_lengths")
           .Bool(reachExtension < 1.e-7)
           .Key("hidden_upper_arm_extension_metres")
           .Number(reachExtension / units)
@@ -951,7 +977,8 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
   const CVector3f wristModel = presented.GetOffset(state->wristBone);
   const CVector3f forearmRest = layout.GetReferenceStanceOffset(state->wristBone) -
                                 layout.GetReferenceStanceOffset(state->elbowBone);
-  const CVector3f oldForearm = presented.GetRotation(state->elbowBone) * forearmRest;
+  const CVector3f oldForearm = presented.GetRotation(state->elbowBone) *
+                             (forearmRest * state->armLengthScale);
   const auto vec = [](const CVector3f& v) { return ArmIK::Vec{v.GetX(), v.GetY(), v.GetZ()}; };
   const auto aimed = ArmIK::VisibleForearmElbow(vec(shoulderModel), vec(wristModel),
                                                 vec(oldForearm), oldForearm.Magnitude());
@@ -961,6 +988,14 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
                                 CVector3f(float(arc.v.x), float(arc.v.y), float(arc.v.z)));
   const CMatrix3f forearmRotation =
       aimRotation.BuildTransform() * presented.GetRotation(state->elbowBone);
+  // Stretch only along the forearm axis: armour width and hand size stay put.
+  const CVector3f lengthAxis = forearmRest.AsNormalized();
+  const auto stretch = [&](const CVector3f& v) {
+    return v + lengthAxis * ((state->armLengthScale-1.f)*CVector3f::Dot(lengthAxis,v));
+  };
+  const CMatrix3f forearmStretch = CTransform4f::FromColumns(
+      stretch(CVector3f(1.f,0.f,0.f)),stretch(CVector3f(0.f,1.f,0.f)),
+      stretch(CVector3f(0.f,0.f,1.f)),CVector3f::Zero()).BuildMatrix3f();
   const CVector3f visibleElbowWorld = state->transform * (visibleElbowModel * kOffhandModelScale);
   const CVector3f wrist = modelPoint(state->wristBone);
   const CVector3f axis = wrist - visibleElbowWorld;
@@ -978,7 +1013,7 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
     if (bone == state->shoulderBone)
       visiblePose.Insert(bone, CMatrix3f::Scale(1e-4f), visibleElbowModel);
     else if (bone == state->elbowBone)
-      visiblePose.Insert(bone, forearmRotation, visibleElbowModel);
+      visiblePose.Insert(bone, forearmRotation * forearmStretch, visibleElbowModel);
     else
       visiblePose.Insert(bone, presented.GetRotation(bone), presented.GetOffset(bone));
   }
