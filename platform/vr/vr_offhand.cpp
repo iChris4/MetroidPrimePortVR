@@ -53,6 +53,9 @@ namespace PortVr {
 // Uniformly shrink the original 2x first-person mesh to 85 percent. Use the
 // same scale for rendering, IK lengths, root placement and diagnostics.
 constexpr float kOffhandModelScale = 2.f * .85f;
+// The native first-person upper arm measures ~37.4 cm at normal world scale.
+// Fit that hidden segment to ~31.8 cm without shrinking the hand or forearm.
+constexpr float kUpperArmLengthScale = .85f;
 struct OffhandArm::Impl {
   std::unique_ptr< CModelData > model;
   std::unique_ptr<CModelData> supportModel;
@@ -60,12 +63,15 @@ struct OffhandArm::Impl {
   CannonGrip cannonGrip;
   float supportBlend=0.f;
   float armLengthScale=1.f;
+  float forearmTwist=0.f;
   int suit = -1;
   bool visible = false;
   bool mirrored = false;
   float squeeze = 0.f, trigger = 0.f, thumb = 0.f;
   CTransform4f transform = CTransform4f::Identity();
   CTransform4f simulationView = CTransform4f::Identity();
+  CVector3f headInView = CVector3f::Zero();
+  unsigned lastPlacementLogTick = 0;
   struct PresentedBone {
     CTransform4f previous=CTransform4f::Identity(),current=CTransform4f::Identity();
     bool present=false;
@@ -74,6 +80,8 @@ struct OffhandArm::Impl {
   unsigned poseGeneration=0;
   bool poseHistoryValid=false;
   float previousArmLengthScale=1.f;
+  ArmIK::ShoulderChain shoulderChain;
+  ArmIK::AnatomicalBend anatomicalBend;
   ArmIK::Heading shoulderHeading;
   ArmIK::ShoulderContinuity shoulderContinuity;
   ArmIK::HandTurnCue handTurnCue;
@@ -139,6 +147,14 @@ ArmIK::BodyReference NativeBodyReference(int suit) {
       continue;
     reference.eye = vec(layout->GetReferenceStanceOffset(eye));
     reference.shoulder = vec(layout->GetReferenceStanceOffset(shoulder));
+    auto headBone=layout->GetSegIdFromString(rstl::string_l("Head_1"));
+    if (!layout->ContainsSegment(headBone)) headBone=eye;
+    const auto neckBone=layout->GetOriginalParent(headBone);
+    if (layout->ContainsSegment(neckBone)) {
+      reference.neck=vec(layout->GetReferenceStanceOffset(neckBone));
+      const double lever=ArmIK::Length(reference.eye-reference.neck);
+      reference.hasNeck=lever>.02 && lever<.5;
+    }
     auto hips = layout->GetSegIdFromString(rstl::string_l("Pelvis"));
     if (!layout->ContainsSegment(hips)) {
       for (const auto& bone : layout->GetBodyPartSegIds()) {
@@ -399,6 +415,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     s.poseGeneration=0;
     s.poseHistoryValid=false;
     s.presentedBones={};
+    s.shoulderChain.Reset();
+    s.anatomicalBend.Reset();
+    s.forearmTwist=0.f;
     s.bodyReference = NativeBodyReference(suit);
     const auto& character = s.model->AnimationData()->GetCharacterInfo();
     PortLog::Write("[vr] native off-hand arm loaded (suit %d, character %s, model %08x); visual only\n",
@@ -477,8 +496,13 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   const auto* gun=player.GetPlayerGun();
   CTransform4f supportTarget=CTransform4f::Identity();
   bool supportReady=gun && supportPose.ContainsDataFor(wrist);
-  if (supportReady) supportTarget=gun->PortCannonSupportFrame(mgr)*
-      CTransform4f(supportPose.GetRotation(wrist),supportPose.GetOffset(wrist)*1.8f);
+  if (supportReady) {
+    supportTarget=gun->PortCannonSupportFrame(mgr)*
+        CTransform4f(supportPose.GetRotation(wrist),supportPose.GetOffset(wrist)*1.8f);
+    // The cannon mount includes render shake. Solve the arm in unshaken
+    // tracking space, then apply that same offset to the whole final pose.
+    supportTarget.AddTranslation(-mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr));
+  }
   const float side=settings.use_right_hand?1.f:-1.f;
   CVector3f physicalWrist=grip.GetTranslation()+
       (grip.GetRight()*(settings.offhand_offset_x*side)+grip.GetUp()*settings.offhand_offset_z+
@@ -613,6 +637,17 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   const CTransform4f camera = mgr.GetCameraManager()->GetSimulationCameraTransform(mgr);
   CVector3f head = player.GetEyePosition(), gaze = camera.GetForward(), headUp(0.f, 0.f, 1.f);
   bool headTracked = VrHeadGaze(camera, head, gaze, &headUp);
+  if (!TestHand() && snapshot.runtime_active && snapshot.head_pose.valid) {
+    // The arm's controller uses VrTrackingToWorldTransform's base after
+    // consumed room-scale movement. VrHeadGaze(camera) uses the unconsumed
+    // render base, so its position cannot anchor this IK: physical walking
+    // would separate the head/shoulder from the hand by that movement again.
+    // Use the same input snapshot and positional conversion as the hand;
+    // keep the head-gaze orientation for neck and torso articulation.
+    const auto& position=snapshot.head_pose.position;
+    head=VrTrackingToWorldTransform(player,camera)*
+        CVector3f(position[0],position[1],position[2]);
+  }
 #ifdef MP_ENABLE_SMOKE_DRIVER
   CVector3f sweepExpected = camera.GetForward();
   if (TestHand() && port::EnvFlag("MP_SMOKE_SHOULDER_SWEEP")) {
@@ -648,6 +683,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     // Seed once from the current upright view; never carry their old turn cue,
     // cannon latch or torso offset into the first visible arm frame.
     s.shoulderHeading = {};
+    s.shoulderChain.Reset();
+    s.anatomicalBend.Reset();
+    s.forearmTwist=0.f;
     s.handTurnCue.Reset();
     s.cannonGrip.Update(false,true,0.f);
     s.supportBlend=0.f;
@@ -698,6 +736,9 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   const CTransform4f body =
       CTransform4f::LookAt(CVector3f::Zero(), forward, CVector3f(0.f, 0.f, 1.f));
   if (s.mirrored != !settings.use_right_hand) {
+    s.shoulderChain.Reset();
+    s.anatomicalBend.Reset();
+    s.forearmTwist=0.f;
     s.poseGeneration=0;
     s.poseHistoryValid=false;
   }
@@ -710,21 +751,62 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
                                       units, settings.offhand_shoulder_up);
   auto referenceShoulder = anchor, referenceCollar = anchor;
   if (s.bodyReference.valid) {
-    const auto placement = ArmIK::PlaceShoulder(
+    auto placement = ArmIK::PlaceShoulder(
         {head.GetX(), head.GetY(), head.GetZ()}, {forward.GetX(), forward.GetY(), forward.GetZ()},
         s.bodyReference, units, s.mirrored, settings.offhand_shoulder_up,
         player.GetBoundingBox().GetMinPoint().GetZ());
     referenceShoulder = placement.shoulder;
     referenceCollar = placement.collar;
-    anchor = s.bodyReference.hasCollar
-                 ? ArmIK::FollowCollar(placement.collar, placement.shoulder,
-                                       {wristWorld.GetX(), wristWorld.GetY(), wristWorld.GetZ()})
-                 : placement.shoulder;
+    const auto vec = [](const CVector3f& v) { return ArmIK::Vec{v.GetX(),v.GetY(),v.GetZ()}; };
+    placement=s.shoulderChain.Update(placement,s.bodyReference,vec(forward),vec(gaze),
+        ArmIK::HandTurnCue::Wrap(headYaw-playerYaw-s.shoulderHeading.offset),
+        vec(wristWorld),handSide,units,dt);
+    anchor=placement.shoulder;
   }
+  anchor=ArmIK::HeadBoundShoulder({head.GetX(),head.GetY(),head.GetZ()},
+      referenceShoulder,anchor,units);
   const CVector3f shoulderWorld(float(anchor.x), float(anchor.y), float(anchor.z));
-  const auto elbowPole =
-      ArmIK::ElbowPole({forward.GetX(), forward.GetY(), forward.GetZ()}, handSide);
-  const CVector3f pole(float(elbowPole.x), float(elbowPole.y), float(elbowPole.z));
+  const CTransform4f basis(-1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 0.f, 0.f);
+  const CTransform4f modelRotation =
+      CTransform4f::RotateZ(CRelAngle::FromDegrees(settings.offhand_yaw)) *
+      CTransform4f::RotateX(CRelAngle::FromDegrees(settings.offhand_pitch)) *
+      CTransform4f::RotateY(CRelAngle::FromDegrees(settings.offhand_roll));
+  CTransform4f handOrientation = grip.GetRotation() * basis * modelRotation;
+  if (s.mirrored)
+    handOrientation = handOrientation * CTransform4f::Scale(-1.f, 1.f, 1.f);
+  if (s.supportBlend>.001f) {
+    auto normal=handOrientation, target=supportTarget.GetRotation();
+    // Remove the matching reflection before quaternion interpolation, then put
+    // it back. Both the native support pose and tracked pose follow handedness.
+    const auto reflection=CTransform4f::Scale(-1.f,1.f,1.f);
+    if (s.mirrored) { normal=normal*reflection; target=target*reflection; }
+    handOrientation=CQuaternion::Slerp(CQuaternion::FromMatrix(normal),
+        CQuaternion::FromMatrix(target),s.supportBlend).BuildTransform4f();
+    if (s.mirrored) handOrientation=handOrientation*reflection;
+  }
+  // Read anatomical axes from this suit's native bind skeleton, then apply
+  // the same calibration/reflection/support blend as the visible hand. Raw
+  // OpenXR grip axes differ from Samus's palm, especially with 180-degree yaw.
+  const auto bindAxis = [&](const char* name, const CVector3f& fallback) {
+    const auto bone = layout.GetSegIdFromString(rstl::string(name));
+    if (!layout.ContainsSegment(bone)) return fallback;
+    const auto delta = layout.GetReferenceStanceOffset(bone) -
+                       layout.GetReferenceStanceOffset(wrist);
+    return delta.CanBeNormalized() ? delta.AsNormalized() : fallback;
+  };
+  const auto palmBind=bindAxis("L_middle_1",CVector3f(0.f,1.f,0.f));
+  const auto thumbBind=bindAxis("L_thumb_1",CVector3f(-1.f,0.f,0.f));
+  auto acrossPalm=thumbBind-palmBind*CVector3f::Dot(thumbBind,palmBind);
+  if (!acrossPalm.CanBeNormalized()) acrossPalm=CVector3f(-1.f,0.f,0.f);
+  else acrossPalm.Normalize();
+  const auto palm=handOrientation.Rotate(palmBind);
+  const auto thumbAxis=handOrientation.Rotate(acrossPalm);
+  const auto elbowPole = s.anatomicalBend.Update(
+      {forward.GetX(),forward.GetY(),forward.GetZ()},handSide,
+      {wristWorld.GetX()-anchor.x,wristWorld.GetY()-anchor.y,wristWorld.GetZ()-anchor.z},
+      {palm.GetX(),palm.GetY(),palm.GetZ()},
+      {thumbAxis.GetX(),thumbAxis.GetY(),thumbAxis.GetZ()},dt);
+  const CVector3f pole(float(elbowPole.x),float(elbowPole.y),float(elbowPole.z));
   const CVector3f shoulderRest = layout.GetReferenceStanceOffset(shoulderBone);
   const CVector3f elbowRest = layout.GetReferenceStanceOffset(elbowBone);
   const CVector3f wristRest = layout.GetReferenceStanceOffset(wrist);
@@ -737,7 +819,7 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   // Primoid VrArmIk measures lengths from the mesh it actually poses. The
   // cutscene skeleton supplies the shoulder anchor only: copying its shorter
   // arm lengths into this first-person skin telescopes the rigid armour shells.
-  const double upperLength = upperRest.Magnitude() * kOffhandModelScale;
+  const double upperLength = upperRest.Magnitude() * kOffhandModelScale * kUpperArmLengthScale;
   const double foreLength = forearmRest.Magnitude() * kOffhandModelScale;
 #ifdef MP_ENABLE_SMOKE_DRIVER
   if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_REACH")) {
@@ -771,33 +853,34 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
       (CQuaternion(float(std::cos(upperTwist * .5)), twistAxis * float(std::sin(upperTwist * .5))) *
        upperRotation)
           .BuildNormalized();
-  const CQuaternion forearmRotation =
+  CQuaternion forearmRotation =
       (rotateBetween(upperRotation.Transform(forearmRest), forearmDirection) * upperRotation)
           .BuildNormalized();
+  // Share a little wrist roll with the forearm instead of putting the
+  // entire rotation into the wrist joint. Twist about its own length only;
+  // compensate the wrist below so hand tracking/calibration stays exact.
+  const auto axis=vec(forearmDirection.AsNormalized());
+  const auto from=vec(forearmRotation.Transform(acrossPalm));
+  const auto to=vec(root.TransposeRotate(thumbAxis));
+  const auto flatFrom=from-axis*ArmIK::Dot(from,axis);
+  const auto flatTo=to-axis*ArmIK::Dot(to,axis);
+  double wantedTwist=0.;
+  if (ArmIK::Length(flatFrom)>.05 && ArmIK::Length(flatTo)>.05) {
+    const double angle=std::atan2(ArmIK::Dot(axis,ArmIK::Cross(ArmIK::Unit(flatFrom),ArmIK::Unit(flatTo))),
+                                  ArmIK::Dot(ArmIK::Unit(flatFrom),ArmIK::Unit(flatTo)));
+    constexpr double limit=20.*3.14159265358979323846/180.;
+    wantedTwist=std::clamp(angle*.30,-limit,limit);
+  }
+  const double twistBlend=1.-std::exp(-std::clamp(double(dt),0.,.1)/.04);
+  s.forearmTwist+=float((wantedTwist-s.forearmTwist)*twistBlend);
+  forearmRotation=(CQuaternion(float(std::cos(s.forearmTwist*.5f)),
+      prime(axis)*float(std::sin(s.forearmTwist*.5f)))*forearmRotation).BuildNormalized();
   pb.Insert(shoulderBone, upperRotation);
   pb.Insert(elbowBone, upperRotation.BuildInverted() * forearmRotation);
   // Both bone lengths follow reach; the hand/finger skeleton stays unscaled.
-  pb.Insert(elbowBone, upperRest * s.armLengthScale);
+  pb.Insert(elbowBone, upperRest * (s.armLengthScale*kUpperArmLengthScale));
   pb.Insert(wrist, forearmRest * s.armLengthScale);
   // The wrist, rather than the whole arm, follows the controller's rotation.
-  const CTransform4f basis(-1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 1.f, 0.f, 0.f);
-  const CTransform4f modelRotation =
-      CTransform4f::RotateZ(CRelAngle::FromDegrees(settings.offhand_yaw)) *
-      CTransform4f::RotateX(CRelAngle::FromDegrees(settings.offhand_pitch)) *
-      CTransform4f::RotateY(CRelAngle::FromDegrees(settings.offhand_roll));
-  CTransform4f handOrientation = grip.GetRotation() * basis * modelRotation;
-  if (s.mirrored)
-    handOrientation = handOrientation * CTransform4f::Scale(-1.f, 1.f, 1.f);
-  if (s.supportBlend>.001f) {
-    auto normal=handOrientation, target=supportTarget.GetRotation();
-    // Remove the matching reflection before quaternion interpolation, then put
-    // it back. Both the native support pose and tracked pose follow handedness.
-    const auto reflection=CTransform4f::Scale(-1.f,1.f,1.f);
-    if (s.mirrored) { normal=normal*reflection; target=target*reflection; }
-    handOrientation=CQuaternion::Slerp(CQuaternion::FromMatrix(normal),
-        CQuaternion::FromMatrix(target),s.supportBlend).BuildTransform4f();
-    if (s.mirrored) handOrientation=handOrientation*reflection;
-  }
   const CQuaternion handInRoot =
       CQuaternion::FromMatrix(root.GetRotation().GetQuickInverse() * handOrientation);
   pb.Insert(wrist, (forearmRotation.BuildInverted() * handInRoot).BuildNormalized());
@@ -830,6 +913,8 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
   // interpolated world view to draw this cached pose creates locomotion jitter.
   s.simulationView =
       VrRoomScaleCameraTransform(mgr.GetCameraManager()->GetSimulationCameraTransform(mgr));
+  const auto presentationOffset=mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr);
+  s.headInView=s.simulationView.GetQuickInverse()*(head+presentationOffset);
   // Snapshot the finished bones in camera space. Interpolating model-space
   // bones under a separately moving shoulder root makes a stationary tracked
   // wrist wobble during locomotion. Each endpoint now has one consistent frame.
@@ -839,7 +924,10 @@ void OffhandArm::Update(CStateManager& mgr, float dt) {
     s.poseHistoryValid=s.poseGeneration!=0 && s.poseGeneration+1==generation;
     s.poseGeneration=generation;
   }
-  const auto relative=s.simulationView.GetQuickInverse()*root;
+  // Match PortGunRelativePose: render-only camera effects are a shared
+  // translation, not movement fed back into the shoulder or elbow solver.
+  const auto relative=s.simulationView.GetQuickInverse()*
+      CTransform4f::Translate(presentationOffset)*root;
   const auto& finalPose=data.GetPose();
   for(const auto& bone : layout.GetBodyPartSegIds()) {
     if(bone.val()>=s.presentedBones.size() || !finalPose.ContainsDataFor(bone)) continue;
@@ -1035,16 +1123,20 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
   const auto modelPoint = [&](CSegId bone) {
     return drawTransform * (presented.GetOffset(bone) * kOffhandModelScale);
   };
-  const CVector3f shoulderModel = presented.GetOffset(state->shoulderBone);
+  const CVector3f solvedElbowModel = presented.GetOffset(state->elbowBone);
   const CVector3f wristModel = presented.GetOffset(state->wristBone);
   const CVector3f forearmRest = layout.GetReferenceStanceOffset(state->wristBone) -
                                 layout.GetReferenceStanceOffset(state->elbowBone);
   const CVector3f oldForearm = presented.GetRotation(state->elbowBone) *
                              (forearmRest * drawArmScale);
   const auto vec = [](const CVector3f& v) { return ArmIK::Vec{v.GetX(), v.GetY(), v.GetZ()}; };
-  const auto aimed = ArmIK::VisibleForearmElbow(vec(shoulderModel), vec(wristModel),
-                                                vec(oldForearm), oldForearm.Magnitude());
-  const CVector3f visibleElbowModel(float(aimed.x), float(aimed.y), float(aimed.z));
+  // Never slide the visible elbow away from the solved shoulder/upper arm
+  // just to preserve a fixed forearm length. That moved it 38 cm in a real log.
+  // Keep the tracked wrist and the solved elbow, stretching only the forearm
+  // skin along its length; hand size, width and finger bones remain unchanged.
+  const CVector3f visibleElbowModel=solvedElbowModel;
+  const float visibleForearmScale=(wristModel-visibleElbowModel).Magnitude()/
+      std::max(forearmRest.Magnitude(),1e-5f);
   const auto arc = ArmIK::ShortestArc(vec(oldForearm), vec(wristModel - visibleElbowModel));
   const CQuaternion aimRotation(float(arc.w),
                                 CVector3f(float(arc.v.x), float(arc.v.y), float(arc.v.z)));
@@ -1053,12 +1145,46 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
   // Stretch only along the forearm axis: armour width and hand size stay put.
   const CVector3f lengthAxis = forearmRest.AsNormalized();
   const auto stretch = [&](const CVector3f& v) {
-    return v + lengthAxis * ((drawArmScale-1.f)*CVector3f::Dot(lengthAxis,v));
+    return v + lengthAxis * ((visibleForearmScale-1.f)*CVector3f::Dot(lengthAxis,v));
   };
   const CMatrix3f forearmStretch = CTransform4f::FromColumns(
       stretch(CVector3f(1.f,0.f,0.f)),stretch(CVector3f(0.f,1.f,0.f)),
       stretch(CVector3f(0.f,0.f,1.f)),CVector3f::Zero()).BuildMatrix3f();
   const CVector3f visibleElbowWorld = drawTransform * (visibleElbowModel * kOffhandModelScale);
+  // Keep a compact final-skin placement record even when the expensive full
+  // bone/XR trace is disabled. Once per two seconds, shared by both eyes.
+  // This must describe the visible elbow, not only the pre-render IK result.
+  const unsigned placementTick=mgr.GetUpdateFrameIndex();
+  if (placementTick-state->lastPlacementLogTick>=120) {
+    state->lastPlacementLogTick=placementTick;
+    const float units=std::max(GetVrSettings().world_scale,1e-5f);
+    const auto relativeHead=[&](const CVector3f& point) {
+      return (point*kOffhandModelScale-state->headInView)*(1.f/units);
+    };
+    const auto shoulder=relativeHead(presented.GetOffset(state->shoulderBone));
+    const auto solvedElbow=relativeHead(solvedElbowModel);
+    const auto visibleElbow=relativeHead(visibleElbowModel);
+    const auto wrist=relativeHead(wristModel);
+    PortLog::Write("[arm-placement] suit=%d mirrored=%d support=%.2f scale=%.3f "
+        "head-relative metres: shoulder=(%.3f %.3f %.3f) distance=%.3f "
+        "IKelbow=(%.3f %.3f %.3f) visibleElbow=(%.3f %.3f %.3f) "
+        "wrist=(%.3f %.3f %.3f)\n",state->suit,int(state->mirrored),
+        state->supportBlend,drawArmScale,shoulder.GetX(),shoulder.GetY(),shoulder.GetZ(),
+        shoulder.Magnitude(),solvedElbow.GetX(),solvedElbow.GetY(),solvedElbow.GetZ(),
+        visibleElbow.GetX(),visibleElbow.GetY(),visibleElbow.GetZ(),
+        wrist.GetX(),wrist.GetY(),wrist.GetZ());
+  }
+#ifdef MP_ENABLE_SMOKE_DRIVER
+  if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_CHAIN") && mgr.GetUpdateFrameIndex()%120==0) {
+    const auto anatomical=(wristModel-solvedElbowModel).AsNormalized();
+    const auto rendered=(wristModel-visibleElbowModel).AsNormalized();
+    const auto shoulderRay=(wristModel-presented.GetOffset(state->shoulderBone)).AsNormalized();
+    const float alignment=CVector3f::Dot(anatomical,rendered);
+    PortLog::Write("[offhand-chain-smoke] rendered IK alignment %.6f shoulder-ray alignment %.6f neck %d\n",
+        alignment,CVector3f::Dot(rendered,shoulderRay),int(state->bodyReference.hasNeck));
+    if (alignment<.9999f) std::abort();
+  }
+#endif
   const CVector3f wrist = modelPoint(state->wristBone);
 #ifdef MP_ENABLE_SMOKE_DRIVER
   if (TestHand() && port::EnvFlag("MP_SMOKE_OFFHAND_STABILITY")) {
@@ -1147,7 +1273,7 @@ void OffhandArm::Render(const CStateManager& mgr, const CActorLights* lights) co
     TraceVec(j, "drawn_shoulder_view", inverse * shoulder);
     TraceVec(j, "drawn_elbow_view", inverse * elbow);
     TraceVec(j, "drawn_wrist_view", inverse * wrist);
-    j.Key("forearm_aims_at_shoulder").Bool(true);
+    j.Key("forearm_follows_anatomical_ik").Bool(true);
     j.Key("forearm_fade_start")
         .Number(0.)
         .Key("forearm_fade_end")

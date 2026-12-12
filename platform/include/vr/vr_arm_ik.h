@@ -47,12 +47,14 @@ struct BodyReference {
   bool valid = false, hasCollar = false;
   Vec hips, elbow, wrist;
   bool hasHips = false, hasArm = false;
+  Vec neck;
+  bool hasNeck = false;
 };
 struct ShoulderPlacement {
   Vec shoulder, collar;
 };
-// Primoid VrPlaceBody: floor-anchored body placement and crouch, using its
-// default 1.75 m character/player height and 0.15 model-metre body-back offset.
+// Native anatomy and Primoid-style crouch, fitted to a head-anchored torso.
+// Use a 4 cm body-back offset and narrower shoulders for tracked human arms.
 inline ShoulderPlacement PlaceShoulder(Vec head, Vec forward, const BodyReference& reference,
                                        double units, bool mirrored, double upTrim, double floorZ) {
   forward = Unit({forward.x, forward.y, 0});
@@ -76,15 +78,28 @@ inline ShoulderPlacement PlaceShoulder(Vec head, Vec forward, const BodyReferenc
   const auto turn = [&](Vec v) {
     if (mirrored)
       v.x = -v.x;
+    v.x *= .8; // first-person Samus shoulder breadth is wider than a human torso
     return right * v.x + forward * v.y + Vec{0, 0, v.z};
   };
-  Vec origin = head - forward * (.15 * upm) - turn((pelvis + turnedEye) * upm);
-  origin.z = floorZ;
+  Vec origin = head - forward * (.04 * upm) - turn((pelvis + turnedEye) * upm);
+  // Anchor the inferred skeleton to the tracked eye in all three axes. The
+  // floor estimates crouch only; pinning the root's Z to it lets a tall or
+  // recalibrated headset pull away from its own shoulders.
   const auto place = [&](Vec bone) {
     return origin + turn((pelvis + crouch(bone - reference.hips)) * upm) +
            Vec{0, 0, upTrim * units};
   };
   return {place(reference.shoulder), place(reference.collar)};
+}
+inline Vec HeadBoundShoulder(Vec head, Vec rest, Vec wanted, double units) {
+  units=std::max(units,1e-5);
+  // Scapula/neck articulation is local, never permission to move the whole
+  // shoulder away from the HMD. Arm reach is handled by the arm bones instead.
+  Vec movement=wanted-rest;
+  if (Length(movement)>.02*units) movement=Unit(movement)*(.02*units);
+  Vec offset=rest+movement-head;
+  if (Length(offset)>.38*units) offset=Unit(offset)*(.38*units);
+  return head+offset;
 }
 inline Vec FollowCollar(Vec collar, Vec shoulder, Vec target) {
   const Vec from = shoulder - collar;
@@ -101,6 +116,62 @@ inline Vec FollowCollar(Vec collar, Vec shoulder, Vec target) {
   return collar + from * std::cos(turn) + Cross(axis, from) * std::sin(turn) +
          axis * (Dot(axis, from) * (1 - std::cos(turn)));
 }
+// Solve the head/neck -> collar -> shoulder chain before the two arm bones.
+// Filter only chest-local joint offsets: walking/virtual turns must not drag
+// the shoulder behind the player. Head roll never enters this calculation.
+struct ShoulderChain {
+  Vec neckShift;
+  double yaw = 0, pitch = 0;
+  bool valid = false;
+  void Reset() { valid = false; }
+  ShoulderPlacement Update(ShoulderPlacement base, const BodyReference& reference,
+      Vec forward, Vec headForward, double headYaw, Vec wrist, double side,
+      double units, double dt) {
+    constexpr double rad = 3.14159265358979323846 / 180.;
+    forward=Unit({forward.x,forward.y,0});
+    const Vec right{forward.y,-forward.x,0};
+    const auto local=[&](Vec v) { return Vec{Dot(v,right),Dot(v,forward),v.z}; };
+    const auto world=[&](Vec v) { return right*v.x+forward*v.y+Vec{0,0,v.z}; };
+    Vec wantedShift;
+    if (reference.hasNeck && reference.eye.z>.5) {
+      Vec offset=(reference.eye-reference.neck)*(units*.935*1.75/reference.eye.z);
+      // The anatomical eye-to-neck lever moves the collar under a turned or
+      // pitched head. Limit neck articulation independently of torso heading.
+      const double p=std::clamp(std::asin(std::clamp(Unit(headForward).z,-1.,1.)),
+                                 -30*rad,30*rad);
+      const double y=std::clamp(headYaw,-50*rad,50*rad);
+      Vec tilted{offset.x,offset.y*std::cos(p)-offset.z*std::sin(p),
+                          offset.y*std::sin(p)+offset.z*std::cos(p)};
+      const Vec rotated{tilted.x*std::cos(y)+tilted.y*std::sin(y),
+                         tilted.y*std::cos(y)-tilted.x*std::sin(y),tilted.z};
+      wantedShift=offset-rotated;
+      if (Length(wantedShift)>.08*units) wantedShift=Unit(wantedShift)*(.08*units);
+    }
+    const double seconds=std::isfinite(dt) ? std::clamp(dt,0.,.1) : 0.;
+    const double blend=valid ? 1-std::exp(-seconds/.04) : 1.;
+    neckShift=neckShift+(wantedShift-neckShift)*blend;
+    base.shoulder=base.shoulder+world(neckShift);
+    base.collar=base.collar+world(neckShift);
+    if (reference.hasCollar) {
+      const Vec reach=local(wrist-base.shoulder);
+      const double wantedYaw=std::clamp(std::atan2(reach.y,
+          std::abs(reach.x)+.2*units)*.3,-20*rad,25*rad);
+      const double wantedPitch=std::clamp(std::atan2(reach.z,
+          std::hypot(reach.x,reach.y))*.3,-5*rad,30*rad);
+      yaw+=(wantedYaw-yaw)*blend; pitch+=(wantedPitch-pitch)*blend;
+      const Vec rest=local(base.shoulder-base.collar);
+      const double angle=side*yaw, length=Length(rest);
+      Vec turned{rest.x*std::cos(angle)-rest.y*std::sin(angle),
+                   rest.x*std::sin(angle)+rest.y*std::cos(angle),0};
+      const double elevation=std::atan2(rest.z,std::hypot(rest.x,rest.y))+pitch;
+      const Vec horizontal=Unit(turned,{side,0,0});
+      base.shoulder=base.collar+world(horizontal*(length*std::cos(elevation))+
+                                      Vec{0,0,length*std::sin(elevation)});
+    }
+    valid=true;
+    return base;
+  }
+};
 // Primoid's VrArmIk also aligns the elbow bend plane, not just joint vectors.
 // This twist leaves the shoulder/elbow positions unchanged but orients the
 // skinned upper arm correctly. Straight/degenerate bind arms have no twist cue.
@@ -181,8 +252,9 @@ struct ShoulderContinuity {
 };
 struct Heading {
   Vec forward{0, 1, 0};
-  double offset = 0;
-  bool turning = false, handGatedInitialized = false;
+  double offset = 0, previousHeadRel = 0;
+  bool headHistoryValid = false;
+  bool turning = false, handGatedInitialized = false, headOnlyTurning = false;
   Vec Update(Vec headForward, Vec headUp, Vec playerForward = {0, 1, 0}, bool tracked = true,
              double dt = 1. / 60., double handMotion = INFINITY) {
     constexpr double pi = 3.14159265358979323846;
@@ -203,19 +275,33 @@ struct Heading {
           handGatedInitialized = true;
           turning = false;
         }
+        const double seconds=std::isfinite(dt) ? std::max(dt,0.) : 0.;
+        const double headSpeed=headHistoryValid && seconds>1e-5 ?
+            std::abs(wrap(headRel-previousHeadRel))/seconds : 0.;
+        previousHeadRel=headRel; headHistoryValid=true;
         const double rel = wrap(headRel - offset);
         double permitted = rel;
         if (std::isfinite(handMotion)) {
+          // Neck-only looks hold the torso, but do not leave the shoulder
+          // behind the head during a large physical turn. Hysteresis prevents
+          // chattering when the controller stays still near the trigger angle.
+          if (std::abs(rel)>65*pi/180.) headOnlyTurning=true;
+          if (std::abs(rel)<=35*pi/180.) headOnlyTurning=false;
           const double budget = std::max(0., std::abs(handMotion) - 15 * pi / 180.);
-          permitted =
-              handMotion * rel > 0 ? std::copysign(std::min(std::abs(rel), budget), rel) : 0;
+          permitted = headOnlyTurning ? rel-std::copysign(35*pi/180.,rel) :
+              (handMotion * rel > 0 ? std::copysign(std::min(std::abs(rel), budget), rel) : 0);
           if (std::abs(permitted) < 1e-8)
             turning = false;
         }
         if (std::abs(permitted) > 1e-8 && std::abs(rel) > 20 * pi / 180.)
           turning = true;
         if (turning) {
-          const double step = pi * (std::isfinite(dt) ? std::max(dt, 0.) : 0.);
+          // Match fast physical spins instead of dragging the body at a fixed
+          // 180 deg/s. Ordinary neck movements retain the existing dead zone.
+          const double speed=std::clamp(headSpeed*1.5+pi,pi,6*pi);
+          double step=speed*seconds;
+          if (std::isfinite(handMotion))
+            step=std::max(step,std::max(0.,std::abs(rel)-65*pi/180.));
           offset = wrap(offset + std::clamp(permitted, -step, step));
           if (std::abs(rel) <= std::max(step, 2 * pi / 180.))
             turning = false;
@@ -232,11 +318,63 @@ inline Vec ElbowPole(Vec forward, double side) {
   forward = Unit({forward.x, forward.y, 0});
   return Vec{forward.y, -forward.x, 0} * (side * .25) - forward * .35 + Vec{0, 0, -.25};
 }
-// With the upper arm hidden, the visible forearm points straight back to the
-// shoulder instead of toward the invisible two-bone elbow. Preserve its length
-// and the wrist position; the hand's rotation remains independently tracked.
-inline Vec VisibleForearmElbow(Vec shoulder, Vec wrist, Vec previousDirection, double length) {
-  return wrist - Unit(wrist - shoulder, Unit(previousDirection)) * length;
+// Chest-relative anatomical bend, with modest palm/thumb guidance. Unlike a
+// fixed world pole, it follows the calibrated hand without letting wrist roll
+// rotate the torso. Written for Prime's Z-up, mirrored native arm skeleton.
+struct AnatomicalBend {
+  Vec bend, reach;
+  bool valid = false;
+  void Reset() { valid = false; }
+  Vec Update(Vec forward, double side, Vec direction, Vec palm, Vec thumb, double dt) {
+    forward = Unit({forward.x, forward.y, 0});
+    const Vec right{forward.y, -forward.x, 0};
+    const auto local = [&](Vec v) { return Vec{Dot(v,right),Dot(v,forward),v.z}; };
+    const auto world = [&](Vec v) { return right*v.x+forward*v.y+Vec{0,0,v.z}; };
+    const Vec dir = Unit(local(direction), valid ? reach : Vec{0,1,0});
+    const auto project = [&](Vec v) { return v-dir*Dot(v,dir); };
+    Vec transported = valid ? project(ShortestArc(reach,dir).Apply(bend)) : Vec{};
+    // Chest-relative down/back bending, transported with reach. Forward
+    // hands put the elbow underneath; hanging hands bend behind the arm,
+    // rather than switching to a fixed sideways "elbows out" pole.
+    const Vec down{0,0,-1}, back{0,-1,0};
+    const Vec reachFrame=Unit(dir+Vec{0,1,0},down);
+    Vec anatomy=project(ShortestArc(down,reachFrame).Apply(back));
+    if (Length(anatomy)<.12) anatomy=project(back);
+    if (Length(anatomy)<1e-6) anatomy=transported;
+    if (Length(anatomy)<1e-6) anatomy=project(down);
+    if (Length(anatomy)<1e-6) anatomy=project({side,0,0});
+    // Palm/thumb refine the bend, without overpowering the under-arm rest.
+    // Both oppose their anatomical hand axes; the thumb axis is independent
+    // of the wrist-to-knuckle direction, not another forward-pointing vector.
+    Vec wanted=Unit(anatomy)+project(Unit(local(palm),{0,1,0}))*-.20+
+                            project(Unit(local(thumb),{side,0,0}))*-.10;
+    // Rolling the thumb away from its upright rest lets the elbow open a
+    // little. The maximum sideways cue is small (~7 degrees), not a new
+    // outward resting pole. Mirror the displacement for the other arm.
+    const Vec upright=project({0,0,1});
+    const Vec handThumb=project(Unit(local(thumb),{0,0,1}));
+    if (Length(upright)>.15 && Length(handThumb)>.15) {
+      const double roll=std::clamp(1-Dot(Unit(upright),Unit(handThumb)),0.,1.);
+      wanted=wanted+project({side,0,0})*(.12*roll);
+    }
+    wanted=Unit(wanted);
+    if (valid && Length(transported)>1e-6) {
+      transported=Unit(transported);
+      double angle=std::atan2(Dot(dir,Cross(transported,wanted)),
+                              std::clamp(Dot(transported,wanted),-1.,1.));
+      const double seconds=std::isfinite(dt) ? std::clamp(dt,0.,.1) : 0.;
+      const double step=std::clamp(angle*(1-std::exp(-seconds/.035)),
+                                   -12.5663706143592*seconds,12.5663706143592*seconds);
+      wanted=transported*std::cos(step)+Cross(dir,transported)*std::sin(step);
+    }
+    bend=Unit(wanted); reach=dir; valid=true;
+    return world(bend);
+  }
+};
+// Preserve the solved elbow direction in the rendered skin. Only adjust length
+// for an out-of-reach tracked wrist; never replace the IK with a shoulder ray.
+inline Vec VisibleForearmElbow(Vec solvedElbow, Vec wrist, Vec previousDirection, double length) {
+  return wrist - Unit(wrist - solvedElbow, Unit(previousDirection)) * length;
 }
 // Fit both segments to the tracked reach, retaining a small natural elbow bend.
 // Ease shortening, but permit immediate extension when needed to keep the wrist

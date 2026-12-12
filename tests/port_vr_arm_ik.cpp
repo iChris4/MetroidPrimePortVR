@@ -15,6 +15,74 @@ static void CheckAt(bool value, int line) {
 int main(int argc, char** argv) {
   using namespace PortVr::ArmIK;
   {
+    const Vec head{10,20,30},rest=head+Vec{-.25,-.06,-.08};
+    for(Vec target : {Vec{100,100,100},Vec{-100,-100,-100},rest}) {
+      const auto shoulder=HeadBoundShoulder(head,rest,target,1.);
+      Check(Length(shoulder-head)<=.38+1e-8);
+      Check(Length(shoulder-rest)<=.02+1e-8);
+    }
+    const auto badRest=HeadBoundShoulder(head,head+Vec{0,0,-5},head+Vec{0,0,-5},1.);
+    Check(Length(badRest-head)<=.38+1e-8);
+  }
+  {
+    BodyReference body;
+    body.eye={0,.1,1.6}; body.neck={0,0,1.4};
+    body.hasNeck=true; body.hasCollar=true;
+    const ShoulderPlacement base{{-.25,0,1.35},{-.1,0,1.4}};
+    ShoulderChain chain;
+    const auto neutral=chain.Update(base,body,{0,1,0},{0,1,0},0,
+        {-.3,.4,1.1},-1,1,1./60.);
+    Check(std::abs(Length(neutral.shoulder-neutral.collar)-Length(base.shoulder-base.collar))<1e-8);
+    for(int i=0;i<120;++i) chain.Update(base,body,{0,1,0},{0,0,1},.6,
+        {-.3,.4,1.9},-1,1,1./60.);
+    const auto raised=chain.Update(base,body,{0,1,0},{0,0,1},.6,
+        {-.3,.4,1.9},-1,1,1./60.);
+    Check(Length(raised.collar-base.collar)>.02); // head/neck affects whole chain
+    Check(raised.shoulder.z-raised.collar.z > neutral.shoulder.z-neutral.collar.z);
+    const Vec delta{30,-20,5};
+    const auto moved=chain.Update({base.shoulder+delta,base.collar+delta},body,
+        {0,1,0},{0,0,1},.6,{-.3+delta.x,.4+delta.y,1.9+delta.z},-1,1,0);
+    Check(Length(moved.shoulder-raised.shoulder-delta)<1e-8); // no world-space lag
+    ShoulderChain other;
+    const auto mirrored=other.Update({{.25,0,1.35},{.1,0,1.4}},body,{0,1,0},{0,1,0},0,
+        {.3,.4,1.1},1,1,1./60.);
+    Check(Length(mirrored.shoulder-Vec{-neutral.shoulder.x,neutral.shoulder.y,neutral.shoulder.z})<1e-8);
+    const Vec wrist{0,.5,0}, elbow{-.2,.2,-.1};
+    const auto visible=VisibleForearmElbow(elbow,wrist,{0,1,0},.3);
+    Check(Dot(Unit(wrist-visible),Unit(wrist-elbow))>.999999);
+    Check(Dot(Unit(wrist-visible),Unit(wrist))<.95); // final skin retains the bend
+  }
+  {
+    // Sweep past both vertical poles with a rolling palm. The bend must stay
+    // finite, perpendicular and continuous; left-handed poses must mirror.
+    AnatomicalBend left, right;
+    Vec previous{};
+    for (int i=0;i<=1440;++i) {
+      const double a=i*3.14159265358979323846/360.;
+      const Vec direction{.01,std::sin(a),std::cos(a)};
+      const Vec palm{0,std::cos(a*.5),std::sin(a*.5)};
+      const Vec thumb{-std::cos(a),0,std::sin(a)};
+      const auto l=left.Update({0,1,0},-1,direction,palm,thumb,1./120.);
+      const auto r=right.Update({0,1,0},1,{-direction.x,direction.y,direction.z},
+          {-palm.x,palm.y,palm.z},{-thumb.x,thumb.y,thumb.z},1./120.);
+      Check(std::isfinite(Length(l)) && std::abs(Length(l)-1)<1e-8);
+      Check(std::abs(Dot(l,Unit(direction)))<1e-8);
+      Check(Length(r-Vec{-l.x,l.y,l.z})<1e-8);
+      if(i) Check(Dot(l,previous)>.99);
+      previous=l;
+    }
+    AnatomicalBend neutral, rotated;
+    const auto a=neutral.Update({0,1,0},-1,{0,.5,-.2},{0,1,0},{-1,0,0},1./60.);
+    const auto b=rotated.Update({1,0,0},-1,{.5,0,-.2},{1,0,0},{0,1,0},1./60.);
+    Check(Length(b-Vec{a.y,-a.x,a.z})<1e-8); // virtual turns rotate the whole frame
+    const auto before=neutral.bend;
+    neutral.Update({0,1,0},-1,{0,.5,-.2},{0,-1,0},{1,0,0},0.);
+    Check(Length(neutral.bend-before)<1e-8);
+    neutral.Reset();
+    const auto zero=neutral.Update({0,1,0},-1,{0,0,0},{0,0,0},{0,0,0},1./60.);
+    Check(std::isfinite(Length(zero)) && std::abs(Length(zero)-1)<1e-8);
+  }
+  {
     ShoulderContinuity continuity;
     Check(continuity.Resume());
     Check(!continuity.Resume());
@@ -26,7 +94,7 @@ int main(int argc, char** argv) {
     continuity.NoteMenu(2);
     Check(!continuity.Resume());
     Heading heading;
-    const Vec forward{0,1,0}, turned{1,0,0};
+    const Vec forward{0,1,0}, turned{std::sqrt(.5),std::sqrt(.5),0};
     heading.Update(forward,{0,0,1},forward,true,1./60.,0.);
     heading.Update(turned,{0,0,1},forward,true,1./60.,0.);
     Check(Dot(heading.forward,forward)>.999); // ordinary head-only look stays put
@@ -104,12 +172,12 @@ int main(int argc, char** argv) {
   Check(Dot(fast.forward, gaze(18)) > .999999);
   // Head-only turns must not rotate the torso, even after a prior turn.
   Heading gated;
-  gated.Update(gaze(0), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
+  gated.Update(gaze(40), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
   for (int i = 0; i < 120; ++i)
-    gated.Update(gaze(90), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
+    gated.Update(gaze(50), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
   Check(Dot(gated.forward, {0, 1, 0}) > .999999);
   for (int i = 0; i < 120; ++i)
-    gated.Update(gaze(90), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 10 * pi / 180);
+    gated.Update(gaze(50), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 10 * pi / 180);
   Check(Dot(gated.forward, {0, 1, 0}) > .999999); // small hand movements ignored
   HandTurnCue cue;
   cue.Observe({0, .4, 0}, {0, 1, 0}, pi / 2);
@@ -124,7 +192,7 @@ int main(int argc, char** argv) {
         1e-8); // hand motion consumed, not a latched permission
   const double held = gated.offset;
   for (int i = 0; i < 120; ++i) {
-    const double error = -gated.offset;
+    const double error = 40*pi/180.-gated.offset;
     const double motion = cue.Observe({.4, 0, 0}, {1, 0, 0}, error);
     gated.Update(gaze(0), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., motion);
   }
@@ -132,7 +200,7 @@ int main(int argc, char** argv) {
   Heading initiallySideways;
   initiallySideways.Update(gaze(90), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
   Check(Dot(initiallySideways.forward, gaze(90)) > .999999);
-  initiallySideways.Update(gaze(0), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
+  initiallySideways.Update(gaze(40), {0, 0, 1}, {0, 1, 0}, true, 1. / 60., 0);
   Check(Dot(initiallySideways.forward, gaze(90)) > .999999); // only initial facing is seeded
   HandTurnCue oldMotion;
   oldMotion.Observe({0, .4, 0}, {0, 1, 0}, 0);
@@ -182,6 +250,10 @@ int main(int argc, char** argv) {
     const auto shifted = PlaceShoulder({4, -3, floor + 1 + 1.6 * scale}, {0, 1, 0}, ref, units,
                                        mirrored, 0, floor + 1);
     Check(std::abs(shifted.shoulder.z - upright.shoulder.z - 1) < 1e-9);
+    const auto tall=PlaceShoulder({4,-3,floor+1+1.6*scale},{0,1,0},ref,units,
+                                   mirrored,0,floor);
+    Check(std::abs(tall.shoulder.z-upright.shoulder.z-1)<1e-9);
+
     const auto moved = FollowCollar(upright.collar, upright.shoulder, {4, 0, 5});
     const Vec a = upright.shoulder - upright.collar, b = moved - upright.collar;
     Check(std::abs(Length(a) - Length(b)) < 1e-9);
