@@ -89,6 +89,7 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Cannon Calibration")));
+  ctx.Float(layout, QObject::tr("Arm / cannon size (1.00 = 100%)"), "vr_arm_cannon_scale");
   auto* resetCalibration = new QPushButton(QObject::tr("Reset Cannon Calibration"));
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Cannon Position")));
@@ -150,7 +151,7 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
                     "vr_gun_targeting_radius", "vr_visor_helmet_enabled"});
   });
   const auto resetOffsets = [&ctx] {
-    ResetKeys(ctx, {"vr_model_offset_x", "vr_model_offset_y", "vr_model_offset_z",
+    ResetKeys(ctx, {"vr_arm_cannon_scale", "vr_model_offset_x", "vr_model_offset_y", "vr_model_offset_z",
                     "vr_rot_offset_x", "vr_rot_offset_y", "vr_rot_offset_z"});
   };
   QObject::connect(resetCalibration, &QPushButton::clicked, resetCalibration, resetOffsets);

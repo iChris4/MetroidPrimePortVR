@@ -189,6 +189,7 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("Factors of the HUD frame's authored size and distance (PrimedGun: 0.75 and 0.75).");
 
   ImGui::SeparatorText("Arm cannon");
+  changed |= ImGui::SliderFloat("Arm / cannon size", &s.arm_cannon_scale, .6f, 1.2f, "%.2fx");
   changed |= ImGui::Checkbox("Tracked cannon (follows the controller)", &s.patch_cannon_rotation);
   int hand = s.use_right_hand ? 1 : 0;
   if (ImGui::Combo("Hand", &hand, "Left\0Right\0")) {

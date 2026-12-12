@@ -342,7 +342,7 @@ void CGunWeapon::Update(float dt, CStateManager& mgr) {
   }
 #ifdef TARGET_PC
   // Always derive from authored scale; scaled locators keep muzzle and elbow aligned.
-  const CVector3f vrScale = x4_scale * (PortVr::VrImmersive() ? 0.9f : 1.f);
+  const CVector3f vrScale = x4_scale * (PortVr::VrImmersive() ? 0.9f * PortVr::GetVrSettings().arm_cannon_scale : 1.f);
   if (x10_solidModelData) x10_solidModelData->SetScale(vrScale);
   if (x60_holoModelData) x60_holoModelData->SetScale(vrScale);
   if (xb0_suitArmModelData) xb0_suitArmModelData->SetScale(vrScale);

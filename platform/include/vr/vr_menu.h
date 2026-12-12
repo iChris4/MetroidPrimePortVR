@@ -191,7 +191,7 @@ inline constexpr uint32_t kTabCount = 8;
 inline constexpr std::array<const char*, kTabCount> kTabLabels = {
     "LAYOUT", "CONFIG", "CALIBRATION", "CONTROL", "MOVEMENT", "TEXTURES", "STATES", "DEBUG"};
 inline constexpr uint32_t kCalibrationFirstPageItems = 12;
-inline constexpr uint32_t kCalibrationTotalItems = 34;
+inline constexpr uint32_t kCalibrationTotalItems = 35;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
 // The most rows a page of the port's tabs holds, as PrimedGun's longest page.
@@ -737,7 +737,7 @@ inline bool RowIsNumeric(const State& s, const View& view, uint32_t index) {
     switch (s.tab) {
     case kCalibrationTab: {
         const int actual = CalibrationActualIndex(s, index);
-        return (actual >= 1 && actual <= 6) || actual == 10 || (actual >= 12 && actual <= 17) || (actual >= 26 && actual <= 32);
+        return (actual >= 1 && actual <= 6) || actual == 10 || (actual >= 12 && actual <= 17) || (actual >= 26 && actual <= 33);
     }
     case kControlTab: {
         const int actual = ControlActualIndex(s, index);
@@ -1102,6 +1102,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back(PortRow(s, v, view, PortItem::OffhandYaw));
             rows.push_back(PortRow(s, v, view, PortItem::OffhandRoll));
             rows.push_back(PortRow(s, v, view, PortItem::OffhandShoulderHeight));
+            rows.push_back({"ARM / CANNON SIZE", Format("%.0f%%", v.arm_cannon_scale * 100.f)});
             rows.push_back({"RESET OFF-HAND CALIBRATION", ConfirmText(s, kResetOffhand)});
 
         }
@@ -1475,7 +1476,7 @@ inline bool ConfirmReset(State& s, uint32_t action, double now) {
 }
 
 inline uint32_t ResetActionForSelection(const State& s, const View& view) {
-    if (s.tab == kCalibrationTab && CalibrationActualIndex(s, s.selected) == 33) {
+    if (s.tab == kCalibrationTab && CalibrationActualIndex(s, s.selected) == 34) {
         return kResetOffhand;
     }
     if (s.tab == kCalibrationTab && CalibrationActualIndex(s, s.selected) == 11) {
@@ -1586,6 +1587,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.offset_x = d.offset_x;
     v.offset_y = d.offset_y;
     v.offset_z = d.offset_z;
+    v.arm_cannon_scale = d.arm_cannon_scale;
     v.model_offset_x = d.model_offset_x;
     v.model_offset_y = d.model_offset_y;
     v.model_offset_z = d.model_offset_z;
@@ -1802,6 +1804,9 @@ inline void Adjust(State& s, PortVrSettings& v, const View& view, int direction)
         case 32:
             step(v.offhand_shoulder_up, .001f, -.5f, .2f);
             break;
+        case 33:
+            step(v.arm_cannon_scale, .01f, .6f, 1.2f);
+            break;
         default:
             break;
         }
@@ -1939,6 +1944,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case 23:
             if (ConfirmReset(s, reset_action, now)) {
+                v.arm_cannon_scale = PortVrSettings{}.arm_cannon_scale;
                 v.model_offset_x = v.model_offset_z = 0.0f;
                 v.model_offset_y = PortVrSettings{}.model_offset_y;
                 v.rot_offset_x = PortVrSettings{}.rot_offset_x;
@@ -1966,7 +1972,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
         case 21:
             v.vr_menu_floating = !v.vr_menu_floating;
             break;
-        case 33:
+        case 34:
             if (ConfirmReset(s, reset_action, now)) {
                 const PortVrSettings defaults{};
                 v.offhand_offset_x = defaults.offhand_offset_x;

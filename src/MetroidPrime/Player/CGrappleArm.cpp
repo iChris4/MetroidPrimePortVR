@@ -11,6 +11,7 @@
 #include "port_room_env.h"
 #include "vr/vr_model_mirror.h"
 #include "vr/vr_view.h"
+#include "vr/vr_settings.h"
 #include "port_env.h"
 #include "port_log.h"
 #include "Kyoto/Animation/CCharLayoutInfo.hpp"
@@ -546,7 +547,7 @@ void CGrappleArm::Update(float swingT, float dt, CStateManager& mgr) {
 #ifdef MP_ENABLE_SMOKE_DRIVER
   shrink = shrink || port::EnvFlag("MP_SMOKE_ACTIVE_GRAPPLE");
 #endif
-  const auto vrScale = x31c_scale * (shrink ? .85f : 1.f);
+  const auto vrScale = x31c_scale * (shrink ? .85f * PortVr::GetVrSettings().arm_cannon_scale : 1.f);
   x0_grappleArmModel->SetScale(vrScale);
   xa0_grappleGearModel.SetScale(vrScale);
   xec_grapNoz1Model.SetScale(vrScale);

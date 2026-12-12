@@ -227,6 +227,7 @@ bool VrCannonTracked() noexcept;
 // Offhand contact state, published after its simulation update. Both the
 // cannon model and its aiming ray consume the same two-controller pose.
 void VrNoteCannonSupport(bool attached, float strength = 1.f) noexcept;
+bool VrCannonSupportHeld() noexcept;
 // Physical non-weapon controller, using the same roomscale origin as the cannon.
 bool VrOffHandGrip(const CPlayer& player, const CTransform4f& cameraXf, CTransform4f& gripXf,
                    bool& trigger, float& unitsPerMeter, CTransform4f* aimXf = nullptr) noexcept;

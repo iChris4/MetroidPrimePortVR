@@ -9,6 +9,7 @@
 #include "port_log.h"
 #include "port_env.h"
 #include "vr/vr_view.h"
+#include "vr/vr_settings.h"
 #include "vr/vr_model_mirror.h"
 #endif
 #include "port_third_person.h"
@@ -95,6 +96,15 @@
 #include "math.h"
 
 static const char* const kGunLocator = "GBSE_SDK";
+static CVector3f GunChargeShake(float x,float z) {
+#ifdef TARGET_PC
+  const float strength=PortVr::VrCannonTracked() && PortVr::VrCannonSupportHeld() ? .15f : 1.f;
+#else
+  const float strength=1.f;
+#endif
+  return CVector3f(x*strength,0.f,z*strength);
+}
+
 const float CPlayerGun::kGunScale = 2.f;
 
 static float kVerticalAngleTable[3] = {-30.f, 0.f, 30.f};
@@ -834,7 +844,7 @@ bool CPlayerGun::PortRenderDepth(const CStateManager& mgr, const CVector3f& pos)
   CGraphics::SetDepthRange(kDepthGun, kDepthWorld);
   CTransform4f offsetWorldXf(CTransform4f::Translate(pos) * GetGunMotionTransform());
   if (x32c_chargePhase != kCP_NotCharging && !IsWeaponStateSet(0x10)) {
-    offsetWorldXf.AddTranslation(CVector3f(x34c_shakeX, 0.f, x350_shakeZ));
+    offsetWorldXf.AddTranslation(GunChargeShake(x34c_shakeX,x350_shakeZ));
   }
   const bool drawSuitArm = !x740_grappleArm->IsGrappling() &&
                            mgr.GetPlayer()->GetGunHolsterState() == CPlayer::kGH_Drawn;
@@ -899,9 +909,9 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 #endif
   CTransform4f elbowOffsetXf(modelWorldXf * x508_elbowLocalXf);
   if (x32c_chargePhase != kCP_NotCharging && !IsWeaponStateSet(0x10)) {
-    offsetWorldXf.AddTranslation(CVector3f(x34c_shakeX, 0.f, x350_shakeZ));
+    offsetWorldXf.AddTranslation(GunChargeShake(x34c_shakeX,x350_shakeZ));
 #ifdef TARGET_PC
-    modelWorldXf.AddTranslation(CVector3f(x34c_shakeX, 0.f, x350_shakeZ));
+    modelWorldXf.AddTranslation(GunChargeShake(x34c_shakeX,x350_shakeZ));
 #endif
   }
 
@@ -1079,8 +1089,8 @@ CTransform4f CPlayerGun::PortCannonSupportFrame(const CStateManager& mgr) const 
   // with the VR cannon's cosmetic size reduction and model calibration applied.
   const auto pos=mgr.GetCameraManager()->GetGlobalCameraTranslation(mgr);
   return CTransform4f::Translate(pos+PortVr::VrCannonModelOffsetWorld())*
-      PortVr::VrWeaponModelTransform(x3e8_xf)*x508_elbowLocalXf*
-      CTransform4f::Translate(-.81f,-.36f,.36f);
+      PortVr::VrWeaponModelTransform(GetGunMotionTransform())*x508_elbowLocalXf*
+      CTransform4f::Translate(CVector3f(-.81f,-.36f,.36f)*PortVr::GetVrSettings().arm_cannon_scale);
 }
 void CPlayerGun::PortRenderScanOverlay(const CStateManager& mgr) const {
   const auto projection = CGraphics::GetProjectionState();
@@ -1109,7 +1119,10 @@ void CPlayerGun::PortRenderOffhand(const CStateManager& mgr) const {
   CGraphics::SetPerspective(camera.GetRenderFov(),camera.GetAspectRatio(),
       camera.GetNearClipDistance(),camera.GetFarClipDistance());
   CGraphics::SetDepthRange(kDepthGun,kDepthWorld);
-  mPortOffhandArm.Render(mgr,&x0_lights);
+  // Attached wrist and cannon share the same parent interpolation. Blending
+  // the arm independently made its support contact drift during lock/recoil.
+  const auto heldView=PortGunView(mgr,CGraphics::GetViewMatrix());
+  mPortOffhandArm.Render(mgr,&x0_lights,PortVr::VrCannonSupportHeld() ? &heldView : nullptr);
 #ifdef MP_ENABLE_SMOKE_DRIVER
   static bool scanReported = false;
   if (!scanReported && port::EnvFlag("MP_SMOKE_OFFHAND") && mPortOffhandArm.Visible() &&
@@ -1129,7 +1142,7 @@ void CPlayerGun::GetLctrWithShake(CTransform4f& xfOut, const CModelData& modelDa
                   : modelData.GetScaledLocatorTransform(locatorName);
 
   if (x834_24_charging && shake) {
-    xfOut.AddTranslation(CVector3f(x34c_shakeX, 0.f, x350_shakeZ));
+    xfOut.AddTranslation(GunChargeShake(x34c_shakeX,x350_shakeZ));
   }
 }
 
@@ -1171,6 +1184,8 @@ inline bool just_froze(bool frozen, bool playerFrozen) {
 
 void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateManager& mgr) {
 #ifdef TARGET_PC
+  const float handSize=3.f*(PortVr::VrImmersive() ? PortVr::GetVrSettings().arm_cannon_scale : 1.f);
+  x6e0_rightHandModel.SetScale(CVector3f(handSize,handSize,handSize));
   // Evaluate the attachment only after this tick's cannon transforms are ready,
   // including early-return paths. Otherwise the hand trails the gun by a tick.
   struct UpdateOffhandOnExit {
@@ -3208,6 +3223,10 @@ void CPlayerGun::UpdateGunIdle(bool inStrikeCooldown, float camBobT, float dt, C
 }
 
 void CPlayerGun::CMotionState::Update(bool firing, float dt, CTransform4f& xf, CStateManager& mgr) {
+#ifdef TARGET_PC
+  const auto trackedBase=xf;
+  const bool lockExtension=x0_24_extendParabola && x20_state==kMS_LockOn;
+#endif
   if (firing) {
     x24_fireState = kFS_StartFire;
     x8_fireTime = 0.f;
@@ -3289,6 +3308,19 @@ void CPlayerGun::CMotionState::Update(bool firing, float dt, CTransform4f& xf, C
       x4_extendParabolaDelayTimer = 0.f;
     }
   }
+#ifdef TARGET_PC
+  if (PortVr::VrCannonTracked()) {
+    // Keep the retail state machine/timers, but never push a tracked cannon
+    // forward on lock-on. Only its cosmetic fire roll remains, damped while
+    // supported; the aim/controller pose is not changed by this animation.
+    const auto motion=trackedBase.GetQuickInverse()*xf;
+    auto rotation=lockExtension ? CQuaternion::NoRotation() :
+        CQuaternion::FromMatrix(motion).BuildNormalized();
+    if (PortVr::VrCannonSupportHeld())
+      rotation=CQuaternion::SlerpLocal(CQuaternion::NoRotation(),rotation,.15f).BuildNormalized();
+    xf=trackedBase*rotation.BuildTransform4f();
+  }
+#endif
 }
 
 void CPlayerGun::DamageRumble(const CVector3f& location, float damage, const CStateManager&) {

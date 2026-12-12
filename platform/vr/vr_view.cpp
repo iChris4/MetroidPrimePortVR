@@ -866,7 +866,7 @@ bool VrCannonTransform(const CStateManager& mgr, const CPlayer& player, const CT
     const CVector3f modelLocal((settings.use_right_hand ? settings.model_offset_x : -settings.model_offset_x) * scale,
                                (kModelForwardBackOffset + settings.model_offset_y) * scale,
                                settings.model_offset_z * scale);
-    s_cannon.modelOffsetWorld = gunXf.Rotate(modelLocal);
+    s_cannon.modelOffsetWorld = gunXf.Rotate(modelLocal*settings.arm_cannon_scale);
     s_cannon.tracked = true;
     return true;
 }
@@ -924,6 +924,8 @@ bool VrOffHandGrip(const CPlayer& player, const CTransform4f& cameraXf, CTransfo
 }
 
 bool VrCannonTracked() noexcept { return s_cannon.tracked; }
+
+bool VrCannonSupportHeld() noexcept { return s_cannon.supportAttached; }
 
 void VrNoteCannonSupport(bool attached,float strength) noexcept {
     if (!attached || !s_cannon.supportAttached) s_cannon.supportCaptured=false;

@@ -239,6 +239,7 @@ const Field kFields[] = {
     VR_FLOAT(offset_x, -2.0f, 2.0f),
     VR_FLOAT(offset_y, -2.0f, 2.0f),
     VR_FLOAT(offset_z, -2.0f, 2.0f),
+    VR_FLOAT(arm_cannon_scale, 0.6f, 1.2f),
     VR_FLOAT(model_offset_x, -2.0f, 2.0f),
     VR_FLOAT(model_offset_y, -2.0f, 2.0f),
     VR_FLOAT(model_offset_z, -2.0f, 2.0f),
@@ -419,6 +420,7 @@ void PushVrSettingsToAurora() noexcept {
 
 void ResetVrCalibrationOffsets() noexcept {
     PortVrSettings settings = GetVrSettings();
+    settings.arm_cannon_scale = PortVrSettings{}.arm_cannon_scale;
     settings.offset_x = settings.offset_y = settings.offset_z = 0.0f;
     settings.model_offset_x = settings.model_offset_z = 0.0f;
     settings.model_offset_y = PortVrSettings{}.model_offset_y;

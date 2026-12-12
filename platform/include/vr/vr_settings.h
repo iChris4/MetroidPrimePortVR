@@ -133,6 +133,7 @@ struct PortVrSettings {
     float offset_x = 0.0f;
     float offset_y = 0.0f;
     float offset_z = 0.0f;
+    float arm_cannon_scale = 1.0f; // shared visual size; world scale stays independent
     float model_offset_x = 0.0f;
     float model_offset_y = -0.300f; // arm cannon forward/back, metres
     float model_offset_z = 0.0f;
