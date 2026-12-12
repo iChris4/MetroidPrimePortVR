@@ -72,6 +72,25 @@ int main() {
   auto blend = [&](const Xf& a, const Xf& b, float t, Xf& bl, Xf& cur, bool pivoted) {
     return PortBlendRigidGeneric<Xf, V, Q>(ops, a, b, t, bl, cur, pivoted ? lift : V{}, pivoted);
   };
+  // A held arm blends its root in camera space, not between two world poses.
+  // Walking and rotating the camera must not move a stationary tracked wrist
+  // in that camera's frame; test both arm sides and all sub-tick phases.
+  for (double side : {-1.,1.}) {
+    const Xf held{{side*.25,.6,-.2},.15};
+    for(int frame=0;frame<10;++frame) {
+      const double angle=frame*.07;
+      const V camera{frame*.13,frame*.2,1.7};
+      const V world=camera+RotX(held.pos,angle);
+      const Xf relative{RotX(world-camera,-angle),held.rollX};
+      for(int phase=0;phase<=10;++phase) {
+        Xf out,cur;
+        REQUIRE(blend(held,relative,phase/10.f,out,cur,false));
+        const V drawnWorld=camera+RotX(out.pos,angle);
+        const V drawnLocal=RotX(drawnWorld-camera,-angle);
+        REQUIRE((drawnLocal-held.pos).MagSquared()<1e-10f);
+      }
+    }
+  }
   // The ball: origin moves 0.4 along Y, rolls ~34 degrees a tick. The drawn
   // centre is blend^-1-composed: view = C * R^-1; the presented centre of the
   // lifted offset is blendCentre + Rb * Rc^-1 * (curCentre - curCentre) = the

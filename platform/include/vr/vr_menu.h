@@ -1087,7 +1087,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"CANNON YAW", FloatText(v.rot_offset_y, 1)});
             rows.push_back({"CANNON ROLL", FloatText(v.rot_offset_z, 1)});
             rows.push_back({"FLOOR POSITION MARKER", OnOff(v.position_marker_enabled)});
-            rows.push_back({"DEFAULT CANNON PRESET", "APPLY"});
+            rows.push_back({"TRADITIONAL PRESET", "APPLY"});
             rows.push_back({"SAMUS CANNON PRESET", "APPLY"});
             rows.push_back({"DETACH VR MENU FROM HAND", OnOff(v.vr_menu_floating)});
             rows.push_back({"DETACH GAME MENU AND MAP", OnOff(v.game_menu_screen_enabled)});
@@ -1946,7 +1946,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
                 v.rot_offset_z = PortVrSettings{}.rot_offset_z;
             }
             break;
-        case 19: // DEFAULT ARM PRESET
+        case 19: // TRADITIONAL PRESET
             v.offset_x = v.offset_y = v.offset_z = 0.0f;
             v.model_offset_x = v.model_offset_z = 0.0f;
             v.model_offset_y = PortVrSettings{}.model_offset_y;

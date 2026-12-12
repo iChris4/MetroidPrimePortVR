@@ -108,7 +108,7 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
   auto* samusPreset = new QPushButton;
   defaultPreset->setIcon(QIcon(QStringLiteral(":/default_arm.png")));
   defaultPreset->setIconSize(QSize(120, 90));
-  defaultPreset->setToolTip(QObject::tr("Default cannon preset"));
+  defaultPreset->setToolTip(QObject::tr("Traditional preset"));
   samusPreset->setIcon(QIcon(QStringLiteral(":/samus_arm.png")));
   samusPreset->setIconSize(QSize(120, 90));
   samusPreset->setToolTip(QObject::tr("Samus cannon preset"));
