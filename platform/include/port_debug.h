@@ -962,6 +962,12 @@ bool TapUpdateToast(float x, float y);
 // second into the startup compile, until its queue first drains), the pipelines built since
 // it opened and the total. The headset draws its own (vr_menu.cpp). Game thread.
 bool ShaderCompilationProgress(uint32_t& done, uint32_t& total);
+// PrimedGun: the boot's wait for a cold startup compile (port_shader_hold.h, wait_for_shaders).
+// CSplashScreen calls ShaderHoldTick at each tick of the opening logos and holds while it is
+// true; A or Start calls ShaderHoldSkip. ShaderHoldActive: the toasts say how to skip. Game thread.
+bool ShaderHoldTick();
+void ShaderHoldSkip();
+bool ShaderHoldActive();
 // Called during simulation, using the effective unbobbed camera direction.
 // pointerHold: under pointer aim, a lock that keeps the pointer where it is instead of
 // re-centring it (the Scan Visor's point orbit, CPlayer::UpdateMouseAim).

@@ -1077,6 +1077,18 @@ void TestCompileToast() {
   Check(CompileToastKey(0, 0) == 0 && CompileToastKey(0, 10) == 1 && CompileToastKey(10, 10) == 101 &&
             CompileToastKey(4, 1000) == CompileToastKey(9, 1000) && CompileToastKey(9, 1000) != CompileToastKey(10, 1000),
         "toast redrawn per percent");
+  // While the boot waits for it: the same panel and bar, a larger last line saying how to skip.
+  const Pixels held = BuildCompileToastPixels(50, 100, true);
+  Check(At(held, 112 + 399, 190) == 0xFFFFB030u && At(held, 20, 100) == 0xD0100804u, "held toast keeps the bar");
+  bool brightHint = false;
+  for (int y = 316; y < 316 + 21 && !brightHint; ++y) {
+    for (int x = 0; x < kWidth && !brightHint; ++x) {
+      brightHint = At(held, x, y) == 0xFFFFF0C8u;
+    }
+  }
+  Check(brightHint, "held toast's skip line");
+  Check(CompileToastKey(50, 100, true) != CompileToastKey(50, 100) && CompileToastKey(50, 100, false) == CompileToastKey(50, 100),
+        "toast redrawn when the hold starts or ends");
 
   // Across the top of a 2 x 1.5 m screen 2 m ahead, turned to face +X: centred, 55% wide,
   // its top edge 5% of the height below the screen's, just in front of it.

@@ -20,6 +20,13 @@ object LauncherNative {
 
     @JvmStatic external fun buildRevision(): String
 
+    /**
+     * {hash, label, detail} of the GPU driver, which a precompiled shader pack must match
+     * ([ShaderPacks]), or an empty array when Vulkan could not be asked. Creates a Vulkan
+     * instance: not on the UI thread.
+     */
+    @JvmStatic external fun gpuIdentity(): Array<String>
+
     /** One tab-separated row per key; see [LauncherKeys]. */
     @JvmStatic external fun keyTable(): Array<String>
 

@@ -37,6 +37,10 @@ static std::vector<uint8_t> compress_buffer;
 #endif
 // Counts the launches that opened the cache; rows record the last one that used them.
 static int64_t cache_launch;
+// PrimedGun: lookups Dawn made this session that found a row, and that found none (a pipeline or
+// shader compiled from source). Under cache_mutex. What a precompiled pack is judged by.
+static uint64_t cache_hits;
+static uint64_t cache_misses;
 
 // 3: rows carry an XXH3-64 checksum of the stored value.
 // 4: rows carry last_used (a launch number); new files use incremental auto_vacuum.
@@ -188,6 +192,54 @@ INSERT INTO aurora_schema VALUES ({});)",
   return true;
 }
 
+// PrimedGun: a precompiled pack, a dawn_cache.db captured on the same app build and GPU driver
+// (tools/shader_pack.py), dropped beside the cache as dawn_cache_import.db by the Quest
+// launcher's download or by hand. Its rows join this cache once, where this cache has no row
+// of that key, and the file goes. Dawn's keys hold its own build, the GPU, the driver and the
+// toggles, so a row from any other device is never looked up: it costs space until the prune
+// after the startup compile (cache_prune) drops it. Rows keep their checksums, and Dawn checks
+// its own hash inside each value. A pack that fails is deleted; the cache itself is untouched.
+static void import_pack() {
+  const auto path = io::fs_path_from_string(g_config.cachePath) / "dawn_cache_import.db";
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(path, ec)) {
+    return;
+  }
+  const std::string file = io::fs_path_to_string(path);
+  sqlite3_stmt* attach = nullptr;
+  bool attached = sqlite3_prepare_v2(db, "ATTACH DATABASE ? AS pack", -1, &attach, nullptr) == SQLITE_OK &&
+                  sqlite3_bind_text(attach, 1, file.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+                  sqlite3_step(attach) == SQLITE_DONE;
+  if (!attached) {
+    Log.warn("Dawn cache pack {}: cannot be opened ({}); deleting it", file, sqlite3_errmsg(db));
+  }
+  sqlite3_finalize(attach);
+  if (attached) {
+    const auto schema = select_uint64("SELECT COALESCE(MAX(value), 0) FROM pack.aurora_schema");
+    const auto rows = schema == static_cast<uint64_t>(CACHE_SCHEMA)
+                          ? select_uint64("SELECT COUNT(*) FROM pack.cache")
+                          : std::nullopt;
+    if (!rows) {
+      Log.warn("Dawn cache pack {}: not a schema {} Dawn cache; deleting it", file, CACHE_SCHEMA);
+    } else {
+      sqlite::Transaction tx(db, Log, true);
+      const auto insert = fmt::format("INSERT OR IGNORE INTO main.cache "
+                                      "(key, value, size, compressed, checksum, last_used) "
+                                      "SELECT key, value, size, compressed, checksum, {} FROM pack.cache",
+                                      cache_launch);
+      if (tx && sqlite::exec(db, insert.c_str()) == SQLITE_OK) {
+        const auto added = sqlite3_changes64(db);
+        tx.commit();
+        Log.info("Dawn cache: imported {} of the {} entries of pack {}", added, *rows, file);
+      } else {
+        Log.warn("Dawn cache pack {}: import failed ({}); deleting it", file, sqlite3_errmsg(db));
+      }
+    }
+    sqlite::exec(db, "DETACH DATABASE pack;");
+  }
+  sqlite::delete_db_files(file, Log);
+}
+
 static int open_db(const std::string& file) {
   // quick_check reads every page: 7.5 s for an 800 MiB cache on a phone. Rows carry
   // their own checksums, and a damaged page found later deletes the file anyway.
@@ -242,6 +294,7 @@ static bool cache_init_core() {
     note_if_corrupt();
     return false;
   }
+  import_pack();
 
   ret = sqlite3_prepare_v3(db, "SELECT value, size, compressed, checksum, last_used FROM cache WHERE key = ?", -1,
                            SQLITE_PREPARE_PERSISTENT, &load_stmt, nullptr);
@@ -558,6 +611,7 @@ size_t load_from_cache(void const* key, size_t keySize, void* value, size_t valu
   } else if (ret == SQLITE_DONE) {
     // Miss
     foundSize = 0;
+    ++cache_misses;
   } else {
     Log.error("Looking up cache key failed: {}", sqlite3_errmsg(db));
     note_if_corrupt();
@@ -568,6 +622,8 @@ size_t load_from_cache(void const* key, size_t keySize, void* value, size_t valu
   check(sqlite3_reset(load_stmt));
 
   if (loadSucceeded) {
+    // Dawn asks twice for a row it finds (its size, then its bytes): counted at the second.
+    ++cache_hits;
     cache_keys_used.push_back(keyHash);
     // Marks the row used by this launch, once per launch, for the aged prune.
     if (stale) {
@@ -658,6 +714,8 @@ void cache_prune() {
   if (!cache_init()) {
     return;
   }
+  // PrimedGun: called once the startup compile has drained, so these are its numbers.
+  Log.info("Dawn cache: {} hits, {} misses during the startup compile", cache_hits, cache_misses);
   if (cache_keys_used.empty()) {
     Log.warn("Skipping Dawn cache prune because no cache keys were used");
     return;
@@ -725,6 +783,11 @@ void cache_shutdown() {
   compress_buffer.clear();
 #endif
   cache_keys_used.clear();
+  if (db != nullptr) {
+    Log.info("Dawn cache: {} hits, {} misses this session", cache_hits, cache_misses);
+  }
+  cache_hits = 0;
+  cache_misses = 0;
   if (abort_pending) {
     cache_abort();
     return;

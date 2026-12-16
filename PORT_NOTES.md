@@ -1,3 +1,102 @@
+## 2026-12-15: precompiled shaders: compile hold, Quest shader packs
+
+Goal: no shader stutter and no compile wait at a first play, above all on the
+Quest 3, where a draw whose eye shader is not built waits for it (skipping it
+faults the Adreno 740) and a cold start compiles the whole list from source.
+Three parts, the same in PrimedGun Echoes.
+
+**Compile hold** (`platform/include/port_shader_hold.h`, tested by
+`port_shader_hold_tests`). At the first logo (`CSplashScreen`, before the
+resume prompt) the boot probes the compile for one second; when the queue
+would take more than about 5 s at the measured rate, it holds on the logo with
+the "Compiling shaders" count and "Press A or Start to play now" (the
+headset's toast says PRESS A TO PLAY NOW). It lets go when the queue is
+empty, on A/Start, after 30 s without progress, while the D3D11 front-end hold
+pauses background builds, or when the setting is off: `wait_for_shaders`
+(Video > Quality, default on; `MP_SHADER_HOLD=0|1` for one run). A warm start
+never stops. Log: `port: shader hold: ...`.
+
+**Pack import** (`extern/aurora/lib/webgpu/gpu_cache.cpp`, byte-identical in
+both forks). A `dawn_cache_import.db` in the cache folder, of the current
+`CACHE_SCHEMA`, is merged into `dawn_cache.db` at startup (`INSERT OR IGNORE`,
+rows stamped with this launch so the prune keeps them) and deleted, good or
+bad. Aurora now logs Dawn hits and misses at the end of the startup compile
+and at shutdown: the number a pack is judged by.
+
+**Quest launcher.** `ShaderPacks.kt` reads `manifest.json` of
+`iChris4/PrimedGun-ShaderCache` and picks the pack of this game, version code
+and GPU identity (`LauncherNative.gpuIdentity()`: a Vulkan probe in the
+launcher library, FNV-1a of vendor, device, driver version,
+pipelineCacheUUID, device and driver names; dlopen, no new link).
+`ShaderPackController.kt` downloads it on resume (release assets of that
+repository only, size and SHA-256 checked through
+`ReleaseUpdates.downloadVerified`), into the cache folder as the import file.
+Setup tab: a "Precompiled Shaders" switch (default on), status, progress, Skip
+/ Download / Retry; Play during a download asks Play Now or Wait. No pack, no
+network or a custom GPU driver: silent, the hold covers it. Scripted actions
+on the launcher (`--es primedgun_shader_cache export|clear|import|backup|restore`,
+`ShaderCacheTools.kt`) work on the release APK, refuse while the game runs,
+and write `shader-cache-result.txt`; Game Options > Export Shader Cache gives
+testers the same export. `tools/shader_pack.py` (same file in both repos)
+packs a cache, captures a pack on the connected Quest on a scratch profile
+with the player's caches backed up and put back, and verifies one.
+
+PC checks (RTX 5080, Vulkan, scratch `MP_USER_PATH`, flat): cold, 8 threads,
+605 pipelines ready in 5.2 s, hold not needed; cold with
+`MP_PIPELINE_THREADS=1`, hold 5.1 s then "compile done"; with a pack made from
+that run's cache, 1764 entries imported, 1957 hits / 0 misses, ready in 1.6 s,
+no hold, import file gone. Kotlin: `ShaderPacksTest` (selection, URL trust,
+bad manifests) passes. Not checked yet: the hold screen and A in the headset,
+the download row in the panel (a pack on the Quest 3: see the results below).
+
+**Shader tour** (`tools/quest_shader_tour.py`, run on the Quest 3 on
+2026-12-16). On the Quest, scratch profile, console over `adb forward`: one
+start per world (`MP_BOOT_WORLD`), `warp` to each of the 275 rooms of the AP
+room table; in each room items, four facings, every visor (thermal and X-ray
+redraw the room's own geometry and creatures), the ball with bombs, boost and
+a power bomb, and the room's enemies frozen then killed, each kind (class and
+model) once per run (`goto`, `freeze`, `kill`; only enemies of the player's
+area, since a neighbouring loaded area does not tick). Every beam (shot,
+charge, missile) only in the first room of each world: lights and fog are
+uniforms, not pipeline keys, so the arm cannon and its shots draw with the
+same pipelines in every room. Once per world, at its last room, damage and
+death; the front end, pause screen and map once. It exports the app's caches
+before and after (the player keeps the added rows); `primedgun_seed.py build`
+then takes the PC cache and the export. Resumable (`done.txt`, `kills.txt`).
+Not covered: enemy attacks, boss fights, cutscenes, scanning, pickups; the
+caches saved by play (PC VR rows are twinned) fill part of that.
+
+Results (Quest 3, 2026-12-16, about 1 h 40 in all): 274 of 275 rooms. Each
+start boots the world's first room, sets `seamlesspickups 1`, then warps:
+booted straight into Ruined Fountain the game sat on a pickup message for
+good. Missile Station Mines is left out: standing in the station, the game
+stops ticking and A does not resume it. Kills include Flaahgra, a Metroid and
+both Metroid Prime stages. The player's own
+Quest cache was beta.2's (GX version 15): nothing usable. New
+`assets/primedgun_pipeline_cache.db` from the PC cache and the tour's export:
+7137 rows (was 3173): mono 2515, MultiviewClip 2300, MultiviewFull 22,
+EyeClipImmediate 2300. On the Quest 3 that list is 3414 pipelines: a cold
+start (caches cleared, headset awake) had them ready after 75.7 s, the hold
+letting go at 74.0 s on "compile done"; warm, 3469 pipelines in 5.4 s (10409
+Dawn hits, 0 misses). Two earlier cold runs took 229 and 233 s with the
+headset asleep on the desk: the system throttles a sleeping headset, so only
+awake timings count. A launcher action right after the game ends, or while the
+headset sleeps, times out in the shell ("Timeout while requesting window
+placement"); `launcher_action` force-stops the launcher, wakes the headset,
+waits 5 s after a game and relaunches every 15 s until the activity is up. The
+guardian's dialog does the same to a headset on a desk, outside its boundary
+(seen in logcat as `GuardianDialogActivity`), and most likely also stalled an
+Echoes capture's game at GPU init for its whole 900 s: `shader_pack.py` now
+pauses the guardian for its run (`debug.oculus.guardian_pause`, the player's
+value put back), as the tour does.
+
+Pack (2.0.0-beta.11 dev build, versionCode 16, Adreno 740, GPU identity
+e3a6c1b189640743): `shader_pack.py capture` wrote 8280 Dawn entries (56.3 MiB
+of blobs, a 65.0 MiB file). `verify` on cleared caches: 8280 imported, 3414
+pipelines ready in 4.6 s, 10145 Dawn hits / 0 misses, no hold (warm start).
+Cold against pack: 75.7 s against 4.6 s. Not published: a pack is only valid
+for the exact APK released (`docs/RELEASING.md`).
+
 ## 2026-12-09: roll-independent shoulder yaw history
 
 Supersedes the fused-forward/right estimator: the right axis leaked roll into

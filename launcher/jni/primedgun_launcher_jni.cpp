@@ -21,10 +21,14 @@
 
 #include "port_build_info.h"
 
+#include <dlfcn.h>
 #include <jni.h>
+#include <vulkan/vulkan.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -232,6 +236,138 @@ void ThrowToJava(JNIEnv* env, const char* what) {
   }
 }
 
+// --- GPU identity --------------------------------------------------------------
+// Which compiled shaders this headset can reuse. Dawn keys its blob cache (the game's
+// dawn_cache.db) with the GPU, the driver's description and version, and Vulkan's
+// pipelineCacheUUID, so a precompiled pack (tools/shader_pack.py) only helps a headset
+// whose driver reports the same. The hash covers those fields; the game itself never
+// sees it. Vulkan is opened here with dlopen: the launcher library links nothing new,
+// and a device without it simply has no identity.
+
+struct GpuIdentity {
+  std::string hash;   // 16 hex digits, "" when Vulkan could not be asked
+  std::string label;  // for people: GPU name and driver
+  std::string detail; // every field the hash covers
+};
+
+uint64_t Fnv1a64(std::string_view text) {
+  uint64_t hash = 0xcbf29ce484222325ull;
+  for (const char c : text) {
+    hash ^= static_cast<unsigned char>(c);
+    hash *= 0x100000001b3ull;
+  }
+  return hash;
+}
+
+std::string Hex(uint64_t value, int digits) {
+  char text[17];
+  std::snprintf(text, sizeof(text), "%0*llx", digits, static_cast<unsigned long long>(value));
+  return text;
+}
+
+std::string VersionText(uint32_t version) {
+  return std::to_string(VK_API_VERSION_MAJOR(version)) + '.' + std::to_string(VK_API_VERSION_MINOR(version)) +
+         '.' + std::to_string(VK_API_VERSION_PATCH(version));
+}
+
+// A string field of a Vulkan struct, which may lack its terminator.
+template <size_t N>
+std::string FixedText(const char (&field)[N]) {
+  return std::string(field, strnlen(field, N));
+}
+
+GpuIdentity ProbeGpu() {
+  GpuIdentity identity;
+  void* library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+  if (library == nullptr) {
+    return identity;
+  }
+  const auto getProc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(library, "vkGetInstanceProcAddr"));
+  const auto createInstance =
+      getProc != nullptr ? reinterpret_cast<PFN_vkCreateInstance>(getProc(nullptr, "vkCreateInstance")) : nullptr;
+  if (createInstance == nullptr) {
+    dlclose(library);
+    return identity;
+  }
+  uint32_t instanceVersion = VK_API_VERSION_1_0;
+  if (const auto enumerateVersion =
+          reinterpret_cast<PFN_vkEnumerateInstanceVersion>(getProc(nullptr, "vkEnumerateInstanceVersion"))) {
+    enumerateVersion(&instanceVersion);
+  }
+  VkApplicationInfo app{};
+  app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+  app.pApplicationName = "PrimedGun launcher";
+  app.apiVersion = instanceVersion >= VK_API_VERSION_1_1 ? VK_API_VERSION_1_1 : VK_API_VERSION_1_0;
+  VkInstanceCreateInfo create{};
+  create.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+  create.pApplicationInfo = &app;
+  VkInstance instance = VK_NULL_HANDLE;
+  if (createInstance(&create, nullptr, &instance) != VK_SUCCESS) {
+    dlclose(library);
+    return identity;
+  }
+  const auto load = [&](const char* name) { return getProc(instance, name); };
+  const auto destroyInstance = reinterpret_cast<PFN_vkDestroyInstance>(load("vkDestroyInstance"));
+  const auto enumerateDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(load("vkEnumeratePhysicalDevices"));
+  const auto getProperties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(load("vkGetPhysicalDeviceProperties"));
+  const auto getProperties2 =
+      app.apiVersion >= VK_API_VERSION_1_1
+          ? reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(load("vkGetPhysicalDeviceProperties2"))
+          : nullptr;
+  const auto enumerateExtensions =
+      reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(load("vkEnumerateDeviceExtensionProperties"));
+
+  // A headset has one GPU, which OpenXR hands the game too.
+  uint32_t count = 1;
+  VkPhysicalDevice device = VK_NULL_HANDLE;
+  const VkResult listed = enumerateDevices != nullptr ? enumerateDevices(instance, &count, &device) : VK_ERROR_UNKNOWN;
+  if ((listed == VK_SUCCESS || listed == VK_INCOMPLETE) && count > 0 && device != VK_NULL_HANDLE &&
+      getProperties != nullptr) {
+    VkPhysicalDeviceProperties properties{};
+    getProperties(device, &properties);
+    // driverName and driverInfo: core in Vulkan 1.2, else VK_KHR_driver_properties.
+    bool hasDriverProperties = properties.apiVersion >= VK_API_VERSION_1_2;
+    if (!hasDriverProperties && enumerateExtensions != nullptr) {
+      uint32_t extensionCount = 0;
+      enumerateExtensions(device, nullptr, &extensionCount, nullptr);
+      std::vector<VkExtensionProperties> extensions(extensionCount);
+      if (extensionCount > 0 &&
+          enumerateExtensions(device, nullptr, &extensionCount, extensions.data()) == VK_SUCCESS) {
+        hasDriverProperties = std::any_of(extensions.begin(), extensions.end(), [](const VkExtensionProperties& e) {
+          return std::strcmp(e.extensionName, VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME) == 0;
+        });
+      }
+    }
+    VkPhysicalDeviceDriverProperties driver{};
+    driver.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
+    if (hasDriverProperties && getProperties2 != nullptr) {
+      VkPhysicalDeviceProperties2 properties2{};
+      properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+      properties2.pNext = &driver;
+      getProperties2(device, &properties2);
+    }
+    std::string uuid;
+    for (const uint8_t byte : properties.pipelineCacheUUID) {
+      uuid += Hex(byte, 2);
+    }
+    const std::string name = FixedText(properties.deviceName);
+    const std::string driverName = FixedText(driver.driverName);
+    const std::string driverInfo = FixedText(driver.driverInfo);
+    identity.detail = "vendor=" + Hex(properties.vendorID, 4) + ";device=" + Hex(properties.deviceID, 8) +
+                      ";driver_version=" + Hex(properties.driverVersion, 8) + ";pipeline_cache_uuid=" + uuid +
+                      ";name=" + name + ";driver_name=" + driverName + ";driver_info=" + driverInfo;
+    identity.hash = Hex(Fnv1a64(identity.detail), 16);
+    // Adreno's driverInfo runs over several lines (build, date, compiler): the label keeps the first.
+    const std::string driverLine = driverInfo.substr(0, driverInfo.find_first_of("\r\n"));
+    identity.label = name + ", driver " + (driverLine.empty() ? VersionText(properties.driverVersion) : driverLine);
+  }
+  if (destroyInstance != nullptr) {
+    destroyInstance(instance, nullptr);
+  }
+  dlclose(library);
+  return identity;
+}
+
 // Runs `body` under the lock; a C++ exception becomes a Java one.
 template <typename Result, typename Body>
 Result Guarded(JNIEnv* env, Result fallback, Body&& body) {
@@ -272,6 +408,23 @@ LAUNCHER_JNI(jboolean, init)(JNIEnv* env, jclass, jstring userFolder, jstring sh
 
 LAUNCHER_JNI(jstring, buildRevision)(JNIEnv* env, jclass) {
   return ToJava(env, MP_BUILD_REVISION);
+}
+
+// {hash, label, detail} of the GPU driver (see ProbeGpu), or an empty array. Creates a
+// Vulkan instance: call it off the UI thread. Not under the lock: it touches no state.
+LAUNCHER_JNI(jobjectArray, gpuIdentity)(JNIEnv* env, jclass) {
+  try {
+    const GpuIdentity identity = ProbeGpu();
+    if (identity.hash.empty()) {
+      return ToJavaArray(env, {});
+    }
+    return ToJavaArray(env, {identity.hash, identity.label, identity.detail});
+  } catch (const std::exception& e) {
+    ThrowToJava(env, e.what());
+  } catch (...) {
+    ThrowToJava(env, "unknown native error");
+  }
+  return nullptr;
 }
 
 // Every key the launcher edits, one per entry, tab-separated:

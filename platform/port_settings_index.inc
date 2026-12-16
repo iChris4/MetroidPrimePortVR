@@ -191,6 +191,7 @@
 {"Video", "Display", "HUD and view", "Arm cannon up", "arm cannon gun offset up height position"},
 {"Video", "Quality", "Quality", "Anti-aliasing", "msaa aa smoothing edges jagged"},
 {"Video", "Quality", "Quality", "Show shader compilation", "shader compile progress toast"},
+{"Video", "Quality", "Quality", "Wait for shaders at a cold start", "shader compile wait hold stutter first launch"},
 {"Video", "Quality", "Quality", "Show F1 hint at launch", "f1 hint menu launch tip"},
 {"Video", "Quality", "Quality", "Anisotropic filtering", "anisotropic texture filter sharp"},
 {"Video", "Quality", "Quality", "Per-pixel lighting", "per pixel lighting shading smooth dolphin"},

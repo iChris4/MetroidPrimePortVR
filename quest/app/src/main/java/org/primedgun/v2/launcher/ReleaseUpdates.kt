@@ -108,7 +108,21 @@ internal object ReleaseUpdates {
             checksum(text(release.checksumUrl, 1048576), release.name)
         }
         require(sha.matches(expected)) { "No unambiguous checksum was found for this APK." }
-        val c = connection(release.url)
+        downloadVerified(release.url, release.size, expected, file,
+            tooLarge = "APK exceeds the published download size.",
+            failed = "Update verification failed. Nothing has been installed.") { done, _ ->
+            progress((done * 100 / release.size).toInt())
+        }
+    }
+    /**
+     * Downloads [url] to [file] over HTTPS, checking its [size] and SHA-256 [expected] as it comes;
+     * on any failure the file is deleted. [progress] gets (bytes so far, size) at each percent.
+     * Also used for the precompiled shader packs ([ShaderPacks]).
+     */
+    suspend fun downloadVerified(url: String, size: Long, expected: String, file: File,
+                                 tooLarge: String, failed: String, progress: (Long, Long) -> Unit) {
+        require(size > 0 && sha.matches(expected)) { failed }
+        val c = connection(url)
         var complete = false
         try {
             val hash = MessageDigest.getInstance("SHA-256")
@@ -119,15 +133,13 @@ internal object ReleaseUpdates {
                     currentCoroutineContext().ensureActive()
                     val n = input.read(buffer); if (n < 0) break
                     total += n
-                    require(total <= release.size) { "APK exceeds the published download size." }
+                    require(total <= size) { tooLarge }
                     hash.update(buffer,0,n); output.write(buffer,0,n)
-                    val percent = (total * 100 / release.size).toInt()
-                    if (percent != last) { last=percent; progress(percent) }
+                    val percent = (total * 100 / size).toInt()
+                    if (percent != last) { last=percent; progress(total, size) }
                 }
             } }
-            require(total == release.size && hash.digest().joinToString("") { "%02x".format(it) } == expected.lowercase()) {
-                "Update verification failed. Nothing has been installed."
-            }
+            require(total == size && hash.digest().joinToString("") { "%02x".format(it) } == expected.lowercase()) { failed }
             complete = true
         } finally { c.disconnect(); if (!complete) file.delete() }
     }

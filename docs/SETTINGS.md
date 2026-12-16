@@ -836,6 +836,12 @@
   progress bar while the shader cache compiles at startup (draws whose shader
   isn't ready are skipped meanwhile), and a note in the top left corner for the
   first seconds of each launch saying how to open the overlay.
+- Wait for shaders at a cold start (Video > Quality, persisted as `wait_for_shaders`,
+  on by default): when the startup shader compile would take more than about five
+  seconds (a new install, an app or GPU driver update), the boot stays on the first
+  logo with the compile progress until it is done, so play starts without shader
+  stutter. A or Start plays at once. A warm start never waits. `MP_SHADER_HOLD=0`
+  or `=1` overrides it for one run.
 - HUD scale (Video > Display and pause Options > Display, persisted as `hud_scale`,
   50-100 percent, default 100): shrinks the combat HUD, radar, beam and visor
   menus and the minimap toward the screen centre, each frame as a whole so the

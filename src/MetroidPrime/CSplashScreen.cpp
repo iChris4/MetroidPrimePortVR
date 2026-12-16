@@ -46,6 +46,11 @@ CIOWin::EMessageReturn CSplashScreen::OnMessage(const CArchitectureMessage& mess
   if (PortDebug::FastBoot()) {
     // Fast boot drives the front end itself.
   } else if (message.GetType() == kAM_TimerTick) {
+    // Port: a cold start's shaders compile first, with the logo up and the compile
+    // toast saying how to skip; a warm start never stops here (port_shader_hold.h).
+    if (PortDebug::ShaderHoldTick()) {
+      return kMR_Exit;
+    }
     PortResumePromptTick();
     if (PortResumePromptAccepted()) {
       fprintf(stderr, "[resume] accepted during splash %d\n", static_cast< int >(mSplash));
@@ -58,6 +63,14 @@ CIOWin::EMessageReturn CSplashScreen::OnMessage(const CArchitectureMessage& mess
       return kMR_Exit;
     }
   } else if (message.GetType() == kAM_UserInput) {
+    if (PortDebug::ShaderHoldActive()) {
+      // Port: A or Start plays now; no press reaches the logo or the resume prompt.
+      const CFinalInput& input = MakeMsg::GetParmUserInput(message).GetUserInput();
+      if (input.ControllerNumber() == 0 && (input.PA() || input.PStart())) {
+        PortDebug::ShaderHoldSkip();
+      }
+      return kMR_Exit;
+    }
     if (PortResumePromptInput(MakeMsg::GetParmUserInput(message).GetUserInput())) {
       // The front end's sounds are not loaded yet: drop the click, don't defer it.
       PortResumePromptTakeSound();

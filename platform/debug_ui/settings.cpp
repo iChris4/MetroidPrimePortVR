@@ -236,6 +236,7 @@ const SettingKey kSettingKeys[] = {
      [](std::ostream& out) { out << kPromptGlyphs[sPromptGlyphs.load(std::memory_order_relaxed)]; }, false,
      "playstation", "keyboard"},
     BoolKey< &sShowShaderCompilation >("show_shader_compilation"),
+    BoolKey< &sWaitForShaders >("wait_for_shaders"),
     BoolKey< &sShowMenuHint >("show_menu_hint"),
     {"hud_scale",
      [](const std::string& value) {

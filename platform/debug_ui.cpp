@@ -98,6 +98,8 @@ bool sMenuExit = true;
 // Index into kPromptGlyphs; 0 = follow the input in use. Atomic: PortPrompts reads it off the UI thread.
 std::atomic< int > sPromptGlyphs{0};
 bool sShowShaderCompilation = true;
+// PrimedGun: a cold start waits on the first logo for the startup compile (port_shader_hold.h).
+bool sWaitForShaders = true;
 bool sShowMenuHint = true;
 int sHudScale = PortDebug::kHudScaleMax;
 #if defined(PORT_TOUCH_CONTROLS)

@@ -2556,7 +2556,9 @@ inline constexpr float kToastFloatingWidth = 0.675f;
 inline constexpr float kToastFloatingDistance = 1.35f;
 inline constexpr float kToastFloatingRaise = 0.25f;
 
-inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total) {
+// holding: the boot waits for this compile (PortDebug::ShaderHoldTick), so the last line says
+// how to play at once instead.
+inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total, bool holding = false) {
     Pixels pixels(static_cast<size_t>(kWidth) * kImageHeight, 0u);
     const int width = kWidth;
     const int height = kImageHeight;
@@ -2582,15 +2584,19 @@ inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total) {
     const std::string count = std::to_string(done) + " / " + std::to_string(total);
     DrawString(pixels, width, height, count.c_str(), (kWidth - TextWidth(count.c_str(), 4)) / 2, 250, 4,
                0xFFFFF0C8u);
-    constexpr const char* hint = "THIS CAN TAKE A FEW MINUTES ON THE FIRST LAUNCH";
-    DrawString(pixels, width, height, hint, (kWidth - TextWidth(hint, 2)) / 2, 320, 2, 0xFFD8C0A0u);
+    const char* hint = holding ? "PRESS A TO PLAY NOW" : "THIS CAN TAKE A FEW MINUTES ON THE FIRST LAUNCH";
+    const int hint_scale = holding ? 3 : 2;
+    DrawString(pixels, width, height, hint, (kWidth - TextWidth(hint, hint_scale)) / 2, holding ? 316 : 320, hint_scale,
+               holding ? 0xFFFFF0C8u : 0xFFD8C0A0u);
     return pixels;
 }
 
 // Rebuild the image when this changes: PrimedGun's percent granularity, as the
-// count moves many times a second.
-inline uint32_t CompileToastKey(uint32_t done, uint32_t total) {
-    return total == 0 ? 0u : static_cast<uint32_t>(static_cast<uint64_t>(std::min(done, total)) * 100u / total) + 1u;
+// count moves many times a second, and the hold's line.
+inline uint32_t CompileToastKey(uint32_t done, uint32_t total, bool holding = false) {
+    const uint32_t percent =
+        total == 0 ? 0u : static_cast<uint32_t>(static_cast<uint64_t>(std::min(done, total)) * 100u / total) + 1u;
+    return percent | (holding ? 0x100u : 0u);
 }
 
 inline Pixels BuildResumeToastPixels(const std::string& room, const std::string& saved, bool after_crash,

@@ -547,6 +547,12 @@ void DrawVideoQuality() {
   }
   ImGui::SetItemTooltip("A small progress bar while the shader cache compiles at startup (longest on the first\n"
                         "start after an install or update). Draws whose shader isn't ready yet are skipped.");
+  if (ImGui::Checkbox("Wait for shaders at a cold start", &sWaitForShaders)) {
+    MarkDirty();
+  }
+  ImGui::SetItemTooltip("When the startup compile would take more than a few seconds (the first start after an\n"
+                        "install, an update or a new GPU driver), the boot waits on the first logo until it is\n"
+                        "done, so nothing pops in or stutters in game. A or Start skips the wait.");
   if (ImGui::Checkbox("Show F1 hint at launch", &sShowMenuHint)) {
     MarkDirty();
   }

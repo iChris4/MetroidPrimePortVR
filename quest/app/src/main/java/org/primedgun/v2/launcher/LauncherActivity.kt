@@ -20,8 +20,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -137,6 +141,16 @@ class LauncherActivity : AppCompatActivity() {
     private var exitGrace = 0
     private var forceStopOffered = false
 
+    // Play was pressed during the shader pack's download and the player chose to wait.
+    private var playAfterShaderPack = false
+    private val shaderPackListener: (ShaderPackController.State) -> Unit = { state ->
+        if (playAfterShaderPack && state !is ShaderPackController.State.Downloading &&
+            state !is ShaderPackController.State.Checking) {
+            playAfterShaderPack = false
+            if (panelResumed) play()
+        }
+    }
+
     private val poll = object : Runnable {
         override fun run() {
             updateRunning()
@@ -180,16 +194,28 @@ class LauncherActivity : AppCompatActivity() {
                 getString(R.string.primedgun_settings_unreadable, QuestStorage.settingsFile(this).path)
             )
         }
+        if (savedInstanceState == null) {
+            runScriptedShaderCacheAction(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        runScriptedShaderCacheAction(intent)
     }
 
     override fun onStart() {
         super.onStart()
         PrimedGunTransfer.addListener(transferListener)
+        ShaderPackController.addListener(shaderPackListener)
     }
 
     override fun onStop() {
         super.onStop()
         PrimedGunTransfer.removeListener(transferListener)
+        ShaderPackController.removeListener(shaderPackListener)
+        playAfterShaderPack = false
     }
 
     override fun onResume() {
@@ -212,6 +238,8 @@ class LauncherActivity : AppCompatActivity() {
         // A game that is just ending still has its process for a moment.
         exitGrace = EXIT_GRACE_POLLS
         handler.postDelayed(poll, POLL_MS)
+        // This version's precompiled shaders, once, while the game is closed.
+        ShaderPackController.check(this, gameRunning)
     }
 
     override fun onPause() {
@@ -311,6 +339,11 @@ class LauncherActivity : AppCompatActivity() {
             return
         }
         if (!saveSettings(showResult = false)) return
+        // The game merges the pack as it starts: one still downloading would come too late.
+        (ShaderPackController.state as? ShaderPackController.State.Downloading)?.let {
+            askWaitForShaderPack(it)
+            return
+        }
         reapplyCannonPack()
         QuestStorage.clearLastError(this)
         try {
@@ -327,6 +360,24 @@ class LauncherActivity : AppCompatActivity() {
         updateFooter()
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, POLL_MS)
+    }
+
+    private fun askWaitForShaderPack(state: ShaderPackController.State.Downloading) {
+        val megabyte = 1024L * 1024
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.primedgun_section_shaders)
+            .setMessage(getString(R.string.primedgun_shader_pack_wait_message, (state.done / megabyte).toInt(),
+                ((state.total + megabyte - 1) / megabyte).toInt()))
+            .setPositiveButton(R.string.primedgun_shader_pack_play_now) { _, _ ->
+                ShaderPackController.skip(this)
+                play()
+            }
+            .setNegativeButton(R.string.primedgun_shader_pack_wait) { _, _ ->
+                // The listener starts the game once the download ends, whichever way it ends.
+                playAfterShaderPack = true
+                if (!ShaderPackController.downloading) shaderPackListener(ShaderPackController.state)
+            }
+            .show()
     }
 
     // A slot whose files went missing (the user texture folder emptied over USB) is
@@ -449,6 +500,49 @@ class LauncherActivity : AppCompatActivity() {
             "Copy the extracted files, not the ZIP/7z archive.\n\n" +
             "4. Restart the game after copying. Use one pack/version at a time to avoid conflicting " +
             "replacements. Larger packs use more memory, especially on Quest; choose a lower-resolution version if needed.")
+    }
+
+    // --- shader caches ------------------------------------------------------------------
+
+    /**
+     * `--es primedgun_shader_cache export|clear|import` from tools/shader_pack.py and
+     * tools/quest_shader_tour.py ([ShaderCacheTools]). The extra is consumed, so a recreated
+     * window does not run it again.
+     */
+    private fun runScriptedShaderCacheAction(intent: Intent?) {
+        val action = intent?.getStringExtra(ShaderCacheTools.EXTRA_ACTION) ?: return
+        intent.removeExtra(ShaderCacheTools.EXTRA_ACTION)
+        val context = applicationContext
+        ShaderPackController.holdForScript(context)
+        if (gamePid() != null) {
+            ShaderCacheTools.report(context, action, "the game is running")
+            Toast.makeText(this, getString(R.string.primedgun_shader_cache_game_running), Toast.LENGTH_LONG).show()
+            return
+        }
+        lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) { ShaderCacheTools.runAndReport(context, action) }
+            val text = if (error == null) getString(R.string.primedgun_shader_cache_action_done, action)
+            else getString(R.string.primedgun_shader_cache_action_failed, action, error)
+            Toast.makeText(this@LauncherActivity, text, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Game Options > Export shader cache. */
+    fun exportShaderCache() {
+        if (gameRunning || gamePid() != null) {
+            showMessage(R.string.primedgun_export_shader_cache, getString(R.string.primedgun_shader_cache_game_running))
+            return
+        }
+        val context = applicationContext
+        lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) { ShaderCacheTools.runAndReport(context, "export") }
+            val message = if (error == null) {
+                getString(R.string.primedgun_export_shader_cache_done, ShaderCacheTools.exportFolder(context).path)
+            } else {
+                getString(R.string.primedgun_export_shader_cache_failed, error)
+            }
+            showMessage(R.string.primedgun_export_shader_cache, message)
+        }
     }
 
     /** The end of the last run's log (MP_LOG_FILE), for a headset with no file viewer. */

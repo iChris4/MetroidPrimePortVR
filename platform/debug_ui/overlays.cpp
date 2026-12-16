@@ -18,6 +18,8 @@
 #include "port_update_check.h"
 #include "port_savestate.h"
 #include "port_build_info.h"
+#include "port_log.h"
+#include "port_shader_hold.h"
 
 #include <aurora/gfx.h>
 #include <aurora/imgui.h>
@@ -31,6 +33,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <mutex>
@@ -570,6 +573,56 @@ void HoldBackgroundShadersOnFrontEnd() {
   }
 }
 
+// PrimedGun: the boot's wait for a cold startup compile (port_shader_hold.h). CSplashScreen asks
+// at each of its ticks while the opening logos run; A or Start ends it (ShaderHoldSkip). The
+// toasts below add how to skip while it holds. MP_SHADER_HOLD=0|1 overrides wait_for_shaders.
+namespace {
+PortShaderHold::Decider sShaderHold;
+bool sShaderHoldSkip = false;
+
+double SteadySeconds() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+} // namespace
+
+bool ShaderHoldTick() {
+  using PortShaderHold::State;
+  if (sShaderHold.state() == State::Released) {
+    return false;
+  }
+  const AuroraStats* stats = aurora_get_stats();
+  if (stats == nullptr) {
+    return false;
+  }
+  const double now = SteadySeconds();
+  const bool enabled = port::EnvFlag("MP_SHADER_HOLD", Loaded(sWaitForShaders));
+  const State before = sShaderHold.state();
+  const State state = sShaderHold.Update(now, stats->createdPipelines, stats->queuedPipelines,
+                                         std::exchange(sShaderHoldSkip, false), enabled, sBackgroundShadersHeld);
+  if (state != before) {
+    if (state == State::Holding) {
+      PortLog::Write("port: shader hold: %u pipelines queued, about %.0f s at the measured rate; the boot waits\n",
+                     stats->queuedPipelines, sShaderHold.eta());
+    } else if (before == State::Holding) {
+      PortLog::Write("port: shader hold: released after %.1f s (%s), %u pipelines still queued\n",
+                     now - sShaderHold.holdStart(), PortShaderHold::ReleaseName(sShaderHold.released()),
+                     stats->queuedPipelines);
+    } else {
+      PortLog::Write("port: shader hold: not needed (%s, %u pipelines queued)\n",
+                     PortShaderHold::ReleaseName(sShaderHold.released()), stats->queuedPipelines);
+    }
+  }
+  return state == State::Holding;
+}
+
+void ShaderHoldSkip() {
+  if (sShaderHold.state() == PortShaderHold::State::Holding) {
+    sShaderHoldSkip = true;
+  }
+}
+
+bool ShaderHoldActive() { return sShaderHold.state() == PortShaderHold::State::Holding; }
+
 // While the startup compile runs (the pipeline cache and shipped seed, queued before the first
 // frame): after half a second, a count and a bar since the toast opened. Once that queue has
 // drained, shaders met in game compile without it.
@@ -611,6 +664,10 @@ void DrawShaderCompilationToast() {
     ImGui::TextUnformatted(label);
     ImGui::ProgressBar(total != 0 ? static_cast<float>(done) / static_cast<float>(total) : 0.f,
                        ImVec2(width, std::max(6.f, ImGui::GetFontSize() * 0.4f)), "");
+    // PrimedGun: while the boot waits for it (ShaderHoldTick).
+    if (ShaderHoldActive()) {
+      ImGui::TextDisabled("Press A or Start to play now");
+    }
     TopToastPlaced(viewport);
   }
   ImGui::End();

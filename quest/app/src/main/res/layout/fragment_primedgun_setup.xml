@@ -137,6 +137,58 @@
             android:layout_marginTop="8dp"
             android:text="@string/primedgun_game_options" />
 
+        <!-- Precompiled shaders (ShaderPackController): the switch, what the launcher is doing
+             about this version's pack, and Skip / Download. -->
+        <TextView
+            style="@style/PrimedGunSectionLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/primedgun_section_shaders" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/setup_shader_pack_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/primedgun_shader_pack_switch"
+            android:textColor="@color/primedgun_text" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/setup_shader_pack_status"
+                style="@style/PrimedGunMutedLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                tools:text="Downloading precompiled shaders: 43 / 96 MB" />
+
+            <Button
+                android:id="@+id/setup_shader_pack_action"
+                style="@style/PrimedGunButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:visibility="gone"
+                tools:text="@string/primedgun_shader_pack_skip"
+                tools:visibility="visible" />
+        </LinearLayout>
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/setup_shader_pack_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
         <TextView
             style="@style/PrimedGunSectionLabel"
             android:layout_width="match_parent"

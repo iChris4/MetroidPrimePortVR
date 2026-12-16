@@ -223,6 +223,37 @@ ignores the seed and the `port_primedgun_pipeline_seed` test fails. Rebuild it
 from caches saved by the new build with `python3 tools/primedgun_seed.py build`
 (its docstring says where to pull them from).
 
+### PrimedGun: the Quest's precompiled shader pack
+
+A seed is a list of configs; every device still compiles them itself, which takes a
+Quest 3 one to two minutes at its first start (the game holds the boot on a
+"Compiling shaders" count meanwhile, skippable with A). A pack is the compiled
+result, `dawn_cache.db`, recorded on a Quest 3 by the released APK; the Quest
+launcher downloads it on a headset whose GPU driver matches and the game imports it
+at its next start (`extern/aurora/lib/webgpu/gpu_cache.cpp`, `import_pack`). Dawn's
+keys hold the APK's Dawn build and the driver build, so each release needs its own
+pack, and a Horizon OS driver update needs another one. After the APK is built and
+signed, and before it is announced:
+
+1. Install that exact APK on the Quest 3 (`adb install -r`), headset on the desk,
+   awake, on its charger, the game closed. The tool overrides the proximity sensor
+   and pauses the guardian for its run, and puts both back. A sleeping headset
+   compiles about three times slower, so the cold time it reports is then wrong.
+2. `python tools/shader_pack.py capture --out packs/`: clears the caches (the
+   player's are backed up and put back), starts the game on a scratch profile with
+   default settings, waits for "pipelines ready", exports the cache and writes
+   `packs/prime1-<versionCode>-<gpu>.db` with its `.json` manifest entry and the
+   run's `.log`.
+3. `python tools/shader_pack.py verify packs/prime1-....db --cold`: the pack start
+   must show the import, close to no Dawn misses and a far shorter "pipelines ready".
+4. In `iChris4/PrimedGun-ShaderCache`: create the release `prime1-v<versionName>`,
+   upload the pack as its asset, add the `.json` entry to `manifest.json` on `main`
+   (the URL in it must be that asset's). Players get it at their next launcher start.
+
+`python tools/shader_pack.py restore` puts the player's caches back after a run that
+stopped half way. Testers send `shader-cache-export/` (Game Options > Export Shader
+Cache in the launcher) to extend the seed with what they played.
+
 ## Runtime dependencies
 
 A Linux binary only runs where glibc and libstdc++ are at least as new as the

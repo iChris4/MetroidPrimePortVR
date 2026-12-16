@@ -111,6 +111,7 @@ inline constexpr const char* kPromptGlyphs[] = {"auto",   "xbox",     "playstati
                                                 "switch", "gamecube", "keyboard",
                                                 "steamdeck"};
 extern bool sShowShaderCompilation;
+extern bool sWaitForShaders;
 extern bool sShowMenuHint;
 extern int sHudScale;
 extern int sScanSpread;

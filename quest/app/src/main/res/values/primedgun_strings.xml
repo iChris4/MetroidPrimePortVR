@@ -72,6 +72,30 @@
     <string name="primedgun_card_folder_message">The memory card is the GCI folder:\n%1$s\n\nSaves an import replaced are kept in its _replaced folder.</string>
     <string name="primedgun_last_log_title">Last run (%1$s)</string>
     <string name="primedgun_no_log">No log yet: it is written while the game runs.</string>
+    <string name="primedgun_export_shader_cache">Export Shader Cache</string>
+    <string name="primedgun_export_shader_cache_done">The game\'s shader caches are saved in:\n%1$s\n\nFrom a computer over USB, this is Android/data/org.primedgun.v2/files/shader-cache-export. Sending that folder to the PrimedGun developers helps complete the list of shaders the game prepares before play.</string>
+    <string name="primedgun_export_shader_cache_failed">The shader cache could not be exported: %1$s</string>
+    <string name="primedgun_shader_cache_game_running">Close the game first: it writes its shader caches as it exits.</string>
+    <string name="primedgun_shader_cache_action_done">Shader cache: %1$s done.</string>
+    <string name="primedgun_shader_cache_action_failed">Shader cache: %1$s failed: %2$s</string>
+
+    <!-- Precompiled shaders: the pack download (ShaderPackController) -->
+    <string name="primedgun_section_shaders">Precompiled Shaders</string>
+    <string name="primedgun_shader_pack_switch">Download precompiled shaders for this headset</string>
+    <string name="primedgun_shader_pack_off">Off. The game prepares its shaders on its first start (one to two minutes on a Quest 3).</string>
+    <string name="primedgun_shader_pack_checking">Looking for precompiled shaders...</string>
+    <string name="primedgun_shader_pack_downloading">Downloading precompiled shaders: %1$d / %2$d MB</string>
+    <string name="primedgun_shader_pack_installed">Precompiled shaders are installed for this version (%1$s).</string>
+    <string name="primedgun_shader_pack_none">No precompiled shaders for this version and headset yet. The game prepares them on its first start (one to two minutes on a Quest 3).</string>
+    <string name="primedgun_shader_pack_declined">Skipped. The game prepares its shaders on its first start.</string>
+    <string name="primedgun_shader_pack_failed">Could not download the precompiled shaders: %1$s</string>
+    <string name="primedgun_shader_pack_custom_driver">A custom GPU driver is selected, so precompiled shaders do not apply.</string>
+    <string name="primedgun_shader_pack_skip">Skip</string>
+    <string name="primedgun_shader_pack_download">Download</string>
+    <string name="primedgun_shader_pack_retry">Try Again</string>
+    <string name="primedgun_shader_pack_wait_message">Precompiled shaders are still downloading (%1$d / %2$d MB). Wait, and the game starts once they are in, or play now and let the game prepare them itself.</string>
+    <string name="primedgun_shader_pack_wait">Wait</string>
+    <string name="primedgun_shader_pack_play_now">Play Now</string>
     <string name="primedgun_samus_art">Samus</string>
 
     <!-- Select Game: the copy into the user folder -->
