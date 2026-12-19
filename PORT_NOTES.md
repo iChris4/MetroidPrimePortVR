@@ -1,3 +1,23 @@
+## 2026-12-19: the player's run after the targeted tour
+
+The APK with the 9767-row list on the Quest 3 (5322 pipelines ready in 9.3 s,
+no Dawn miss at startup), a short play in the Phazon Suit: the quick panel,
+Magmoor Caverns' Fiery Shores, the Frigate's Reactor Core Entrance. 56
+pipelines compiled in play (64 on 12-18) and 107 Dawn misses (317): two
+frames over 250 ms (288 and 356 ms) and about 15 waits of 60 to 165 ms. No
+single cause: draws the list has, in another state (alpha writes or depth
+writes left on, culling, a lighting channel, a vertex format), and four with
+the cannon's clip plane. Four more are Remastered's sun-shadow pipelines (the
+player has Remastered shadows on); the list holds retail rows only, so they
+stay out.
+
+**List.** From the 9767-row list and the player's export: 9940 rows (mono
+3422, MultiviewClip 3238, MultiviewFull 42, EyeClipImmediate 3238), every old
+row kept, 52 of the 56 in (the other four are the shadow rows). `ctest -L
+port`: the same four failures as before (vr_menu, launcher, arm_ik,
+settings_index). The APK on the Quest 3: 6702 rows merged, 5378 pipelines
+ready in 9.0 s, no Dawn miss.
+
 ## 2026-12-19: targeted shader tour (Prime 1)
 
 Could a debug room replace the tour? Measured on the tour's record: of the 4248
