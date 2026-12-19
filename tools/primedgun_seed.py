@@ -19,6 +19,10 @@ unpacks it into the app's files folder. One file serves every device:
     as recorded. A mono row that no eye row stands beside gets both eye rows: a player saw the
     draw on the virtual screen only (a cutscene with the cinematic screen on), and with the
     screen off the same draw is an eye pass.
+  - a stage's konst selection (kcSel, kaSel) is reset when no input of the stage is KONST: the
+    game leaves the last material's selection set, the shader never reads it, and aurora resets
+    it too, on every draw and on every cached row it loads (pipeline_unused_inputs). Rows that
+    only differed there are one row.
   - the hash column is not aurora's key. aurora recomputes the key (xxh3 of the config) when
     it merges the seed, so the column only has to be unique: it holds the first 8 bytes of the
     config's blake2b digest, read as a signed little-endian integer.
@@ -75,6 +79,11 @@ ATTRS = SC + 16  # AttrConfig[GX_VA_MAX_ATTR], 8 bytes each, attrType first
 ATTR_SIZE = 8
 VTX_ATTRS = 21  # GX_VA_PNMTXIDX..GX_VA_TEX7, the ones populate_pipeline_config fills
 SHADOW_PASS = GX_CONFIG_SIZE - 4 - 4
+TEV_STAGES = SC + 288  # TevStage[16], 132 bytes each: colorPass a-d and alphaPass a-d first (u32s)
+TEV_STAGE_SIZE = 132
+TEV_STAGE_COUNT = SC + 2400
+KCSEL, KASEL = 72, 76  # within a TevStage
+GX_CC_KONST, GX_CA_KONST = 14, 6
 GX_INDEX8, GX_INDEX16 = 2, 3
 MONO, MULTIVIEW_CLIP, MULTIVIEW_FULL, EYE_CLIP_IMMEDIATE = 0, 1, 2, 3
 MODE_NAMES = ["mono", "MultiviewClip", "MultiviewFull", "EyeClipImmediate"]
@@ -118,10 +127,25 @@ def with_multiview(config, mode):
     return bytes(out)
 
 
+def unused_konst(config):
+    """Offsets of the konst selections set on a stage that reads no KONST input (aurora's
+    pipeline_unused_inputs resets them)."""
+    out = []
+    for i in range(min(u32(config, TEV_STAGE_COUNT), 16)):
+        stage = TEV_STAGES + i * TEV_STAGE_SIZE
+        if GX_CC_KONST not in [u32(config, stage + 4 * k) for k in range(4)] and u32(config, stage + KCSEL):
+            out.append(stage + KCSEL)
+        if GX_CA_KONST not in [u32(config, stage + 16 + 4 * k) for k in range(4)] and u32(config, stage + KASEL):
+            out.append(stage + KASEL)
+    return out
+
+
 def normalised(config):
     out = bytearray(config)
     out[MSAA:MSAA + 4] = (1).to_bytes(4, "little")
     out[HUD_SAMPLE] = 0
+    for offset in unused_konst(config):
+        out[offset:offset + 4] = bytes(4)
     return bytes(out)
 
 
@@ -196,6 +220,8 @@ def seed_problem(row, version):
         return f"msaaSamples {u32(config, MSAA)}, expected 1"
     if config[HUD_SAMPLE]:
         return f"hudSample {config[HUD_SAMPLE]}, expected 0"
+    if unused_konst(config):
+        return "konst selection set on a stage that reads no KONST input"
     return None
 
 
@@ -225,7 +251,7 @@ def read_source(path, version, epoch, seeds, excluded):
     merged, merge_lines = merged_seeds(rows, excluded)
     dropped = collections.Counter()
     mine = set()
-    msaa = hud = 0
+    msaa = hud = konst = 0
     for row in rows:
         reason = drop_reason(row, version, merged)
         if reason:
@@ -234,6 +260,7 @@ def read_source(path, version, epoch, seeds, excluded):
         config = row[4]
         msaa += u32(config, MSAA) != 1
         hud += config[HUD_SAMPLE] != 0
+        konst += bool(unused_konst(config))
         config = normalised(config)
         mine.add(config)
         keep(seeds, config, row[5])
@@ -246,7 +273,8 @@ def read_source(path, version, epoch, seeds, excluded):
         print(line)
     for reason, n in dropped.most_common():
         print(f"  dropped {n}: {reason}")
-    print(f"  normalised: msaaSamples set to 1 on {msaa} rows, hudSample cleared on {hud}")
+    print(f"  normalised: msaaSamples set to 1 on {msaa} rows, hudSample cleared on {hud}, "
+          f"unused konst selections cleared on {konst}")
     return mine
 
 

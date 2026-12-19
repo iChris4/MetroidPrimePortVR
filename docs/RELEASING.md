@@ -218,7 +218,11 @@ seed: the configs the fork's draws ask for (de-indexed vertices, native world
 records) and the headset's eye pipelines, taken from caches saved on a PC VR
 install and on a Quest. The PC executable embeds it; the Quest APK packs it (the
 APK has no upstream seed). Aurora keeps only the eye pipelines the device draws
-with and gives the rows the device's MSAA. It is built for one GX layout epoch
+with and gives the rows the device's MSAA. Like every draw's, each row it loads goes
+through `pipeline_unused_inputs`, which resets what the shader never reads (a
+stage's konst selection when no input of the stage is KONST, among others), so
+rows that differ only there are one pipeline; the seed tool resets them too, and
+`check` refuses a row that keeps one. It is built for one GX layout epoch
 (`PortGxLayoutEpoch`): when that or `GXPipelineConfigVersion` changes, aurora
 ignores the seed and the `port_primedgun_pipeline_seed` test fails. Rebuild it
 from caches saved by the new build with `python3 tools/primedgun_seed.py build`
@@ -262,7 +266,7 @@ The record's cover is computed over the measures in the run's output folder
 pipelines other steps draw too.
 
 Sizes: GitHub refuses a pushed file over 100 MB and warns over 50 MB. The seed
-(41 MiB, 2026-12-19) is mostly zeros and compresses about a hundredfold (xz), so
+(34 MiB, 2026-12-19) is mostly zeros and compresses about a hundredfold (xz), so
 near the limit it can be committed compressed and unpacked by the build. The
 packs below are release assets, up to 2 GiB each, published xz-compressed: a
 pack's rows are zstd-compressed one by one, but the compiled binaries share much

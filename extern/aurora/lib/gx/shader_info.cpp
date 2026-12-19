@@ -443,10 +443,10 @@ ShaderInfo build_shader_info(const ShaderConfig& config) noexcept {
 
 // The pipeline cache keys the whole config, so state the shader never reads split it
 // (tools/pipeline_key_audit.cpp finds such fields). The game leaves lighting set on a channel no
-// stage reads, a texgen no stage samples, and a stage's channel when it reads no rasterized colour.
-// Those reset here, as does a texgen's matrix (the shader reads it from texcoord_scale[i].z). Not
-// channel 1 of a PBR draw, nor stage 0's channel: pbr_func tells its projected-shadow stage by them
-// whatever the stage reads.
+// stage reads, a texgen no stage samples, a stage's channel when it reads no rasterized colour, and
+// a stage's konst selection when no input of it is KONST. Those reset here, as does a texgen's
+// matrix (the shader reads it from texcoord_scale[i].z). Not channel 1 of a PBR draw, nor stage 0's
+// channel: pbr_func tells its projected-shadow stage by them whatever the stage reads.
 void pipeline_unused_inputs(ShaderConfig& config) noexcept {
   const auto info = build_shader_info(config);
   for (int i = 0; i < info.sampledColorChannels.size(); ++i) {
@@ -473,6 +473,21 @@ void pipeline_unused_inputs(ShaderConfig& config) noexcept {
       continue;
     }
     stage.channelId = GX_COLOR_NULL;
+  }
+  // GXSetTevKColorSel and GXSetTevKAlphaSel stay as the last material that used them left them, and
+  // the shader reads a selection only through a KONST input (color_arg_reg, alpha_arg_reg). Kept,
+  // they keyed the same shader once per material drawn before it: 1987 of the 10463 rows of Prime 1's
+  // seed were such copies of another row, and a player's run met new ones (23 of 55 on 2026-12-19).
+  for (int i = 0; i < config.tevStageCount; ++i) {
+    auto& stage = config.tevStages[i];
+    const auto& c = stage.colorPass;
+    const auto& a = stage.alphaPass;
+    if (c.a != GX_CC_KONST && c.b != GX_CC_KONST && c.c != GX_CC_KONST && c.d != GX_CC_KONST) {
+      stage.kcSel = GX_TEV_KCSEL_1;
+    }
+    if (a.a != GX_CA_KONST && a.b != GX_CA_KONST && a.c != GX_CA_KONST && a.d != GX_CA_KONST) {
+      stage.kaSel = GX_TEV_KASEL_1;
+    }
   }
 }
 

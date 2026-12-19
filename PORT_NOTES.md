@@ -1,3 +1,45 @@
+## 2026-12-19 (night): konst selections no stage reads stop keying pipelines
+
+The player's two runs with the 10463-row list (Phazon Suit: Phendrana Drifts,
+then Magmoor Caverns and Phazon Mines): 57 pipelines compiled in play, 15 waits
+for 1.5 s in all, the worst frames 354 ms (Ice Ruins East) and 262 ms (Ruined
+Courtyard). Two are Remastered's sun-shadow pipelines, which the list leaves
+out. Of the 55 retail ones, 23 differ from a list row only by the konst
+selection (kcSel, kaSel) of a stage that reads no KONST input.
+
+**Cause.** GXSetTevKColorSel and GXSetTevKAlphaSel stay as the last material
+that used them left them, and aurora keyed them whether or not the stage reads
+them, so one shader took a new key for each kind of material drawn before it.
+No tour can cover that: it depends on draw order. 1987 of the list's 10463 rows
+were such duplicates, and the reset would also have turned 8 of 52 and 7 of 39
+retail misses of the player's two earlier runs that day into hits.
+
+**Fix.** `pipeline_unused_inputs` (aurora, shader_info.cpp) resets a stage's
+kcSel when none of its colour inputs is KONST, and its kaSel when none of its
+alpha inputs is. It runs on every draw and on every cached row aurora loads, so
+older caches and seeds fold the same way and the layout epoch stays. The seed
+tool resets them too (`normalised`), and `check` refuses a row that keeps one.
+Echoes' aurora already takes konst selections from uniforms.
+
+**Matching without an export.** aurora's key is xxh3-64 of the config, seeded
+with the shader type, and a Quest row is stored as drawn (MSAA 1, no HUD
+sample), so a player's logged keys can be matched against the list's rows and
+one-field changes of them before the launcher's export is at hand: 38 of the 57
+here.
+
+**List.** Rebuilt from the 10463-row list and the player's export: 8557 rows
+(34 MiB, was 41). Every old row is kept once reset, and every retail pipeline of
+the player's three runs that day is in. The run's other 32 retail pipelines were
+real variants of list rows (depth or alpha writes off, lighting on or off, a clip
+plane, the dst alpha setting) or draws the list did not have, in Phendrana's ruins,
+Research Lab Hydra and Shore Tunnel.
+
+**Quest 3.** Warm start with the new APK: 4425 pipelines ready in 9.0 s, no
+Dawn miss (5629 in 9.6 s with the 10463-row list); the first start built the 8
+binaries the headset lacked, in 10.1 s. Two `suits` steps on the desk (Exterior
+Docking Hangar, Air Lock) drew 201 and 338 pipelines and stored 2 new rows,
+neither with a konst selection set. Not yet checked in a player's run.
+
 ## 2026-12-19 (evening): grapples in the shader tour
 
 The player's run with the 9940-row list: 43 pipelines compiled in play, 14
