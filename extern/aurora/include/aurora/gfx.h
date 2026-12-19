@@ -46,6 +46,9 @@ typedef struct {
   uint64_t allocatorUsed, allocatorAllocated; // GetAllocatorMemoryInfo
 } AuroraDawnMemory;
 bool aurora_get_dawn_memory(AuroraDawnMemory* out);
+// PrimedGun: the Dawn cache's lookups this session that found a row (a binary the driver had
+// built before) and that found none (compiled from source). A warm start's are nearly all hits.
+void aurora_get_dawn_cache_lookups(uint64_t* hits, uint64_t* misses);
 // Any thread: within a second, hand the GPU memory Dawn keeps for reuse back to the driver. The submit
 // thread also does it on its own once that memory grows by 64 MiB.
 void aurora_reduce_gpu_memory(void);
@@ -94,6 +97,12 @@ typedef struct {
   uint32_t pending;      // pipelines queued or building
 } AuroraPipelineStats;
 void aurora_get_pipeline_stats(AuroraPipelineStats* out);
+// A tool's tap on pipeline use (the shader tour measures what each of its steps draws with). While
+// on, the hash of every pipeline a draw looks up is kept, as pipeline_cache.db's `hash` column holds
+// it; off forgets them. aurora_pipeline_use_tap_take moves up to `cap` of them to `out` and returns
+// how many: call it until it returns 0. Any thread.
+void aurora_pipeline_use_tap(bool on);
+size_t aurora_pipeline_use_tap_take(uint64_t* out, size_t cap);
 // Live sampled/target TextureRefs grouped by creation label, size and format, most numerous first. Fills up to
 // `cap` groups and returns how many exist; `totals` (optional) gets the count and bytes over all of them.
 typedef struct {

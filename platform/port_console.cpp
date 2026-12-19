@@ -16,6 +16,7 @@
 #include "port_collision_view.h"
 #include "port_console_physics.h"
 #include "port_debug.h"
+#include "vr/vr_settings.h"
 #include "port_discord.h"
 #include "port_freecam.h"
 #include "port_third_person.h"
@@ -66,10 +67,12 @@
 #include "MetroidPrime/CObjectList.hpp"
 #include "MetroidPrime/CPhysicsActor.hpp"
 #include "MetroidPrime/CStateManager.hpp"
+#include "MetroidPrime/CScriptLayerManager.hpp"
 #include "MetroidPrime/CWorld.hpp"
 #include "MetroidPrime/BodyState/CBodyController.hpp"
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
 #include "MetroidPrime/Cameras/CGameCamera.hpp"
+#include "MetroidPrime/Enemies/COmegaPirate.hpp"
 #include "MetroidPrime/Enemies/CPatterned.hpp"
 #include "MetroidPrime/HUD/CSamusHud.hpp"
 #include "MetroidPrime/Player/CGameState.hpp"
@@ -376,6 +379,15 @@ struct Command {
 
 bool sHasCommand = false;
 Command sCmd;
+// What `press`/`stick` hold on port 0 (PortConsoleHeldPad: the VR pad adds it to its own).
+PADStatus sHeldPad{};
+bool sHeldPadSet = false;
+
+void SetConsolePad(const PADStatus& status, bool held) {
+  PADSetVirtualStatus(0, &status);
+  sHeldPad = status;
+  sHeldPadSet = held;
+}
 unsigned sFrame = 0;
 bool sQuit = false;
 
@@ -862,6 +874,13 @@ void CmdObj(CStateManager& mgr) {
     if (const CHealthInfo* health = actor->GetHealthInfo(mgr)) {
       Out("hp %.2f", health->GetHP());
     }
+    if (const CPatterned* enemy = TCastToConstPtr< CPatterned >(actor)) {
+      // The knockback table's row: plasma burns only a medium creature to ash; a small one
+      // explodes, a large one only catches fire.
+      static const char* const kSizes[] = {"small", "medium", "large"};
+      const int size = enemy->GetKnockBackCtrl().GetCreatureSize();
+      Out("size %s", size >= 0 && size < 3 ? kSizes[size] : "?");
+    }
     const rstl::optional_object< CAABox > touch = actor->GetTouchBounds();
     if (touch.valid()) {
       const CVector3f lo = touch->GetMinPoint();
@@ -947,6 +966,133 @@ void CmdSend(CStateManager& mgr) {
                           static_cast< EScriptObjectMessage >(msg));
   Out("sent %s to u%u %08X", kMessageNames[msg], ent->GetUniqueId().Value(),
       ent->GetEditorId().Value());
+  Finish();
+}
+
+// fire <id> <state>: the object sends that state's connections, as when it reaches the state
+// itself (a relay's Zero, a trigger's Entered), whether it is active or not. The shader tour
+// starts a cutscene with what its script starts it with (tools/quest_shader_tour.py).
+void CmdFire(CStateManager& mgr) {
+  if (sCmd.args.size() < 3) {
+    return Finish("usage: fire <id> <state>");
+  }
+  CEntity* ent = FindObject(mgr, sCmd.args[1]);
+  if (ent == nullptr) {
+    return Finish("no such object");
+  }
+  const int state = LookupName(sCmd.args[2], kStateNames, kStateCount);
+  if (state < 0) {
+    return Finish("unknown state");
+  }
+  int count = 0;
+  const rstl::vector< SConnection >& conns = ent->GetConnectionList();
+  for (int i = 0; i < conns.size(); ++i) {
+    count += conns[i].x0_state == state ? 1 : 0;
+  }
+  ent->SendScriptMsgs(static_cast< EScriptObjectState >(state), mgr, kSM_None);
+  Out("fired %s of u%u %08X: %d connections", kStateNames[state], ent->GetUniqueId().Value(),
+      ent->GetEditorId().Value(), count);
+  Finish();
+}
+
+// cinespeed [n]: cinematics run n times faster and are never skipped (0 = off).
+void CmdCineSpeed() {
+  if (sCmd.args.size() > 1) {
+    PortDebug::SetCinematicPlaySpeed(static_cast< float >(std::atof(sCmd.args[1].c_str())));
+  }
+  Out("cinematic play speed %.1f%s", PortDebug::CinematicPlaySpeed(),
+      PortDebug::CinematicPlaySpeed() > 0.f ? "" : " (off)");
+  Finish();
+}
+
+// vrset <key> <value>: a VR setting (vr_*), applied as the in-headset menu and the launcher apply
+// one while the game runs; the shader tour's left-handed pass (vr_use_right_hand 0).
+void CmdVrSet() {
+  if (sCmd.args.size() != 3 || sCmd.args[1].compare(0, 3, "vr_") != 0) {
+    return Finish("usage: vrset vr_<setting> <value>");
+  }
+  if (!PortVr::ApplyVrSetting(sCmd.args[1], sCmd.args[2])) {
+    return Finish(("unknown VR setting or value: " + sCmd.args[1]).c_str());
+  }
+  Out("%s=%s", sCmd.args[1].c_str(), sCmd.args[2].c_str());
+  Finish();
+}
+
+// pipeuse start|take|stop: the tap on the pipelines draws look up (aurora_pipeline_use_tap).
+// `take` prints the hashes looked up since the last one, 16 a line as pipeline_cache.db's `hash`
+// column has them, and forgets them: what a step of the shader tour drew with.
+void CmdPipeUse() {
+  const std::string sub = sCmd.args.size() > 1 ? Lower(sCmd.args[1]) : "take";
+  if (sub == "start" || sub == "stop") {
+    aurora_pipeline_use_tap(false);
+    aurora_pipeline_use_tap(sub == "start");
+    Out("pipeline use tap %s", sub == "start" ? "on" : "off");
+    return Finish();
+  }
+  if (sub != "take") {
+    return Finish("usage: pipeuse start|take|stop");
+  }
+  uint64_t hashes[16];
+  size_t total = 0;
+  // Draws go on while this runs: bounded, so a busy frame cannot hold the reply for ever.
+  while (total < 200000) {
+    const size_t count = aurora_pipeline_use_tap_take(hashes, 16);
+    if (count == 0) {
+      break;
+    }
+    std::string line;
+    char word[24];
+    for (size_t i = 0; i < count; ++i) {
+      std::snprintf(word, sizeof(word), "%s%016llx", i == 0 ? "" : " ",
+                    static_cast< unsigned long long >(hashes[i]));
+      line += word;
+    }
+    Out("%s", line.c_str());
+    total += count;
+  }
+  Out("pipelines used %u", static_cast< unsigned >(total));
+  Finish();
+}
+
+// layers [mrea]: the script layers of an area of this world (the current one by default) and which
+// are on. layers <mrea> <n> <0|1>: turn one on or off. An area reads them when it loads, so warp
+// to it after (or again).
+void CmdLayers(CStateManager& mgr) {
+  const CWorld* world = mgr.GetWorld();
+  CScriptLayerManager* layers = mgr.WorldLayerState().GetPtr();
+  if (world == nullptr || layers == nullptr) {
+    return Finish("no world");
+  }
+  int area = world->GetCurrentAreaId().Value();
+  if (sCmd.args.size() > 1) {
+    uint32_t mrea = 0;
+    area = -1;
+    if (ParseHex(sCmd.args[1], mrea)) {
+      for (int i = 0; i < world->GetNumAreas(); ++i) {
+        if (static_cast< uint32_t >(world->GetAreaAlways(TAreaId(i)).GetAreaAssetId()) == mrea) {
+          area = i;
+          break;
+        }
+      }
+    }
+  }
+  if (area < 0 || area >= static_cast< int >(layers->GetAreaLayers().size())) {
+    return Finish("no such area in this world");
+  }
+  const int count = layers->GetAreaLayerCount(TAreaId(area));
+  if (sCmd.args.size() > 3) {
+    unsigned layer = 0;
+    if (!ParseUnsigned(sCmd.args[2], layer) || static_cast< int >(layer) >= count) {
+      return Finish("no such layer");
+    }
+    layers->SetLayerActive(TAreaId(area), TLayerId(static_cast< int >(layer)), sCmd.args[3] != "0");
+  }
+  std::string on;
+  for (int i = 0; i < count; ++i) {
+    on += layers->IsLayerActive(TAreaId(area), TLayerId(i)) ? '1' : '0';
+  }
+  Out("area %d (MREA %08X) layers %d on %s", area,
+      static_cast< uint32_t >(world->GetAreaAlways(TAreaId(area)).GetAreaAssetId()), count, on.c_str());
   Finish();
 }
 
@@ -1348,12 +1494,31 @@ void CmdLook(CStateManager& mgr) {
   Finish();
 }
 
+// The beam a `kill` names, or false for a word that is none.
+bool ParseKillBeam(const std::string& word, CWeaponMode& mode) {
+  const std::string w = Lower(word);
+  if (w == "power") mode = CWeaponMode::Power();
+  else if (w == "ice") mode = CWeaponMode::Ice();
+  else if (w == "wave") mode = CWeaponMode::Wave();
+  else if (w == "plasma") mode = CWeaponMode::Plasma();
+  else if (w == "phazon") mode = CWeaponMode::Phazon();
+  else return false;
+  return true;
+}
+
 // Deals an actor its remaining health as Power Beam damage, past its
 // vulnerability, so it dies as from a last shot (bosses run their death scripts).
 // `target` is what the player is locked on to.
+//
+// With a beam named, the hit then runs the enemy's knockback as that beam's shot does
+// (CStateManager::ApplyDamage, after the damage): the follow-up its knockback table gives the
+// beam (CPatterned::KnockBack). Alive after the hit, plasma sets it on fire, wave shocks it and
+// ice freezes it; dead, plasma burns it to ash, power and wave explode it, ice shatters it. The
+// shader tour (tools/quest_shader_tour.py) draws these that way: without the beam the enemy only
+// dies, as no shot ever kills.
 void CmdKill(CStateManager& mgr) {
   if (sCmd.args.size() < 2) {
-    return Finish("usage: kill <id>|target [damage]");
+    return Finish("usage: kill <id>|target [damage] [power|ice|wave|plasma|phazon]");
   }
   CEntity* ent = nullptr;
   if (Lower(sCmd.args[1]) == "target") {
@@ -1374,12 +1539,47 @@ void CmdKill(CStateManager& mgr) {
   if (health == nullptr) {
     return Finish("that actor has no health");
   }
+  // The Omega Pirate's body passes damage through: the boss copies its heart's health each tick
+  // and dies by it (COmegaPirate::KillOmegaPirate). Its body killed instead ran CPatterned::Death,
+  // whose knock-down has no fall animation in the boss's set and crashed the game.
+  if (const COmegaPirate* omega = dynamic_cast< const COmegaPirate* >(actor)) {
+    CActor* heart = TCastToPtr< CActor >(mgr.ObjectById(omega->PortHeartId()));
+    health = heart != nullptr ? heart->GetHealthInfo(mgr) : nullptr;
+    if (health == nullptr) {
+      return Finish("the Omega Pirate has no heart now");
+    }
+    actor = heart;
+  }
   const CVector3f dir = actor->GetTransform().GetForward();
   float damage = health->GetHP() + 1.f;
-  if (sCmd.args.size() > 2) {
-    damage = static_cast< float >(std::atof(sCmd.args[2].c_str()));
+  CWeaponMode beam = CWeaponMode::Power();
+  bool knockBack = false;
+  for (size_t i = 2; i < sCmd.args.size(); ++i) {
+    if (ParseKillBeam(sCmd.args[i], beam)) {
+      knockBack = true;
+    } else {
+      damage = static_cast< float >(std::atof(sCmd.args[i].c_str()));
+    }
   }
-  mgr.ApplyLocalDamage(actor->GetTranslation(), dir, *actor, damage, CWeaponMode::Power());
+  const bool alive = health->GetHP() > 0.f;
+  mgr.ApplyLocalDamage(actor->GetTranslation(), dir, *actor, damage, beam);
+  CPatterned* enemy = TCastToPtr< CPatterned >(actor);
+  const CDamageInfo shot(beam, damage, 0.f, 1.f);
+  const CDamageVulnerability* vuln =
+      enemy != nullptr ? actor->GetDamageVulnerability(mgr.GetPlayer()->GetTranslation(), dir, shot)
+                       : nullptr;
+  // A shot's push from the player's side (ApplyKnockBack: direct, nothing dampened). The power
+  // only adds to a hurl's speed; the follow-up depends on the beam and the creature's size alone.
+  // As in CStateManager::ApplyDamage, none where that beam's shot would not hurt the body or is
+  // deflected: a Triclops without a bomb, or the Elite and Omega Pirates, whose damage goes
+  // through their collision parts (a fall started on the dead Omega Pirate's body crashed).
+  if (knockBack && alive && vuln != nullptr &&
+      vuln->GetVulnerability(beam, CDamageVulnerability::kRD_No) != kVN_Deflect &&
+      vuln->WeaponHurts(beam, CDamageVulnerability::kRD_No)) {
+    const CVector3f back = actor->GetTranslation() - mgr.GetPlayer()->GetTranslation();
+    const CVector3f knockDir(back.GetX(), back.GetY(), 0.0001f);
+    enemy->KnockBack(knockDir.AsNormalized(), mgr, shot, 1.f, true, false);
+  }
   Finish();
 }
 
@@ -4249,19 +4449,19 @@ void CmdPress() {
     }
     if (frames == 0) {
       // Stays held until the next press/stick (used with hold/step).
-      PADSetVirtualStatus(0, &sCmd.pad);
+      SetConsolePad(sCmd.pad, true);
       return Finish();
     }
     sCmd.phase = 1;
     sCmd.untilFrame = sFrame + std::max(frames, 1u);
   }
   if (sFrame < sCmd.untilFrame) {
-    PADSetVirtualStatus(0, &sCmd.pad);
+    SetConsolePad(sCmd.pad, true);
   } else {
     // The virtual status is sticky; release so the next press is an edge.
     PADStatus released{};
     released.err = PAD_ERR_NONE;
-    PADSetVirtualStatus(0, &released);
+    SetConsolePad(released, false);
     Finish();
   }
 }
@@ -4486,6 +4686,16 @@ const CommandSpec kCommands[] = {
      "statedump <file>           every live object's state as JSON lines (tools/statecheck.py)"},
     {"send", nullptr, CmdSend,
      "send <id> <msg>            deliver a script message (name or number; relays fire on SetToZero)"},
+    {"fire", nullptr, CmdFire,
+     "fire <id> <state>          the object sends that state's connections, as when it reaches it (active or not)"},
+    {"cinespeed", CmdCineSpeed, nullptr,
+     "cinespeed [n]              cinematics run n times faster and are never skipped (0 = off; the shader tour)"},
+    {"vrset", CmdVrSet, nullptr,
+     "vrset <key> <value>        a VR setting (vr_*) applied now, as the headset menu does (the shader tour)"},
+    {"pipeuse", CmdPipeUse, nullptr,
+     "pipeuse start|take|stop    tap the pipelines draws look up; take prints their hashes since the last take"},
+    {"layers", nullptr, CmdLayers,
+     "layers [mrea [n 0|1]]      an area's script layers and which are on; set one (read when the area loads)"},
     {"give", nullptr, [](CStateManager& mgr) { CmdGive(mgr, false); },
      "give <item> [n]            add an item (name or number, see `items`)"},
     {"take", nullptr, [](CStateManager& mgr) { CmdGive(mgr, true); },
@@ -4499,8 +4709,11 @@ const CommandSpec kCommands[] = {
     {"refill", nullptr, CmdRefill,
      "refill [energy|ammo|all]   top up health, missiles and power bombs to what they hold (default all)"},
     {"kill", nullptr, CmdKill,
-     "kill <id>|target [damage]  kill an actor as with a last Power Beam shot (bosses too);\n"
-     "                           target: the enemy the player is locked on to"},
+     "kill <id>|target [damage] [beam]\n"
+     "                           kill an actor as with a last Power Beam shot (bosses too);\n"
+     "                           target: the enemy the player is locked on to; a beam (power, ice,\n"
+     "                           wave, plasma, phazon) also runs its knockback: fire, shock, freeze,\n"
+     "                           burn to ash, explode (with a damage below its health: the hit only)"},
     {"freeze", nullptr, CmdFreeze,
      "freeze <id>|target [s]     freeze an enemy as an Ice Beam hit does, for s seconds (default 10)"},
     {"phazongun", CmdPhazonGun, nullptr,
@@ -4831,6 +5044,14 @@ bool PortConsoleEnabled() {
     Start();
   }
   return sEnabled;
+}
+
+bool PortConsoleHeldPad(PADStatus& out) {
+  if (!sHeldPadSet) {
+    return false;
+  }
+  out = sHeldPad;
+  return true;
 }
 
 bool PortConsoleFrame(unsigned frame) {

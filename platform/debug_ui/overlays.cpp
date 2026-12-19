@@ -597,8 +597,12 @@ bool ShaderHoldTick() {
   const double now = SteadySeconds();
   const bool enabled = port::EnvFlag("MP_SHADER_HOLD", Loaded(sWaitForShaders));
   const State before = sShaderHold.state();
+  uint64_t cacheHits = 0;
+  uint64_t cacheMisses = 0;
+  aurora_get_dawn_cache_lookups(&cacheHits, &cacheMisses);
   const State state = sShaderHold.Update(now, stats->createdPipelines, stats->queuedPipelines,
-                                         std::exchange(sShaderHoldSkip, false), enabled, sBackgroundShadersHeld);
+                                         std::exchange(sShaderHoldSkip, false), enabled, sBackgroundShadersHeld,
+                                         cacheHits, cacheMisses);
   if (state != before) {
     if (state == State::Holding) {
       PortLog::Write("port: shader hold: %u pipelines queued, about %.0f s at the measured rate; the boot waits\n",
@@ -622,6 +626,13 @@ void ShaderHoldSkip() {
 }
 
 bool ShaderHoldActive() { return sShaderHold.state() == PortShaderHold::State::Holding; }
+
+bool ShaderLoadingCached() {
+  uint64_t hits = 0;
+  uint64_t misses = 0;
+  aurora_get_dawn_cache_lookups(&hits, &misses);
+  return PortShaderHold::Decider::IsWarm(hits, misses);
+}
 
 // While the startup compile runs (the pipeline cache and shipped seed, queued before the first
 // frame): after half a second, a count and a bar since the toast opened. Once that queue has
@@ -658,9 +669,11 @@ void DrawShaderCompilationToast() {
                        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
                        ImGuiWindowFlags_AlwaysAutoResize)) {
     char label[64];
-    std::snprintf(label, sizeof(label), "Compiling shaders %u / %u", total, total); // widest, so the count doesn't jitter
+    // PrimedGun: binaries the driver built before only load (port_shader_hold.h).
+    const char* verb = ShaderLoadingCached() ? "Loading" : "Compiling";
+    std::snprintf(label, sizeof(label), "%s shaders %u / %u", verb, total, total); // widest, so the count doesn't jitter
     const float width = ImGui::CalcTextSize(label).x;
-    std::snprintf(label, sizeof(label), "Compiling shaders %u / %u", done, total);
+    std::snprintf(label, sizeof(label), "%s shaders %u / %u", verb, done, total);
     ImGui::TextUnformatted(label);
     ImGui::ProgressBar(total != 0 ? static_cast<float>(done) / static_cast<float>(total) : 0.f,
                        ImVec2(width, std::max(6.f, ImGui::GetFontSize() * 0.4f)), "");

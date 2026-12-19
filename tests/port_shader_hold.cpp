@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // PrimedGun: the boot's wait for the startup shader compile (platform/include/port_shader_hold.h):
-// a warm start goes straight in, a cold one holds until the queue drains, A ends the hold, and
-// the setting, paused builds and a stuck compile let go. Same file in both PrimedGun forks.
+// a warm start goes straight in, one loading cached binaries goes in while they load, a cold one
+// holds until the queue drains, A ends the hold, and the setting, paused builds and a stuck compile
+// let go. Same file in both PrimedGun forks.
 
 #include "port_shader_hold.h"
 
@@ -27,14 +28,21 @@ struct Compile {
   double rate = 0.0;
   double created = 100.0;
   double queued = 0.0;
+  // Dawn cache lookups per pipeline built: found (cached binaries) and not found (compiled).
+  double hitsPerPipeline = 0.0;
+  double missesPerPipeline = 0.0;
+  double hits = 0.0;
+  double misses = 0.0;
   State Tick(Decider& hold, bool skip = false, bool enabled = true, bool paused = false) {
     const double step = 1.0 / 60.0;
     const double built = rate * step < queued ? rate * step : queued;
     created += built;
     queued -= built;
+    hits += built * hitsPerPipeline;
+    misses += built * missesPerPipeline;
     t += step;
     return hold.Update(t, static_cast<uint32_t>(created), static_cast<uint32_t>(queued + 0.999), skip, enabled,
-                       paused);
+                       paused, static_cast<uint64_t>(hits), static_cast<uint64_t>(misses));
   }
 };
 
@@ -50,6 +58,51 @@ void WarmStartGoesStraightIn() {
   Check(s == State::Released, "a warm start is decided after the probe second");
   Check(hold.released() == Release::Fast, "a warm start is released as such");
   Check(hold.eta() > 0.0 && hold.eta() <= PortShaderHold::kHoldEtaSeconds, "its estimate is short");
+}
+
+void CachedBinariesLoadInTheBackground() {
+  // The Quest 3 with the toured lists, warm: about 4,000 pipelines at 540 a second, every one
+  // found in the Dawn cache (shader modules and pipeline: three lookups).
+  Decider hold;
+  Compile c{.rate = 540.0, .queued = 4170.0, .hitsPerPipeline = 3.0};
+  State s = State::Probing;
+  for (int i = 0; i < 61 && s == State::Probing; ++i) {
+    s = c.Tick(hold);
+  }
+  Check(s == State::Released, "a start loading cached binaries is decided after the probe second");
+  Check(hold.released() == Release::Cached, "and goes in while they load");
+  Check(hold.eta() > PortShaderHold::kHoldEtaSeconds, "although the rest takes longer than a warm compile");
+  Check(hold.warm(), "the toasts say it loads");
+}
+
+void CachedButSlowStillHolds() {
+  // Cached binaries on a slow device: past kWarmHoldEtaSeconds, the boot waits for them too.
+  Decider hold;
+  Compile c{.rate = 100.0, .queued = 4170.0, .hitsPerPipeline = 3.0};
+  for (int i = 0; i < 90; ++i) {
+    c.Tick(hold);
+  }
+  Check(hold.state() == State::Holding, "a long load holds");
+  Check(hold.warm(), "as a load, not a compile");
+}
+
+void FewHitsIsACompile() {
+  // After an app update most rows are new: a few hits among the misses is still a compile.
+  Decider hold;
+  Compile c{.rate = 17.0, .queued = 2154.0, .hitsPerPipeline = 0.2, .missesPerPipeline = 2.8};
+  for (int i = 0; i < 90; ++i) {
+    c.Tick(hold);
+  }
+  Check(hold.state() == State::Holding, "a compile with some cached rows holds");
+  Check(!hold.warm(), "and says it compiles");
+}
+
+void WarmThresholds() {
+  using PortShaderHold::Decider;
+  Check(!Decider::IsWarm(0, 0), "no lookups counted is a compile (no Dawn cache)");
+  Check(!Decider::IsWarm(15, 0), "too few lookups to tell");
+  Check(Decider::IsWarm(19, 1), "one miss in twenty is warm");
+  Check(!Decider::IsWarm(18, 2), "two in twenty is not");
 }
 
 void ColdStartHoldsUntilDone() {
@@ -146,7 +199,7 @@ void SlowButMovingKeepsHolding() {
 }
 
 void ReleaseNames() {
-  const Release all[] = {Release::Done,     Release::Fast,   Release::Skipped,
+  const Release all[] = {Release::Done,     Release::Fast,   Release::Cached, Release::Skipped,
                          Release::Disabled, Release::Paused, Release::Stalled};
   for (Release r : all) {
     Check(PortShaderHold::ReleaseName(r)[0] != '\0', "every release has a log name");
@@ -157,6 +210,10 @@ void ReleaseNames() {
 
 int main() {
   WarmStartGoesStraightIn();
+  CachedBinariesLoadInTheBackground();
+  CachedButSlowStillHolds();
+  FewHitsIsACompile();
+  WarmThresholds();
   ColdStartHoldsUntilDone();
   ATheSkip();
   SkipDuringProbeWaitsForTheDecision();

@@ -123,6 +123,7 @@ internal object ShaderPackController {
         job?.cancel()
         job = null
         partFile(context).delete()
+        ShaderPacks.packedFile(partFile(context)).delete()
         if (decline && current is State.Downloading) {
             val gpu = ShaderCacheTools.gpuIdentity().getOrElse(0) { "" }
             writeState(context, Record(BuildConfig.VERSION_CODE, gpu, "declined", current.pack.key, System.currentTimeMillis()))

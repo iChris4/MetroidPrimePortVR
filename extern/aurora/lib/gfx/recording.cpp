@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <atomic>
 
+#include <aurora/gfx.h>
 #include <aurora/phase.hpp>
 
 #include "encoding.hpp"
@@ -558,6 +559,15 @@ static uint8_t* reserve_frame_bytes(ByteBuffer& target, SpillBuffer& spill, Stag
     if (!warned) {
       warned = true;
       Log.warn("frame {} buffer full at {} bytes: dropping a {}-byte push (warned once)", what, begin, length);
+    }
+    // Limits held back for a game without room geometry (frameBuffersDeferred) are taken now,
+    // between this frame and the next, so a scene that outgrows them loses one frame of draws
+    // rather than every frame it lasts.
+    static bool reserved = false;
+    if (!reserved && sizes.heldVertex != 0) {
+      reserved = true;
+      Log.info("frame {} data outgrew its held-back limit: taking the scaled limits from the next frame", what);
+      aurora_reserve_frame_buffers();
     }
     return nullptr;
   }

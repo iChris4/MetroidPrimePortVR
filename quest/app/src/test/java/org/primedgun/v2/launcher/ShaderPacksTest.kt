@@ -1,8 +1,15 @@
 package org.primedgun.v2.launcher
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 class ShaderPacksTest {
     private val gpu = "0123456789abcdef"
     private fun pack(game: String = "prime1", code: Int = 17, gpuHash: String = gpu,
@@ -52,5 +59,53 @@ class ShaderPacksTest {
         assertNull(ShaderPacks.select("not json", "prime1", 17, gpu))
         assertNull(ShaderPacks.select("{}", "prime1", 17, gpu))
         assertNull(ShaderPacks.select("""{"schema":1,"packs":[1,"x",null]}""", "prime1", 17, gpu))
+    }
+    private fun xz(entry: JSONObject = pack(), size: Long = 68_000_000, sha: String = "c".repeat(64)) =
+        entry.put("compression", "xz").put("unpacked_size", size).put("unpacked_sha256", sha)
+    @Test fun readsACompressedPack() {
+        val chosen = ShaderPacks.select(manifest(xz()), "prime1", 17, gpu)
+        assertNotNull(chosen)
+        assertEquals(ShaderPacks.XZ, chosen!!.compression)
+        assertEquals(68_000_000L, chosen.unpackedSize)
+        assertEquals("c".repeat(64), chosen.unpackedSha256)
+        // A plain entry's database is the file itself.
+        val plain = ShaderPacks.select(manifest(pack()), "prime1", 17, gpu)!!
+        assertEquals("", plain.compression)
+        assertEquals(plain.size, plain.unpackedSize)
+        assertEquals(plain.sha256, plain.unpackedSha256)
+    }
+    @Test fun skipsUnknownCompressionsAndBadUnpackedFields() {
+        assertNull(ShaderPacks.select(manifest(pack().put("compression", "zstd")), "prime1", 17, gpu))
+        assertNull(ShaderPacks.select(manifest(pack().put("compression", "xz")), "prime1", 17, gpu))
+        assertNull(ShaderPacks.select(manifest(xz(size = 0)), "prime1", 17, gpu))
+        assertNull(ShaderPacks.select(manifest(xz(size = ShaderPacks.MAX_SIZE + 1)), "prime1", 17, gpu))
+        assertNull(ShaderPacks.select(manifest(xz(sha = "c".repeat(63))), "prime1", 17, gpu))
+        // An entry this launcher cannot read does not hide the next one.
+        assertNotNull(ShaderPacks.select(manifest(pack().put("compression", "zstd"), pack()), "prime1", 17, gpu))
+    }
+    @Test fun unpacksAndChecksAnXzFile() = runBlocking<Unit> {
+        val dir = createTempDirectory("shaderpacks").toFile()
+        try {
+            val data = ByteArray(300_000) { (it % 251).toByte() }
+            val sha = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+            val packed = File(dir, "pack.db.xz")
+            // Preset 6: -9's encoder needs some 700 MiB, more than a test JVM has (unpacking -9 needs 65).
+            XZOutputStream(packed.outputStream(), LZMA2Options(6)).use { it.write(data) }
+            val out = File(dir, "pack.db")
+            ShaderPacks.unpackXz(packed, out, data.size.toLong(), sha.uppercase())
+            assertArrayEquals(data, out.readBytes())
+            for ((source, size, digest) in listOf(Triple(packed, data.size.toLong(), "0".repeat(64)),
+                    Triple(packed, 1000L, sha), Triple(packed, data.size + 1L, sha),
+                    Triple(File(dir, "junk.xz").apply { writeBytes(byteArrayOf(1, 2, 3)) }, 3L, sha))) {
+                try {
+                    ShaderPacks.unpackXz(source, out, size, digest)
+                    fail("unpacked ${source.name} with size $size")
+                } catch (e: IOException) {
+                    assertFalse(out.exists())
+                }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

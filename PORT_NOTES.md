@@ -1,3 +1,277 @@
+## 2026-12-19: targeted shader tour (Prime 1)
+
+Could a debug room replace the tour? Measured on the tour's record: of the 4248
+list rows it attributes to a step, 66% come from each room's own geometry
+(1848) and from cutscenes (944), which only exist in their rooms; enemies give
+720 (17%), the suits, hands, beams and pause screens 733 (17%). So a test room
+cannot. The tour was slow for another reason: only 47 of its 278 minutes of
+steps added pipelines (shots 77 min for 17 rooms that add something, the left
+hand 60 for 13, the suits 42 for 24), and kills went to all 275 rooms.
+
+**Enemy index.** `tools/shader_tour_enemies.py` reads the disc's script
+layers: 73 creature kinds (object type, ANCS and character) in 152 rooms; 44
+rooms hold them all. Two kinds sit only on layers a new game keeps off (an
+Elite Pirate in Elite Research, layer 1; a Metaree in Ruined Gallery, layer 2).
+
+**Tour.** Kills and burns run only in those 44 rooms and in the rooms whose
+recorded kill step killed something: 57 kill and 42 burn steps (550 with
+`--everywhere`). A room's off layer is switched on for its steps and off again
+after. An enemy listed inactive, waiting for its trigger, gets `send Activate`
+and 30 frames; one still inactive is left, and the log names both cases.
+Sleeping bosses are not woken. A room may kill as many kinds as the cover
+expects there, at least 4. `--rooms-of <kinds>` keeps the rooms where the
+record says such steps ever added pipelines (`--all --only suits --rooms-of
+suits,lefthand,shots`: 48 rooms); `--plan` prints the steps and exits.
+`Steps.finish(planned)` (both repos; Echoes plans everything) drops the
+record's rows of steps the tour no longer plans, so a room whose kill step
+killed nothing leaves the plan at the next run (9 steps after this run).
+
+**Run.** `--all --only pause,kills,burns`, seeded with the 12-18 measures: 116
+steps in 21 minutes, 115 passed. 66 kinds killed, 14 never met before (two
+Elite Pirates, the Metaree, three War Wasps, a Chozo Ghost, an Ice Sheegoth, a
+Beetle, a Drone, a Puffer, a Space Pirate, Thardus's rock and a rock). Not
+killed this time: Flaahgra (asleep) and two of Quarantine Cave's rocks (the
+cap). Record: 246 of 1507 steps add pipelines, 51 of 290 minutes.
+
+**Crash: the Omega Pirate.** Elite Quarters' kill step closed the game twice:
+SIGSEGV in `CAnimationManager::GetAnimationTree` from `CBSFall::Start` under
+`COmegaPirate::Think`. The console's `kill` damaged the boss's body, so
+`ApplyLocalDamage` ran `CPatterned::Death`, whose knock-down asks for a Fall
+animation of severity One, and the Omega Pirate has none (index -1). In the
+game its body passes damage through: the boss copies its heart's health each
+tick and dies by `KillOmegaPirate`. `kill` now damages the heart's collision
+actor (`COmegaPirate::PortHeartId`, TARGET_PC), and its beam knockback follows
+`CStateManager::ApplyDamage`: none where the beam is deflected or would not
+hurt the body (a Triclops without its bomb, the Elite and Omega Pirates). The
+step then passed: a woken Space Pirate, a healing nodule, the grenade launcher
+and the Omega Pirate, 294 pipelines. The 12-16 kill had not crashed, likely
+because the boss's body state then ignored the knock-down.
+
+**List.** New `assets/primedgun_pipeline_cache.db` from the PC cache, the
+exports of the four tours (12-16 rooms, 12-16b, 12-18, 12-19) and the player's
+12-18 export: 9767 rows (was 9399): mono 3362, MultiviewClip 3183,
+MultiviewFull 39, EyeClipImmediate 3183; 38.5 MiB. All 128 hashes the player's
+two 12-18 logs called new are in it (64 of them were not in the 12-18 list),
+the five Pit Tunnel ones included, which the tour still does not draw.
+`primedgun_seed.py check` passes; `ctest -L port` fails the same 4 tests as on
+12-18 (vr_menu, launcher, arm_ik, settings_index). The APK with it on the Quest
+3, warm: 5322 pipelines ready in 8.0 s (5007 in 8.5 s on 12-18), no Dawn miss.
+
+## 2026-12-18 (evening): the player's second run, compressed shader packs
+
+From the player's short Prime 1 run on the Quest 3 the evening of 2026-12-18
+(the APK with the 12-18 list, pack installed): 4421 rows queued, 5007 ready in
+8.8 s, 0 Dawn misses at startup; then 61 waits for 6.4 s in all, over 100
+distinct new hashes, none of them in the seed.
+
+**Pause screen: the inventory's 3D Samus.** 46 of the 100, and a 981 ms
+stall, came with the first pause (Chozo Ruins): variants of known suit
+materials, additive and with depth writes on or off. They are the doll's item
+pulses (`CInventoryScreen::UpdateSamusDollPulses`, `CSamusDoll::Draw`), drawn
+only while a category is entered with A and an item is selected; the tour's
+pause only looked at the pages. `PAUSE` in `tools/quest_shader_tour.py` now
+enters each of the five categories and steps through its items. On the
+headset (Triclops Pit, Phazon Suit) that pause drew 46 of the 46.
+
+**Kills with a beam.** The console's `kill <id> [damage] [beam]` now runs the
+enemy's knockback as that beam's shot does after the damage
+(`CPatterned::KnockBack`, direct, from the player's side), so its follow-up is
+drawn: alive, plasma sets it on fire, wave shocks it, ice freezes it; dead,
+plasma burns a medium creature to ash (`BurnDeath`, the dissolve through the
+ashy texture), power and wave explode it. The follow-up comes from
+`CKnockBackMgr`'s table, by beam and creature size: plasma blows a small
+creature up (Puffer, Triclops, alive or dead) and only sets a large one on
+fire. The knockback runs even when the enemy deflects the beam now, as the
+damage does: a Triclops takes beams only while it holds a bomb. `obj` prints
+the enemy's size. The tour's `kills` step now hits with wave, then plasma
+(half a point each), then power; a new `burns` step burns the room's
+medium-sized kinds to ash, once per kind and run.
+
+**Not reproduced: Pit Tunnel.** Five waits, 395 ms (the 357 ms stall in
+Magmoor's Pit Tunnel), are alpha-tested materials (GEQUAL 64) drawn as a
+depth-only pass (blend ZERO/ONE), an additive pass and an opaque pass, all
+MultiviewClip, with their mono twins made at the same time. None of the tours
+drew any of them in any mode. Ruled out at the desk: the Triclops' plasma
+death (its knockback now runs; it explodes), the pause screen standing and in
+the Morph Ball in that room (Phazon Suit), and the burn to ash (a Triclops is
+small). The model is still to be found.
+
+**The rest.** Sun-shadow variants (ShaderConfig byte 2 bit 4) in Impact Crater
+and Phendrana, eye-mode twins (byte 13) and clip-plane variants (byte 10)
+of rows the list holds in another form: a list built from the tour cannot
+foresee them all, the pack and the local cache take them after one sighting.
+
+**Compressed shader packs.** A pack's rows are already zstd per entry (Dawn's
+cache), so a pack barely compresses with a small window, but whole-file xz
+finds the repeats between pipelines: the dev-build packs go from 65.0 to
+29.5 MiB (Prime 1) and 91.1 to 39.2 MiB (Echoes) at xz -9 (12 s to pack,
+1.3 s to unpack on the PC; zstd -19 gives 43.3 / 59.1). `tools/shader_pack.py`
+writes `<pack>.db.xz` beside the pack, and its manifest entry gains
+`"compression": "xz"`, `unpacked_size` and `unpacked_sha256` (`size` and
+`sha256` are the download's); `info` and `verify` read either. The launcher
+(`ShaderPacks.kt`) downloads `<cache>/dawn_cache_import.db.part.xz`, checks
+it, streams it through XZ for Java (`org.tukaani:xz` 1.10, 0BSD) into the
+`.part` file with a 100 MiB memory limit (xz -9 needs about 65), checks the
+unpacked size and SHA-256, then renames it; an entry with any other
+compression is skipped, so an older launcher and a newer manifest never
+mistake a compressed file for a pack. The real 38 MiB xz -9 file (the
+player's whole cache, 95 MiB) unpacked in 2.9 s in a unit-test JVM on the PC
+with a 512 MiB heap, the Quest's `dalvik.vm.heapsize`; not yet timed on the
+headset. Unit tests:
+`ShaderPacksTest` (selection of compressed entries, bad unpacked fields, an
+xz round trip). `docs/RELEASING.md` and the ShaderCache README describe the
+`.db.xz` assets.
+
+## 2026-12-18: console presses in VR, the pause screen's vertices, warm starts, more tour steps
+
+From the 2026-12-17 headset test of the APKs with the new lists (the 2026-12-16
+entry below) and its logs.
+
+**Console presses never reached the game in VR.** With OpenXR running,
+`PortVr::VrPadUpdate` writes port 0's virtual pad every frame from the
+controllers, after `PortConsoleFrame`, and the console's `press`/`stick` went
+through that same virtual pad. A Quest on a desk reports hand tracking
+(`/interaction_profiles/khr/simple_controller`) as connected controllers, so
+each console press was replaced in the frame it was made: in the tours of
+2026-12-16 the ball, bombs, boost, power bomb, shots, charges, missiles, the
+pause screen and the map never happened (the beams and pause steps drew nothing
+new; visors, warps, `give` and kills are console commands and did). Now the
+console keeps what it holds (`PortConsoleHeldPad`) and the VR pad adds it to its
+own: buttons together, a stick the console moves wins, trigger travel the
+larger. PrimedGun Echoes had the same fault (`PortInput::HeldPad`). Quest 3:
+`press x` forms the ball and leaves it, `press start` opens the pause screen.
+
+**The pause screen lost the Samus doll in Landing Site.** At the test, after a
+door was opened in Landing Site (Phazon Suit), the pause screen's 3D Samus was
+almost all missing; the log had "Frame staging full: 6535 draws skipped
+(vertices 5119 of 5120 KB)" for 20 frames and more. On Android with room
+geometry off, `frameBuffersDeferred` holds the frame limits at scale 1 until
+room geometry asks for them (upstream 56b186aa6, #217), which put the vertices
+back at 5 MiB and undid `MinVertexBufferSize` (10 MiB, the 2026-10-07 entry).
+The held vertex limit is now `max(VertexBufferSize, MinVertexBufferSize)`
+(`frame.cpp`), and a frame that still outgrows a held limit takes the scaled
+limits from the next frame on (`reserve_frame_bytes` calls
+`aurora_reserve_frame_buffers`, logged once: "frame vertex data outgrew its
+held-back limit"). Quest 3, at the desk through the console: Landing Site,
+Phazon Suit, a door opened, the pause screen: the doll whole, no "staging full".
+
+**A warm start says "Loading shaders" and does not hold.** The test logs showed
+the hold at every start: a warm Quest 3 builds its list of about 4,200
+pipelines in 7-10 s, from cached binaries, and the hold's threshold is 5 s.
+`port_shader_hold.h` now also reads Dawn's cache lookups
+(`aurora_get_dawn_cache_lookups`, `gpu_cache.cpp`, both forks): at least 16
+lookups and no more than one miss in 20 make a warm start, which holds only
+past 20 s (`Release::Cached`; log "shader hold: not needed (cached binaries,
+loading in the background, N pipelines queued)"). The toast then reads
+LOADING SHADERS (overlay: "Loading shaders"), without the skip line; COMPILING
+SHADERS stays for a compile. Quest 3: hold not needed (3594 queued), 4357
+pipelines ready in 7.8 s, 12615 Dawn hits and no miss; the headset showed
+"LOADING SHADERS 2395 / 4188" over the Dolby logo.
+
+**More tour steps** (`tools/quest_shader_tour.py`):
+
+- `suits:<world>:<room>`: the Power, Varia and Phazon Suits in the room, a shot
+  and the ball in each. Samus wears the best suit she holds
+  (`CPlayerState::InitializePowerUp`), so a suit is put on by giving it and
+  taking the better ones. The test's Phazon Suit came from the player's save:
+  the tour gave items up to the Gravity Suit only.
+- `lefthand:<world>:<room>`: the four suits with the cannon in the left hand,
+  through the new console command `vrset <key> <value>` (any `vr_*` setting,
+  applied as the headset menu applies it). The test's second burst of new
+  pipelines followed `vr_use_right_hand 1->0`.
+- `shots:<world>:<room>`: every beam (a shot, a charge, a missile) at the
+  room's nearest door, else into the room. From 3.5 m: on a desk the untracked
+  hand leaves the cannon aiming low and to the right of the view, and from 7 m
+  the shots hit the frame. The step's detail says whether the door opened.
+- `pause:<suit>:<hand>`, eight steps in the first world: the pause screen's
+  three pages (L, R) and the map in each suit and hand. They replace
+  `beams:<world>`.
+
+A test of the first room (Exterior Docking Hangar) on the Quest's cache: the
+Phazon Suit's pause screen drew 132 pipelines the other suits' did not, the
+suits step 184 and the left hand 60 more; the Quest's own cache took 46 new
+rows in those twelve steps. The steps run with every visit, which is measured
+again (its ball, bombs and power bomb are presses); the cutscenes and the kills
+keep their 2026-12-16 measures.
+
+Results (Quest 3, 2026-12-18, `--all --only frontend,pause,visit,suits,lefthand,shots`,
+the 2026-12-16 measures of the other steps kept in `uses.jsonl`): 1109 steps in
+3 h 59, none failed. The doors: 131 opened, 137 stayed shut (doors locked by
+their room's script, the Frigate's above all, and shots that met the frame), 7
+rooms without one; the impacts are drawn either way. The record keeps 253 of
+1691 measured steps: 47 of 280 minutes. Pipelines no cheaper step draws: room
+visits 1767 (93 of 275; 1390 before, without the ball's presses), cutscenes 944,
+kills 720, the left hand 287 (13 rooms), the suits 258 (24), the shots 141
+(17), boots 81, the pause screens 36 (the Phazon Suit's, left-handed), beams 8,
+the front end and a death 3 each. So a room's lights seldom make new
+pipelines: the shots step adds some in 17 rooms. The Quest's own cache went
+from 5953 to 6665 rows. New `assets/primedgun_pipeline_cache.db` from the PC
+cache and the exports of the three tours: 9399 rows (was 8125): mono 3232,
+MultiviewClip 3066, MultiviewFull 35, EyeClipImmediate 3066; 37.1 MiB. The APK
+with it on the Quest 3, warm: 5007 pipelines ready in 8.5 s (4357 in 7.8 s with
+the 2026-12-16 list), no hold, no Dawn miss; the process at the title 888 MiB
+against 839 MiB, about 70 KB per added pipeline.
+
+## 2026-12-16: shader tour: cutscenes, measured steps, fast reruns
+
+The shader tour (2026-12-15 entry below) left the cutscenes out, so a first
+play still compiled their shaders, and every rerun took the whole tour. Both
+fixed, the same way in PrimedGun Echoes.
+
+**Cutscenes.** `tools/shader_tour_cutscenes.py` reads every room's script
+(SCLY) from the disc image (`--disc` or `MP_DISC`) and lists what starts each
+cinematic camera: the relay, trigger or timer state whose connections
+activate it, with the script layers it needs, or the camera itself when
+nothing in the room starts it (`direct`). 289 starts in 108 rooms, 17 of
+them direct; 286 are in rooms of the tour's room table. A cutscene step turns
+on the layers the game has off (`layers <mrea>` reads the live state: an
+earlier cutscene may have switched one off), reloads the room (`warp`), then
+`fire <id> <state>` (the object sends that state's connections, active or
+not) or `send <id> Activate`, with `cinespeed 4`: `CMFGame` scales the
+tick's dt while a `CCinematicCamera` is current, and cutscenes are not
+skipped meanwhile. The step ends 1 s after the last cinematic camera, after
+10 s of play that draws nothing new, or after 60 s. The tour's settings play
+cutscenes immersive, so their eye rows are recorded.
+
+Traps met on the way: seamless pickups (on for the tour) patch the item
+cutscenes' relays out of a room at load, so `fire` says "no such object";
+the step reloads the room with `seamlesspickups 0`, and turns it on again
+before firing so the item's message goes to the HUD. A map station's message
+box takes no console press: the step ends ("stopped on a message") and the
+game starts again for the next. A cutscene can take the game to another world
+(the Frigate's end, the Artifact Temple's way to the Impact Crater): `layers`
+then says "no such area in this world", and the next step warps back first.
+
+**Measured steps.** `aurora_pipeline_use_tap` (`pipeline_cache.cpp`, console
+`pipeuse start|take|stop`) records the hash of every pipeline a draw looks
+up, whatever its context; the tour takes it at the end of each step
+(`uses.jsonl` in its output folder). `tools/shader_tour_steps.py` (the same
+file in both repos) then picks greedily the steps that draw pipelines no
+cheaper step does (boot steps first, then the most new pipelines per second)
+and writes `tools/shader_tour_yield.tsv`: step, new, used, seconds, detail,
+stamped with the list's layout (`GXPipelineConfigVersion.PortGxLayoutEpoch.
+schema`, 16.4.1). Without `--all` a tour runs only the steps the record
+keeps and those it does not list (rooms or cutscenes added since); a layout
+change, or `--all`, runs everything and writes the record again. A step that
+failed twice in one output folder is left alone.
+
+Results (Quest 3, 2026-12-16, `--all`): 852 steps in 1 h 43, 5 failed;
+`--resume` passed 3 of them. Left out: Missile Station Mines' visit (standing
+in the station the game stops ticking, as in the first tour) and Subchamber
+Five's cutscene `000A000F`, which crashed the game (SIGSEGV, a null current
+camera in `CCameraManager::GetCurrentCameraTransform`). Subchamber Three's
+direct camera `00080035` crashed once the same way (`CSamusFaceReflection::
+Update`) and played on the retry. Both are Metroid Prime's subchambers with a
+cutscene started out of its order; not seen in play, not investigated.
+
+The record keeps 207 of 857 measured steps: 33 of 99 minutes. Pipelines no
+cheaper step draws: room visits 1390 (87 of 274 visits), cutscenes 1049
+(58 of 285), kills 803 (55 of 275), world boots 64, front end 3; the beams,
+pause and death steps draw nothing the others do not. The Quest's own cache
+went from 5122 to 5726 rows. New `assets/primedgun_pipeline_cache.db` from
+the PC cache and the exports of both tours: 8125 rows (was 7137): mono 2805,
+MultiviewClip 2644, MultiviewFull 32, EyeClipImmediate 2644; 32.8 MiB.
+
 ## 2026-12-15: precompiled shaders: compile hold, Quest shader packs
 
 Goal: no shader stutter and no compile wait at a first play, above all on the

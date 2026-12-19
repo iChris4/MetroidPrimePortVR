@@ -131,6 +131,11 @@ static std::atomic_uint64_t g_pipelineContext = AURORA_PIPELINE_CONTEXT_FRONTEND
 // The uses recorded this session; any draw thread (require_pipeline records from the render thread).
 static std::mutex g_recordedUsesMutex;
 static absl::flat_hash_set<std::pair<uint64_t, PipelineRef>> g_recordedUses;
+// A tool's tap on the uses (aurora_pipeline_use_tap; the shader tour measures what each of its steps
+// draws with): while on, the hash of every pipeline a draw looks up, whatever the context.
+static std::atomic_bool g_useTapOn = false;
+static std::mutex g_useTapMutex;
+static absl::flat_hash_set<PipelineRef> g_useTap;
 // Under g_pipelineMutex: GLOBAL pipelines, never evicted; and (lazy only) the hashes the cache has rows for.
 static absl::flat_hash_set<PipelineRef> g_pinnedPipelines;
 static absl::flat_hash_set<PipelineRef> g_knownPipelines;
@@ -559,6 +564,10 @@ static void apply_pipeline_drop() {
 // for the writer thread. A GLOBAL use also pins the pipeline. Takes g_pipelineMutex for a pin, so
 // never call it with that held.
 static void record_pipeline_use(PipelineRef hash) {
+  if (g_useTapOn.load(std::memory_order_relaxed)) {
+    std::lock_guard lock{g_useTapMutex};
+    g_useTap.insert(hash);
+  }
   if (g_pipelineCacheBroken || g_pipelineCacheDb == nullptr) {
     return;
   }
@@ -2202,6 +2211,27 @@ void aurora_pipeline_prefetch(uint64_t context) {
     g_pipelinePrefetchQueue.push_back(context);
   }
   g_pipelineCacheWriterCv.notify_one();
+}
+
+void aurora_pipeline_use_tap(bool on) {
+  using namespace aurora::gfx;
+  g_useTapOn.store(on, std::memory_order_relaxed);
+  if (!on) {
+    std::lock_guard lock{g_useTapMutex};
+    g_useTap.clear();
+  }
+}
+
+size_t aurora_pipeline_use_tap_take(uint64_t* out, size_t cap) {
+  using namespace aurora::gfx;
+  std::lock_guard lock{g_useTapMutex};
+  size_t count = 0;
+  while (count < cap && !g_useTap.empty()) {
+    const auto it = g_useTap.begin();
+    out[count++] = static_cast<uint64_t>(*it);
+    g_useTap.erase(it);
+  }
+  return count;
 }
 
 void aurora_get_pipeline_stats(AuroraPipelineStats* stats) {

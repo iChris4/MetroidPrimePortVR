@@ -750,17 +750,22 @@ void initialize() {
     // frameBuffersDeferred runs at what a scale of 1 takes until aurora_reserve_frame_buffers()
     // (reserve_held_frame_buffers, between two frames, never mid-frame). Once taken they stay
     // taken over a device loss.
+    // The vertices keep the least any frame holds (MinVertexBufferSize), not a scale of 1: held
+    // at 5 MiB, the Quest's pause screen over Landing Site (the 3D Samus doll in front of the
+    // blurred room) ran out and dropped some 6500 draws a frame, the doll among them. A frame
+    // that still outgrows these limits takes the held ones (reserve_frame_bytes).
+    constexpr uint64_t HeldBackVertex = std::max(VertexBufferSize, MinVertexBufferSize);
     if (fullDeviceBuffers && g_config.frameBuffersDeferred && !g_config.frameBuffersPinned &&
         !g_heldFrameBuffersTaken && g_config.residentGeometryMiB == 0 &&
         std::getenv("AURORA_STAGING_START_KIB") == nullptr) {
       auto& s = g_bufferSizes;
-      if (s.maxVertex > VertexBufferSize || s.maxUniform > UniformBufferSize || s.maxIndex > IndexBufferSize ||
+      if (s.maxVertex > HeldBackVertex || s.maxUniform > UniformBufferSize || s.maxIndex > IndexBufferSize ||
           s.maxStorage > StorageBufferSize) {
         s.heldVertex = s.maxVertex;
         s.heldUniform = s.maxUniform;
         s.heldIndex = s.maxIndex;
         s.heldStorage = s.maxStorage;
-        s.maxVertex = std::min(s.maxVertex, VertexBufferSize);
+        s.maxVertex = std::min(s.maxVertex, HeldBackVertex);
         s.maxUniform = std::min(s.maxUniform, UniformBufferSize);
         s.maxIndex = std::min(s.maxIndex, IndexBufferSize);
         s.maxStorage = std::min(s.maxStorage, StorageBufferSize);

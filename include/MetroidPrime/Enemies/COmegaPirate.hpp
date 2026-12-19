@@ -69,6 +69,11 @@ public:
   void SetupHealthInfo(CStateManager& mgr) override;
   void ActivateGrenadeLauncher(CStateManager& mgr, bool val) override;
   CShockWaveInfo GetShockWaveInfo() const override;
+#ifdef TARGET_PC
+  // Port: the heart's collision actor, whose health the boss copies each tick: the debug
+  // console's `kill` damages it, as the boss dies in the game.
+  TUniqueId PortHeartId() const { return xa46_; }
+#endif
 
 private:
   class CFlash : public CActor {

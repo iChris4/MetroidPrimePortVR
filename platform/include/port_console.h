@@ -22,6 +22,11 @@ bool PortConsoleEnabled();
 // log. False when the queue is full.
 bool PortConsoleRun(std::string_view line);
 bool PortConsoleFrame(unsigned frame);
+// The pad a console `press` or `stick` holds this frame; false when none. In VR the headset's
+// controllers write port 0's virtual pad every frame (a Quest on a desk reports its tracked hands
+// as controllers), which would drop the console's: platform/vr/vr_pad.cpp adds this to its own.
+struct PADStatus;
+bool PortConsoleHeldPad(PADStatus& out);
 void PortConsoleTick(CStateManager& mgr);
 // Damage queued by the console `hurt` command; PreThink clears the player's damage flags, so the
 // hit is applied right after it. Returns 0 when none is pending.

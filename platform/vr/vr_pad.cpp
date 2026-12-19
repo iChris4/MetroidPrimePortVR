@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "vr/vr_pad.h"
+#include "port_console.h"
 #include "port_log.h"
 
 #include "vr/openxr_controller_snapshot.h"
@@ -636,6 +637,19 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     // are unavailable. Only a finger contacting a button consumes off-hand input.
     if (gameplay && NowSeconds() < g_quickMapUntil) pad.button |= PAD_TRIGGER_Z;
     if (gameplay && NowSeconds() < g_quickPauseUntil) pad.button |= PAD_BUTTON_START;
+    // A console press (MP_CONSOLE: the shader tour, desk tests) on top of the controllers': the
+    // write below replaces the console's own (a Quest on a desk reports its hands as controllers).
+    PADStatus console;
+    if (PortConsoleHeldPad(console)) {
+        pad.button |= console.button;
+        const auto axis = [](s8& mine, s8 theirs) { if (theirs != 0) mine = theirs; };
+        axis(pad.stickX, console.stickX);
+        axis(pad.stickY, console.stickY);
+        axis(pad.substickX, console.substickX);
+        axis(pad.substickY, console.substickY);
+        pad.triggerLeft = std::max(pad.triggerLeft, console.triggerLeft);
+        pad.triggerRight = std::max(pad.triggerRight, console.triggerRight);
+    }
     PADSetVirtualExclusive(0, settings.custom_layout_enabled);
     PADSetVirtualStatus(0, &pad);
 

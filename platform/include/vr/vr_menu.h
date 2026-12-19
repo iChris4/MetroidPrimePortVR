@@ -2558,7 +2558,9 @@ inline constexpr float kToastFloatingRaise = 0.25f;
 
 // holding: the boot waits for this compile (PortDebug::ShaderHoldTick), so the last line says
 // how to play at once instead.
-inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total, bool holding = false) {
+// loading: binaries the driver built before only load (port_shader_hold.h), a matter of seconds:
+// the title says so and the first-launch warning goes.
+inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total, bool holding = false, bool loading = false) {
     Pixels pixels(static_cast<size_t>(kWidth) * kImageHeight, 0u);
     const int width = kWidth;
     const int height = kImageHeight;
@@ -2566,7 +2568,7 @@ inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total, bool holdin
     FillRect(pixels, width, height, 0, 0, kWidth, 8, 0xE0FFB030u);
     FillRect(pixels, width, height, 0, kToastHeight - 8, kWidth, 8, 0xE0FFB030u);
 
-    constexpr const char* title = "COMPILING SHADERS";
+    const char* title = loading ? "LOADING SHADERS" : "COMPILING SHADERS";
     DrawString(pixels, width, height, title, (kWidth - TextWidth(title, 5)) / 2, 60, 5, 0xFFFFD8A0u);
 
     constexpr int bar_x = 112;
@@ -2584,19 +2586,23 @@ inline Pixels BuildCompileToastPixels(uint32_t done, uint32_t total, bool holdin
     const std::string count = std::to_string(done) + " / " + std::to_string(total);
     DrawString(pixels, width, height, count.c_str(), (kWidth - TextWidth(count.c_str(), 4)) / 2, 250, 4,
                0xFFFFF0C8u);
-    const char* hint = holding ? "PRESS A TO PLAY NOW" : "THIS CAN TAKE A FEW MINUTES ON THE FIRST LAUNCH";
+    const char* hint = holding   ? "PRESS A TO PLAY NOW"
+                       : loading ? nullptr
+                                 : "THIS CAN TAKE A FEW MINUTES ON THE FIRST LAUNCH";
     const int hint_scale = holding ? 3 : 2;
-    DrawString(pixels, width, height, hint, (kWidth - TextWidth(hint, hint_scale)) / 2, holding ? 316 : 320, hint_scale,
-               holding ? 0xFFFFF0C8u : 0xFFD8C0A0u);
+    if (hint != nullptr) {
+        DrawString(pixels, width, height, hint, (kWidth - TextWidth(hint, hint_scale)) / 2, holding ? 316 : 320,
+                   hint_scale, holding ? 0xFFFFF0C8u : 0xFFD8C0A0u);
+    }
     return pixels;
 }
 
 // Rebuild the image when this changes: PrimedGun's percent granularity, as the
 // count moves many times a second, and the hold's line.
-inline uint32_t CompileToastKey(uint32_t done, uint32_t total, bool holding = false) {
+inline uint32_t CompileToastKey(uint32_t done, uint32_t total, bool holding = false, bool loading = false) {
     const uint32_t percent =
         total == 0 ? 0u : static_cast<uint32_t>(static_cast<uint64_t>(std::min(done, total)) * 100u / total) + 1u;
-    return percent | (holding ? 0x100u : 0u);
+    return percent | (holding ? 0x100u : 0u) | (loading ? 0x200u : 0u);
 }
 
 inline Pixels BuildResumeToastPixels(const std::string& room, const std::string& saved, bool after_crash,

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -38,9 +39,10 @@ static std::vector<uint8_t> compress_buffer;
 // Counts the launches that opened the cache; rows record the last one that used them.
 static int64_t cache_launch;
 // PrimedGun: lookups Dawn made this session that found a row, and that found none (a pipeline or
-// shader compiled from source). Under cache_mutex. What a precompiled pack is judged by.
-static uint64_t cache_hits;
-static uint64_t cache_misses;
+// shader compiled from source). Counted under cache_mutex, read anywhere
+// (aurora_get_dawn_cache_lookups). What a precompiled pack is judged by.
+static std::atomic<uint64_t> cache_hits;
+static std::atomic<uint64_t> cache_misses;
 
 // 3: rows carry an XXH3-64 checksum of the stored value.
 // 4: rows carry last_used (a launch number); new files use incremental auto_vacuum.
@@ -715,7 +717,7 @@ void cache_prune() {
     return;
   }
   // PrimedGun: called once the startup compile has drained, so these are its numbers.
-  Log.info("Dawn cache: {} hits, {} misses during the startup compile", cache_hits, cache_misses);
+  Log.info("Dawn cache: {} hits, {} misses during the startup compile", cache_hits.load(), cache_misses.load());
   if (cache_keys_used.empty()) {
     Log.warn("Skipping Dawn cache prune because no cache keys were used");
     return;
@@ -784,7 +786,7 @@ void cache_shutdown() {
 #endif
   cache_keys_used.clear();
   if (db != nullptr) {
-    Log.info("Dawn cache: {} hits, {} misses this session", cache_hits, cache_misses);
+    Log.info("Dawn cache: {} hits, {} misses this session", cache_hits.load(), cache_misses.load());
   }
   cache_hits = 0;
   cache_misses = 0;
@@ -811,3 +813,14 @@ void cache_shutdown() {
 }
 
 } // namespace aurora::webgpu
+
+// PrimedGun: the Dawn cache's lookups this session so far: a start whose shaders come from the
+// driver's cached binaries finds nearly every row, a cold one finds few (port_shader_hold.h).
+extern "C" void aurora_get_dawn_cache_lookups(uint64_t* hits, uint64_t* misses) {
+  if (hits != nullptr) {
+    *hits = aurora::webgpu::cache_hits.load(std::memory_order_relaxed);
+  }
+  if (misses != nullptr) {
+    *misses = aurora::webgpu::cache_misses.load(std::memory_order_relaxed);
+  }
+}

@@ -127,6 +127,12 @@ bool SkipCutscenes() { return Loaded(sSkipCutscenes); }
 
 float CutsceneSpeed() { return Loaded(sCutsceneSpeed); }
 
+namespace {
+float sCinematicPlaySpeed = 0.f;
+}
+float CinematicPlaySpeed() { return sCinematicPlaySpeed; }
+void SetCinematicPlaySpeed(float speed) { sCinematicPlaySpeed = speed >= 1.f && speed <= 32.f ? speed : 0.f; }
+
 unsigned SimRate() {
   EnsureInitialized();
   return sOriginalExperience ? 60u : sSimRate;

@@ -114,7 +114,15 @@ CIOWin::EMessageReturn CMFGame::OnMessage(const CArchitectureMessage& message,
     bool wasInitialized = mInitialized;
     mInitialized = true;
     float dt = MakeMsg::GetParmTimerTick(message).GetReal();
-    if (PortDebug::SkipCutscenes() && mFlowState == kGFS_InGame) {
+    // Port: the console's `cinespeed` (the shader tour) plays every cinematic, faster, so what it
+    // draws is drawn; it goes before the test skip below, which ends a skippable one at once.
+    if (PortDebug::CinematicPlaySpeed() > 0.f) {
+      if (mFlowState == kGFS_InGame &&
+          TCastToConstPtr< CCinematicCamera >(
+              mStateManager->GetCameraManager()->GetCurrentCamera(*mStateManager))) {
+        dt *= PortDebug::CinematicPlaySpeed();
+      }
+    } else if (PortDebug::SkipCutscenes() && mFlowState == kGFS_InGame) {
       const CGameCamera& camera =
           mStateManager->GetCameraManager()->GetCurrentCamera(*mStateManager);
       if (const CCinematicCamera* const cineCam = TCastToConstPtr< CCinematicCamera >(camera)) {

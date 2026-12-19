@@ -71,6 +71,10 @@ bool BootWorld(uint32_t& worldId, uint32_t& areaAssetId);
 // MP_SKIP_CUTSCENES / MP_CUTSCENE_SPEED (tests only; not a saved setting).
 bool SkipCutscenes();
 float CutsceneSpeed();
+// The console's `cinespeed` (tools/quest_shader_tour.py): cinematics run this many times faster and
+// are never skipped; 0, the default, is off. Not a saved setting.
+float CinematicPlaySpeed();
+void SetCinematicPlaySpeed(float speed);
 // Simulation tick rate. 60 is console-accurate; higher values run the tick at
 // the display rate instead of interpolating presentation. Experimental.
 unsigned SimRate();
@@ -968,6 +972,9 @@ bool ShaderCompilationProgress(uint32_t& done, uint32_t& total);
 bool ShaderHoldTick();
 void ShaderHoldSkip();
 bool ShaderHoldActive();
+// PrimedGun: the startup queue loads binaries the driver built before (the Dawn cache finds its
+// lookups) rather than compiling: the toasts say "Loading shaders". Any thread.
+bool ShaderLoadingCached();
 // Called during simulation, using the effective unbobbed camera direction.
 // pointerHold: under pointer aim, a lock that keeps the pointer where it is instead of
 // re-centring it (the Scan Visor's point orbit, CPlayer::UpdateMouseAim).
