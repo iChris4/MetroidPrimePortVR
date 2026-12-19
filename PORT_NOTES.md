@@ -1,3 +1,54 @@
+## 2026-12-19 (evening): grapples in the shader tour
+
+The player's run with the 9940-row list: 43 pipelines compiled in play, 14
+waits for 1.45 s in all, the worst frame 315 ms in Frigate Crash Site. Four are
+Remastered's sun-shadow pipelines, which the list leaves out. Of the 39 retail
+ones:
+
+- **16 come from the grapple beam**, which no tour step used. A probe in Frigate
+  Crash Site drew them: a grapple draws 10 in every suit (12 in the Power Suit),
+  and the Wave, Ice and Plasma Beams add 4. The grapple arm fades in and out,
+  in a hard-clipped and a faded half, beside the cannon of the selected beam.
+  The thermal and X-ray visors add none.
+- **8 are eye versions of mono-only rows** (the Frigate's escape cutscenes,
+  Reactor Core). The list had those draws only as mono rows, from the
+  player's earlier exports recorded with the cinematic screen on; with the
+  screen off the same draws are eye passes.
+- 15 others: 6 more in Frigate Crash Site that no probe drew again, 9 one-offs.
+
+**Console.** `grappleat <id> [dist]`: stands the player dist units (8) from a
+grapple point, eye level with it, holds L and A, and two updates later locks
+the point as the orbit target. In VR the hands and the head pick grapple points
+(VrLookToLockTarget keeps the screen pick out), so with the controllers on a
+desk an L press locks nothing.
+
+**Tour.** New `grapple:<world>:<room>` steps in the 17 rooms whose grapple
+points are on a layer a new game has on (`shader_tour_enemies.grapple_rooms`).
+Each point is swung on with each beam in the combat visor, then with the Power
+Beam in the thermal and X-ray visors, firing a charged and a tapped shot during
+the swing.
+
+**Seed tool.** A mono row with no eye row beside it gets both eye rows
+(MultiviewClip and EyeClipImmediate): with the cinematic screen off, the same
+draw is an eye pass.
+
+**Run.** `--all --only grapple`: 17 steps in 13 minutes, none failed. They drew
+all 16 grapple pipelines of the player's run, 14 of them in Frigate Crash Site.
+The record's cover is computed over the measures in the run's folder only, so
+it was rebuilt from the 12-19 tour's `uses.jsonl` and this run's: 252 of 1524
+steps add pipelines, 58 of 301 minutes. 10 of the 17 grapple steps stay in the
+cover (12 minutes).
+
+**List.** From the 9940-row list, the player's export and the run's two
+exports: 10463 rows (mono 3502, MultiviewClip 3459, MultiviewFull 43,
+EyeClipImmediate 3459), 41 MiB, every old row kept. All 39 retail pipelines of
+the player's run are in. The eye-row rule adds 264 rows; the run adds 177 that
+the player's export does not have. `ctest -L port`: `port_console_docs` wanted
+`grappleat` in docs/CONSOLE.md; the other failures are the same four as before
+(vr_menu, launcher, arm_ik, settings_index). The APK on the Quest 3: 5629
+pipelines ready in 11.2 s with 142 Dawn misses (rows this headset had never
+compiled), then 9.6 s with none.
+
 ## 2026-12-19: the player's run after the targeted tour
 
 The APK with the 9767-row list on the Quest 3 (5322 pipelines ready in 9.3 s,

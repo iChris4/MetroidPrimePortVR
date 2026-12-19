@@ -23,6 +23,7 @@ new world runs), `tp x y z`, `goto <id> [dist]` (stands on the floor dist units,
 world the current one, as walking into it would; `tp` alone does not),
 `room <area>` (the F1 room list's teleport, to the area's spawn point),
 `lift <id> <dz>` (moves an actor by dz up, or down when negative),
+`grappleat <id> [dist]` (a grapple at a grapple point, for scripted tests: wakes the point, stands dist units (8, above 2) from it with the eye level with it, facing it along its axis when it locks the swing's turn, holds L and A until the next `press` or `stick`, and two updates later locks the point as the orbit target; in VR the hands and the head pick grapple points, so with the controllers on a desk a press locks nothing; needs the grapple beam),
 `fx <PART id> [dist] [scale] [loop]` (plays one particle effect `dist` units in
 front of the camera, replacing the last one, and prints its generator `#id`; `loop` respawns it when it
 finishes; `fx off` removes it; `fx list [filter]`, `fx tree <#id>`, `fx stats`, `fx barrier` (the Parasite Queen barrier group: state, ring state, per-ring motion), `fx addons` (the current area's Remastered effect actors from a mod's `.roomfx`: editor id, unique id, PART, live state, plus how many retail effects they replaced, then its ambient particle effects: owner, the effects they spawn into, particles spawned so far and their shapes; `MP_REMASTERED_EFFECT_ACTORS=0` turns them off), `fx mute <asset>|clear|list`,

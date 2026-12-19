@@ -16,7 +16,9 @@ unpacks it into the app's files folder. One file serves every device:
   - every MultiviewClip row (a multiview eye pass: Quest 3) has its EyeClipImmediate twin (one
     eye at a time: PC VR, Quest 2 and Pro) and the other way round, and every eye row has its
     mono twin, since the game always looks the mono pipeline up too. MultiviewFull rows stay
-    as recorded.
+    as recorded. A mono row that no eye row stands beside gets both eye rows: a player saw the
+    draw on the virtual screen only (a cutscene with the cinematic screen on), and with the
+    screen off the same draw is an eye pass.
   - the hash column is not aurora's key. aurora recomputes the key (xxh3 of the config) when
     it merges the seed, so the column only has to be unique: it holds the first 8 bytes of the
     config's blake2b digest, read as a signed little-endian integer.
@@ -277,6 +279,21 @@ def add_twins(seeds):
     return collections.Counter(multiview(c) for c in seeds if c not in before)
 
 
+def add_screen_eyes(seeds):
+    """Give every mono row that no eye row stands beside its MultiviewClip and EyeClipImmediate
+    rows. Such a row was recorded on the virtual screen only: a cutscene or a menu while the
+    player had the cinematic or menu screen on. With it off, the same draw is an eye pass and the
+    game looks up both (2026-12-19: the Frigate's escape cutscenes, played immersive, compiled
+    their eye pipelines in the game). Returns the number of rows added."""
+    eyed = {with_multiview(c, MONO) for c in seeds if multiview(c) != MONO}
+    before = len(seeds)
+    for config, first in list(seeds.items()):
+        if multiview(config) == MONO and config not in eyed:
+            keep(seeds, with_multiview(config, MULTIVIEW_CLIP), first)
+            keep(seeds, with_multiview(config, EYE_CLIP_IMMEDIATE), first)
+    return len(seeds) - before
+
+
 def write_seed(out, seeds, version, schema, epoch):
     rows = [(ps.TYPE_GX, row_hash(c), version, len(c), c, first)
             for c, first in sorted(seeds.items(), key=lambda kv: (kv[1], kv[0]))]
@@ -323,6 +340,7 @@ def cmd_build(a):
     added = add_twins(seeds)
     print(f"twins added: {added[EYE_CLIP_IMMEDIATE]} EyeClipImmediate (of MultiviewClip rows), "
           f"{added[MULTIVIEW_CLIP]} MultiviewClip (of EyeClipImmediate rows), {added[MONO]} mono (of eye rows)")
+    print(f"eye rows added for mono rows recorded on the virtual screen only: {add_screen_eyes(seeds)}")
     out = Path(a.out)
     write_seed(out, seeds, version, schema, epoch)
     print(f"wrote {out}: {len(seeds)} rows, {out.stat().st_size // 1024} KiB, "

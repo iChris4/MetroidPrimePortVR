@@ -227,8 +227,8 @@ from caches saved by the new build with `python3 tools/primedgun_seed.py build`
 Its Quest rows come from `tools/quest_shader_tour.py`, a scripted tour on the
 Quest 3 of every room, enemy kind and cutscene, in each suit, with either hand
 and every beam at a door, enemies frozen, shocked, set on fire, exploded and burned
-to ash, and every inventory item selected on the pause screen, that records what
-each step draws. Run it with the APK to release installed, the headset on the desk, awake,
+to ash, a swing on every grapple point with each beam, and every inventory item
+selected on the pause screen, that records what each step draws. Run it with the APK to release installed, the headset on the desk, awake,
 on its charger, the game closed (the script plays on a scratch profile, and puts
 the proximity sensor and the guardian back at the end), then build the seed
 from the PC cache and the tour's exports:
@@ -239,7 +239,7 @@ from the PC cache and the tour's exports:
 
 Without `--all` it runs only the steps `tools/shader_tour_yield.tsv` keeps (they
 draw pipelines no cheaper step does) and the rooms and cutscenes the record does
-not list: about 50 minutes. After a GX layout change (the record's `list` line),
+not list: about 60 minutes. After a GX layout change (the record's `list` line),
 or with `--all`, it runs every step (about 5 h) and writes the record again:
 commit it with the seed. `--resume` goes on after a stop and tries a failed step
 once more. `--plan` prints what a run would do without touching the headset.
@@ -252,10 +252,17 @@ runs them in all 275 rooms. A room whose kill step killed nothing leaves the
 plan at the next run. To measure one kind of step again after a change,
 `--rooms-of` limits it to the rooms where the record says such steps ever added
 pipelines, e.g. `--all --only suits --rooms-of suits,lefthand,shots` (48 rooms,
-not 275).
+not 275). Grapple steps run in the 17 rooms whose grapple points are on a layer a
+new game has on; the console's `grappleat` locks each point, since in VR the
+hands and the head pick grapple points and on a desk they point anywhere.
+
+The record's cover is computed over the measures in the run's output folder
+(`uses.jsonl`): before a partial run (`--only`), copy the last full tour's
+`uses.jsonl` into the new folder, or the steps of the run take credit for
+pipelines other steps draw too.
 
 Sizes: GitHub refuses a pushed file over 100 MB and warns over 50 MB. The seed
-(39 MiB, 2026-12-19) is mostly zeros and compresses about a hundredfold (xz), so
+(41 MiB, 2026-12-19) is mostly zeros and compresses about a hundredfold (xz), so
 near the limit it can be committed compressed and unpacked by the build. The
 packs below are release assets, up to 2 GiB each, published xz-compressed: a
 pack's rows are zstd-compressed one by one, but the compiled binaries share much

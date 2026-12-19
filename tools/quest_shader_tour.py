@@ -29,6 +29,11 @@ with that layer switched on), and the rooms where the record says a kill found s
 only where a creature may be medium-sized. --everywhere runs them in every room.
     shots:<world>:<room>     every beam at the room's nearest door, or into the room when it has
                              none: shot, charge, missile (the impacts take the room's lights)
+    grapple:<world>:<room>   swing on each grapple point of the room (`grappleat`) once per beam,
+                             with a charged and a tapped shot on the swing, then in the thermal
+                             and X-ray visors: the grapple arm fades in and out, in hard and faded
+                             halves, beside the beam's cannon; only in the rooms with grapple
+                             points on the disc (tools/shader_tour_enemies.py)
     cine:<room>:<id>.<state> play a cutscene of the room, at four times its speed: what starts it
                              comes from the disc (tools/shader_tour_cutscenes.py), `fire` sends it
     pause:<suit>:<hand>      the pause screen and the map, in each suit and with either hand; every
@@ -151,9 +156,16 @@ LEFT_HAND = ["vrset vr_use_right_hand 0", "wait 30"]
 RIGHT_HAND = "vrset vr_use_right_hand 1"
 # The steps that follow a room's visit in it without loading the room again. Burns load it again:
 # the kills before them may have killed the only enemy of a kind.
-FOLLOWERS = ("suits", "lefthand", "kills", "shots")
+FOLLOWERS = ("suits", "lefthand", "kills", "shots", "grapple")
 # The steps of one room, which --rooms-of limits.
-ROOM_STEPS = ("visit", "suits", "lefthand", "kills", "burns", "shots", "cine")
+ROOM_STEPS = ("visit", "suits", "lefthand", "kills", "burns", "shots", "grapple", "cine")
+# A grapple: `grappleat` holds L and A (the A charges the cannon, which grapple_shoot keeps out);
+# A let go fires the charge on the swing, a tap fires a shot, then everything is let go and the
+# player falls. The 2026-12-19 player run's grapples drew 16 pipelines the list lacked.
+GRAPPLE_SWING = ["wait 70", "press l 0", "wait 25", "press l+a 0", "wait 4", "press l 0", "wait 25",
+                 "stick 0 0 1", "wait 120"]
+GRAPPLE_KITS = ([[f"beam {beam}", "visor combat"] for beam in ("power", "wave", "ice", "plasma")]
+                + [["beam power", "visor thermal"], ["beam power", "visor xray"]])
 # The inventory, the page the pause screen opens on: each of its five categories entered (A) and
 # its items stepped through (down), then back (B) to the next. A selected item makes its part of the
 # 3D Samus pulse (CInventoryScreen::UpdateSamusDollPulses: an additive pass over the suit, beam,
@@ -501,6 +513,33 @@ class Tour:
         ok, info = self.console.run(f"obj {door}", timeout=60)
         return "door open" if ok and "door open" in info else "door shut"
 
+    def grapple(self):
+        """Each grapple point of the player's room swung on with every kit of GRAPPLE_KITS (a beam
+        and a visor). `grappleat` locks the point itself: in VR the hands and the head pick grapple
+        points, and on a desk they point anywhere. Returns how many points were grappled."""
+        c = self.console
+        ok, status = c.run("status", timeout=60)
+        area = AREA_RE.search(status) if ok else None
+        ok, listing = c.run("objs GrapplePoint", timeout=60)
+        points = []
+        for line in listing.splitlines() if ok and area else []:
+            m = OBJ_RE.match(line)
+            if not m or m.group(3) != "CScriptGrapplePoint":
+                continue
+            ok, info = c.run(f"obj u{m.group(1)}", timeout=60)
+            where = re.search(r"^area (-?\d+)", info, re.M) if ok else None
+            # A neighbouring room's point would take the player out of the room.
+            if where and where.group(1) == area.group(1):
+                points.append(f"u{m.group(1)}")
+        if not points:
+            return "no grapple point"
+        for kit in GRAPPLE_KITS:
+            self.cmds(kit + ["wait 40"])
+            for point in points:
+                self.cmds([f"grappleat {point}"] + GRAPPLE_SWING, timeout=120)
+        self.cmds(["beam power", "visor combat"])
+        return f"{len(points)} points"
+
     def pause(self, suit, hand):
         """The pause screen and the map in that suit, with the cannon in that hand."""
         self.cmds(KIT + SUITS[suit] + ["wait 60"])
@@ -641,6 +680,9 @@ class Tour:
                                  "(--no-cutscenes tours without them)")
             cines = cutscenes.plan(self.args.disc)
         self.kill_rooms = self.find_kill_rooms(table)
+        # The rooms with grapple points, from the disc (none without it).
+        grapples = (enemies.grapple_rooms(self.args.disc)
+                    if self.args.disc and os.path.isfile(self.args.disc) else {})
         plan = [("frontend", None, "front end", None, "frontend", None)]
         first_world = True
         for mlvl in dict.fromkeys(r[1] for r in table):
@@ -659,6 +701,8 @@ class Tour:
                         if start is None or (what == "burns" and not start["burns"]):
                             continue
                     plan.append((f"{what}:{mlvl}:{mrea}", mlvl, name, mrea, what, start))
+                if mrea in grapples:
+                    plan.append((f"grapple:{mlvl}:{mrea}", mlvl, name, mrea, "grapple", None))
                 area = cines.get(mrea)
                 for start in area["starts"] if area and area["world"] == mlvl else []:
                     key = f"cine:{mrea}:{start['id']:08X}.{start['state'] or 'direct'}"
@@ -741,6 +785,10 @@ class Tour:
         elif what == "shots":
             self.room = mrea
             return self.shots()
+        elif what == "grapple":
+            self.room = mrea
+            self.cmds(KIT)
+            return self.grapple()
         elif what == "pause":
             self.pause(*start)
         elif what in ("kills", "burns"):
@@ -833,8 +881,8 @@ def main():
     p.add_argument("--all", action="store_true", help="run and measure every step, whatever the record says")
     p.add_argument("--resume", action="store_true", help="go on with an earlier tour's done.txt")
     p.add_argument("--limit", type=int, help="only the first N steps to run")
-    p.add_argument("--only", help="only steps of these kinds (visit,suits,lefthand,kills,burns,shots,cine,pause,"
-                                  "death,frontend)")
+    p.add_argument("--only", help="only steps of these kinds (visit,suits,lefthand,kills,burns,shots,grapple,cine,"
+                                  "pause,death,frontend)")
     p.add_argument("--rooms-of", help="per-room steps only in the rooms where the record says a step of these "
                                       "kinds added pipelines (e.g. suits,lefthand,shots)")
     p.add_argument("--everywhere", action="store_true",

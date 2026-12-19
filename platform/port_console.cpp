@@ -83,6 +83,7 @@
 #include "MetroidPrime/Player/CPlayerGun.hpp"
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptDoor.hpp"
+#include "MetroidPrime/ScriptObjects/CScriptGrapplePoint.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptPlayerHint.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptSpecialFunction.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptWater.hpp"
@@ -375,6 +376,7 @@ struct Command {
   int pickX = 0;
   int pickY = 0;
   int pickView = 0; // the view `pick` found, to restore
+  TUniqueId grapplePoint = kInvalidUniqueId; // `grappleat`'s point, locked a few updates on
 };
 
 bool sHasCommand = false;
@@ -1234,6 +1236,70 @@ void CmdGoto(CStateManager& mgr) {
   }
   TeleportPlayer(mgr, pos, target - pos);
   Out("at %.2f %.2f %.2f%s", pos.GetX(), pos.GetY(), pos.GetZ(), clear ? "" : " (no clear sight of it)");
+  Finish();
+}
+
+bool ParseButtons(const std::string& spec, PADStatus& pad);
+
+// grappleat <id> [dist]: a grapple at that grapple point, set up in one go (the shader tour's
+// grapple steps draw the grapple arm, its beam and the swing). In VR the hands and the head pick
+// grapple points (vr_look_scan.cpp) and the body's screen pick is left out for them, so with the
+// controllers on a desk no L press would lock one. This wakes the point, puts the player dist (8)
+// units away with the eye level with it, facing it (along its axis for a point that locks the
+// swing's turn, which only takes a player in line with it), holds L and A from then until the
+// next `press` or `stick`, and two updates later locks the point as an L press on it does. The
+// grapple then fires and swings as the player's own (A for the jump modes that wait for it).
+void CmdGrappleAt(CStateManager& mgr) {
+  if (sCmd.phase == 0) {
+    float dist = 8.f;
+    const CScriptGrapplePoint* point =
+        sCmd.args.size() >= 2 ? TCastToConstPtr< CScriptGrapplePoint >(FindObject(mgr, sCmd.args[1]))
+                              : nullptr;
+    if (point == nullptr ||
+        (sCmd.args.size() > 2 && (!ParseFloat(sCmd.args[2], dist) || !(dist > 2.f)))) {
+      return Finish("usage: grappleat <grapple point id> [dist > 2]");
+    }
+    if (!mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_GrappleBeam)) {
+      return Finish("no grapple beam (`give GrappleBeam`)");
+    }
+    const bool woken = !point->GetActive();
+    if (woken) {
+      mgr.SendScriptMsgAlways(point->GetUniqueId(), kInvalidUniqueId, kSM_Activate);
+    }
+    CPlayer& player = *mgr.Player();
+    const CVector3f target = point->GetTranslation();
+    CVector3f dir = player.GetTranslation() - target;
+    if (point->GetGrappleParameters().GetLockSwingTurn()) {
+      const CVector3f axis = point->GetTransform().GetForward();
+      dir = CVector3f::Dot(axis, dir) < 0.f ? -axis : axis;
+    }
+    dir.SetZ(0.f);
+    dir = dir.CanBeNormalized() ? dir.AsNormalized() : CVector3f(0.f, -1.f, 0.f);
+    CVector3f pos = target + dir * dist;
+    pos.SetZ(target.GetZ() - player.GetEyeHeight());
+    TeleportPlayer(mgr, pos, -dir);
+    PADStatus pad{};
+    pad.err = PAD_ERR_NONE;
+    ParseButtons("l+a", pad);
+    SetConsolePad(pad, true);
+    sCmd.grapplePoint = point->GetUniqueId();
+    Out("grapple point u%u at %.1f %.1f %.1f%s: player at %.1f %.1f %.1f, L and A held",
+        point->GetUniqueId().Value(), target.GetX(), target.GetY(), target.GetZ(),
+        woken ? " (woken)" : "", pos.GetX(), pos.GetY(), pos.GetZ());
+    sCmd.phase = 1;
+    sCmd.ticks = 0;
+    sCmd.untilFrame = sFrame + 600;
+    return;
+  }
+  if (++sCmd.ticks < 2) {
+    return;
+  }
+  if (mgr.GetObjectById(sCmd.grapplePoint) == nullptr) {
+    return Finish("the grapple point went away");
+  }
+  CPlayer& player = *mgr.Player();
+  player.SetOrbitTargetId(sCmd.grapplePoint, mgr);
+  player.SetOrbitState(CPlayer::kOS_OrbitObject, mgr);
   Finish();
 }
 
@@ -4668,6 +4734,8 @@ const CommandSpec kCommands[] = {
     {"tp", nullptr, CmdTp, "tp <x> <y> <z>             move the player"},
     {"goto", nullptr, CmdGoto, "goto <id> [dist]           stand dist (6) short of an actor, facing it"},
     {"lift", nullptr, CmdLift, "lift <id> <dz>             move an actor up (dz > 0) or down"},
+    {"grappleat", nullptr, CmdGrappleAt,
+     "grappleat <id> [dist]      stand dist (8) from a grapple point, eye level, lock it and grapple (L+A held to the next press)"},
     {"fx", CmdFxQuery, CmdFx,
      "fx <PART id>|off [dist] [scale] [loop]  play one particle effect in front of the camera; prints its #id\n"
      "fx list [filter]           live root generators: kind, asset, position, particles, flags, native VFX props\n"

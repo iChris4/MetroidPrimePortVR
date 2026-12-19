@@ -14,6 +14,8 @@ left unused are never read (the cutscenes' dev_layer).
     python tools/shader_tour_enemies.py              # a summary and the cover
     python tools/shader_tour_enemies.py --json       # every room's kinds, as the tour reads them
 
+It also lists the rooms with grapple points, for the tour's `grapple` steps (grapple_rooms).
+
 The disc image is MP_DISC, or --disc. Nothing from it is written anywhere but ids.
 """
 
@@ -125,6 +127,37 @@ def plan(disc):
                                 kinds[kind] = {"layer": li, "on": bool(on)}
                     if kinds:
                         out[key] = {"world": f"{mlvl:08X}", "kinds": kinds}
+    return out
+
+
+def grapple_rooms(disc):
+    """{mrea hex: {"world": mlvl hex, "points": n}} for the rooms with grapple points on a layer a
+    new game has on (developers' layers left out)."""
+    names = type_names()
+    grapple = next(t for t, name in names.items() if name == "GrapplePoint")
+    out = {}
+    with open(disc, "rb") as iso:
+        paks = [(name, off) for name, off, _size in disc_files(iso) if name.lower().endswith(".pak")]
+        for _name, off in sorted(p for p in paks if p[0].lower().startswith("metroid")):
+            worlds, sclys = [], {}
+            for kind, rid, data in pak_resources(iso, off, (b"MLVL", b"MREA")):
+                if kind == "MLVL":
+                    worlds.append((rid, parse_mlvl(data)))
+                else:
+                    sclys[rid] = data
+            for mlvl, areas in worlds:
+                for mrea, layer_info in areas:
+                    key = f"{mrea:08X}"
+                    if mrea not in sclys or key in out:
+                        continue
+                    _version, layers = parse_scly(scly_of(sclys[mrea]))
+                    points = 0
+                    for li, (_unk, objs) in enumerate(layers):
+                        on, name = layer_info[li] if li < len(layer_info) else (True, "")
+                        if on and not dev_layer(name):
+                            points += sum(1 for o in objs if o["type"] == grapple)
+                    if points:
+                        out[key] = {"world": f"{mlvl:08X}", "points": points}
     return out
 
 
