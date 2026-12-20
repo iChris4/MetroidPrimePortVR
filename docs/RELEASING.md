@@ -284,13 +284,15 @@ Compile Shaders in the launcher does the same before play, in a 2D panel
 (about two minutes). Nothing else is published for shaders.
 
 The Quest launcher downloaded a precompiled pack (the compiled `dawn_cache.db`)
-from 2026-12-16 to 12-20; only Echoes v1.0.0-beta.4 shipped it. It was dropped
-once Compile Shaders made it unnecessary: a pack matched only the exact APK, the
-Quest 3's GPU driver and default settings (foveation off), needed a capture on
-the headset for every release, and a Horizon OS driver update made it useless;
-it saved one to two minutes once per install. `tools/shader_pack.py` still
-records one (`capture`) and measures a start with it (`verify --cold`) through
-the game's import (`extern/aurora/lib/webgpu/gpu_cache.cpp`, `import_pack`).
+from `iChris4/PrimedGun-ShaderCache` from 2026-12-16 to 12-20; of the tagged
+builds only Echoes v1.0.0-beta.4 has it, and the repository was deleted on
+2026-12-20. The download was dropped once Compile Shaders made it unnecessary:
+a pack matched only the exact APK, the Quest 3's GPU driver and default settings
+(foveation off), needed a capture on the headset for every release, and a
+Horizon OS driver update made it useless; it saved one to two minutes once per
+install. `tools/shader_pack.py` still records one (`capture`) and measures a
+start with it (`verify --cold`) through the game's import
+(`extern/aurora/lib/webgpu/gpu_cache.cpp`, `import_pack`).
 `python tools/shader_pack.py restore` puts the player's caches back after a run
 that stopped half way. Testers send `shader-cache-export/` (Game Options >
 Export Shader Cache in the launcher) to extend the seed with what they played.

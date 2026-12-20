@@ -67,9 +67,9 @@ object ShaderCacheTools {
     fun resultFile(context: Context): File = File(QuestStorage.userFolder(context), "shader-cache-result.txt")
 
     /**
-     * Deletes what the retired pack download (shipped in PrimedGun Echoes v1.0.0-beta.4) left
-     * behind: its state file, an unfinished download and its preferences. Players now compile
-     * the shaders with Compile Shaders, or the game does it at its first start.
+     * Deletes what the retired pack download (in the PrimedGun Echoes v1.0.0-beta.4 build)
+     * left behind: its state file, an unfinished download and its preferences. Players now
+     * compile the shaders with Compile Shaders, or the game does it at its first start.
      */
     fun forgetPackDownload(context: Context) {
         File(cacheFolder(context), "shader_pack_state.json").delete()

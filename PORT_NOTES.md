@@ -14,13 +14,16 @@ download was still needed; it is gone:
 - The setup tab's section is "Shaders" and holds Compile Shaders.
 - `ShaderCacheTools.forgetPackDownload` deletes what the download left (its
   state file, an unfinished download, its preferences) when the launcher
-  starts. No Prime 1 release shipped the download; Echoes v1.0.0-beta.4 did.
+  starts. No Prime 1 build had the download; of the tagged builds, Echoes
+  v1.0.0-beta.4 has it.
 - Kept: the game's import of `dawn_cache_import.db`, the launcher's scripted
   cache actions (export, clear, import, backup, restore, compile), and
   `tools/shader_pack.py` (capture, verify, pack, info) to measure what a pack
   saves. It no longer writes manifest entries; `--url` is gone.
-- `iChris4/PrimedGun-ShaderCache` is left as it is: Echoes beta.4's launcher
-  still reads its manifest.
+- `iChris4/PrimedGun-ShaderCache`, the packs' repository, was deleted the same
+  day. A launcher that still has the download (Echoes beta.4) finds no
+  manifest and says there are no precompiled shaders for its version, as it
+  did with the empty manifest; the game compiles its shaders itself.
 
 ## 2026-12-20: the player's run with the boss list
 
