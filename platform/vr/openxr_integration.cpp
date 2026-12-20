@@ -469,6 +469,17 @@ public:
         return OpenXRStartupResult::Prepared;
     }
 
+    // OpenXRPrepareAuroraForShaderCompile: Prepare's device options without a runtime. On
+    // Direct3D 12 the default adapter stands in for the one the runtime names (the same GPU
+    // on a PC with one).
+    bool PrepareForShaderCompile(AuroraConfig& aurora_config) {
+        if (!BackendMatchesConfiguredGraphicsApi(aurora_config)) {
+            return false;
+        }
+        ApplyGraphicsRequirements(aurora_config);
+        return true;
+    }
+
     bool Start(AuroraBackend active_backend) {
         if (!prepared_ || runtime_ == nullptr || backend_ == nullptr) {
             return !requested_;
@@ -769,7 +780,8 @@ private:
 #endif
 #if defined(_WIN32)
         // Vulkan's GPU is the runtime's through Dawn's device hooks (openxr_vulkan_direct.cpp).
-        if (kRequiredAuroraBackend != BACKEND_D3D12) return;
+        // backend_ is null for the shader compile run (PrepareForShaderCompile).
+        if (kRequiredAuroraBackend != BACKEND_D3D12 || backend_ == nullptr) return;
         const auto& requirements = backend_->D3D12GraphicsRequirements();
         aurora_config.hasD3D12AdapterLuid = true;
         aurora_config.d3d12AdapterLuidLow = requirements.adapter_luid_low;
@@ -2348,6 +2360,18 @@ OpenXRStartupResult OpenXRPrepareAurora(AuroraConfig& config) {
     }
     PORTVR_LOG() << "OpenXR is not wired to a graphics backend on this platform" << std::endl;
     return OpenXRStartupResult::Unavailable;
+#endif
+}
+
+bool OpenXRPrepareAuroraForShaderCompile(AuroraConfig& config) {
+    if (!GetVrSettings().enabled) {
+        return false;
+    }
+#if defined(MP_ENABLE_OPENXR) && MP_OPENXR_GRAPHICS_BACKEND
+    return OpenXRIntegration::Get().PrepareForShaderCompile(config);
+#else
+    (void)config;
+    return false;
 #endif
 }
 

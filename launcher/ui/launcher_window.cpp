@@ -4,6 +4,7 @@
 
 #include "launcher_window.h"
 #include "update_dialog.h"
+#include "shader_compile_dialog.h"
 
 #include "cannon_textures.h"
 #include "disc_probe.h"
@@ -216,6 +217,13 @@ void LauncherWindow::BuildSetupTab(QTabWidget* tabs) {
   m_runStatus->setObjectName(QStringLiteral("PrimedGunMuted"));
   m_runStatus->setWordWrap(true);
   layout->addWidget(m_runStatus);
+  m_compileButton = new QPushButton(tr("Compile Shaders"));
+  StyleGameButton(m_compileButton);
+  layout->addWidget(m_compileButton);
+  m_compileStatus = new QLabel;
+  m_compileStatus->setObjectName(QStringLiteral("PrimedGunMuted"));
+  m_compileStatus->setWordWrap(true);
+  layout->addWidget(m_compileStatus);
   layout->addWidget(m_optionsButton);
 
   layout->addSpacing(10);
@@ -241,6 +249,7 @@ void LauncherWindow::BuildSetupTab(QTabWidget* tabs) {
   connect(m_selectButton, &QPushButton::clicked, this, [this] { SelectGame(); });
   connect(m_playButton, &QPushButton::clicked, this, [this] { Play(); });
   connect(m_stopButton, &QPushButton::clicked, this, [this] { Stop(); });
+  connect(m_compileButton, &QPushButton::clicked, this, [this] { CompileShaders(); });
   connect(m_optionsButton, &QPushButton::clicked, this, [this] { ShowGameOptions(); });
   connect(m_transferButton, &QPushButton::clicked, this, [this] { TransferOldSave(); });
 }
@@ -414,6 +423,7 @@ void LauncherWindow::UpdateFooter() {
   }
   m_footerStatus->setText(status);
   m_footerStatus->setToolTip(tooltip);
+  UpdateCompileStatus();
 }
 
 // --- Setup tab -------------------------------------------------------------
@@ -723,6 +733,33 @@ void LauncherWindow::Play(bool optionsOnly) {
   }
 }
 
+void LauncherWindow::CompileShaders() {
+  if (m_game != nullptr || !QFileInfo::exists(m_paths.gameExe)) {
+    return;
+  }
+  // The compile reads the graphics API, MSAA and the headset setting from the file.
+  if (!SaveSettings()) {
+    return;
+  }
+  if (RunShaderCompile(this, m_paths)) {
+    m_ini.setValue(QStringLiteral("shaders/compiled"), ShaderCompileSignature(m_paths, m_model));
+    m_ini.sync();
+  }
+  UpdateCompileStatus();
+}
+
+void LauncherWindow::UpdateCompileStatus() {
+  if (m_compileStatus == nullptr) {
+    return;
+  }
+  const bool compiled =
+      m_ini.value(QStringLiteral("shaders/compiled")).toString() == ShaderCompileSignature(m_paths, m_model);
+  m_compileStatus->setText(compiled ? tr("Shaders are compiled for this version and these settings.")
+                                    : tr("The first start after an update, or after a change of graphics API "
+                                         "or MSAA, compiles shaders before the game begins. Compile them now "
+                                         "to skip that wait."));
+}
+
 void LauncherWindow::Stop() {
   if (m_game == nullptr) {
     return;
@@ -782,6 +819,8 @@ void LauncherWindow::SetRunning(bool running) {
   m_selectButton->setEnabled(!running);
   m_playButton->setEnabled(!running && haveDisc && haveGame);
   m_stopButton->setEnabled(running);
+  // The compile and the game share the pipeline cache.
+  m_compileButton->setEnabled(!running && haveGame);
   m_optionsButton->setEnabled(haveDisc);
   // The game has the memory card open.
   m_transferButton->setEnabled(!running);

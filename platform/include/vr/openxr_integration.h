@@ -21,6 +21,15 @@ enum class OpenXRStartupResult {
 // backend and populate AuroraConfig's XR interop fields.
 OpenXRStartupResult OpenXRPrepareAurora(AuroraConfig& config);
 
+// The shader compile run (--compile-shaders) starts no headset session, yet must
+// fill the cache a headset start reads: Dawn's cache keys hold the device's
+// features (the eye sharing ones), its toggles and the pipeline flags (fragment
+// density maps on the Quest). So when the headset is on in the settings this
+// sets the backend and device options a headset start would, without the
+// runtime, and returns true: the run then compiles the eye pipelines too. It
+// returns false when the game would start flat.
+bool OpenXRPrepareAuroraForShaderCompile(AuroraConfig& config);
+
 // Completes the graphics binding and starts the asynchronous XR pacing thread.
 // Call after aurora_initialize(), while Aurora's frame worker is idle.
 bool OpenXRStartAfterAurora(AuroraBackend active_backend);

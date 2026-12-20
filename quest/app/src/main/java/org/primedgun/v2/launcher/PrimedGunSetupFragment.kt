@@ -91,6 +91,7 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
             ShaderPackController.setEnabled(requireContext(), on, launcher?.gameRunning ?: false)
         }
         b.setupShaderPackAction.setOnClickListener { onShaderPackAction() }
+        b.setupShaderCompile.setOnClickListener { launcher?.compileShaders() }
     }
 
     override fun onStart() {
@@ -148,6 +149,8 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
 
         b.setupTransferPending.isVisible = PrimedGunTransfer.cardPending(context)
         showShaderPack(ShaderPackController.state)
+        b.setupShaderCompile.isEnabled = !running && !busy
+        b.setupShaderCompileStatus.text = launcher?.shaderCompileStatus().orEmpty()
 
         val progress = DiscCopy.state as? DiscCopy.State.Copying
         when {

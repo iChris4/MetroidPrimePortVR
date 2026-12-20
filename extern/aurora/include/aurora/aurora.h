@@ -290,6 +290,12 @@ typedef struct {
    * shown in an error box and the process exits with status 1, instead of running with no picture.
    */
   const char* noGraphicsMessage;
+
+  /*
+   * PrimedGun: leave the window hidden (a compile-only run, which draws nothing); the game can
+   * still show it with SDL_ShowWindow.
+   */
+  bool startHidden;
 } AuroraConfig;
 
 typedef struct {

@@ -1499,6 +1499,19 @@ static bool initialize_once(AuroraBackend auroraBackend, bool allowCpu) {
         // Upstream aurora bded88e9: https://github.com/TwilitRealm/dusklight/issues/2563
         "use_spirv_reconvergence_mode",
     };
+#if defined(WEBGPU_DAWN) && !defined(__ANDROID__)
+    // PrimedGun: on desktop Vulkan, one VkPipelineCache for the device instead of one per pipeline.
+    // Dawn stores that one only when asked (dawn::native::PerformIdleTasks, which nothing calls), so
+    // the compiled pipelines are left to the driver's own disk cache, which NVIDIA's, AMD's, Intel's
+    // and Mesa's drivers keep anyway. Per pipeline, NVIDIA serialised about 650 KB each: Prime 1's
+    // 4182 startup pipelines took 57 s to build and write (2.7 GB of dawn_cache.db) and 19 to 29 s
+    // to read back at every start. With this: 17 s for a first build with an empty driver cache,
+    // 2 s for a later start, 300 MB less memory. Not on Android, where the Quest's precompiled
+    // shader packs are the per-pipeline entries.
+    if (g_backendType == wgpu::BackendType::Vulkan) {
+      enableToggles.push_back("vulkan_monolithic_pipeline_cache");
+    }
+#endif
     // Extra toggles, comma-separated: the application's driver workarounds (AuroraConfig), then
     // MP_DAWN_ENABLE / MP_DAWN_DISABLE for driver debugging. A later source wins: a toggle is taken
     // out of the other list, so turning off one of the defaults above (skip_validation) works.

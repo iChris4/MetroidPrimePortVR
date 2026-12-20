@@ -58,6 +58,8 @@ private:
   void TransferOldSave();
 
   void Play(bool optionsOnly = false);
+  void CompileShaders();
+  void UpdateCompileStatus();
   void OpenPortOptions();
   void Stop();
   void OnGameFinished(int exitCode, QProcess::ExitStatus status);
@@ -75,6 +77,8 @@ private:
   QPushButton* m_selectButton = nullptr;
   QPushButton* m_playButton = nullptr;
   QPushButton* m_stopButton = nullptr;
+  QPushButton* m_compileButton = nullptr;
+  QLabel* m_compileStatus = nullptr;
   QPushButton* m_optionsButton = nullptr;
   QPushButton* m_transferButton = nullptr;
   QPushButton* m_resetAllButton = nullptr;

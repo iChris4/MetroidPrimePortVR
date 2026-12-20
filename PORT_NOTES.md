@@ -1,3 +1,69 @@
+## 2026-12-19 (late): Compile Shaders in the launchers; one Vulkan pipeline cache on desktops
+
+The player's run with the 8557-row list fought the final bosses: 186 retail
+pipelines compiled in play, 180 of them in the final fight (Metroid Prime's
+lair 156, Subchamber One 14) and 6 at the Landing Site after the ending; 91
+waits, 8.9 s in all, the worst frame 650 ms. Their export puts them in the
+list: 8834 rows. The tour leaves bosses asleep (`NOT_WOKEN`); its boss steps
+are the next entry.
+
+**Compile Shaders.** `metroid_prime_port --compile-shaders` (or
+`MP_COMPILE_SHADERS=1`) runs the startup compile of the list and ends: no
+disc, no window (`AuroraConfig::startHidden`), no log file, lazy pipelines off.
+It prints its progress for the PC launcher (`compile-shaders: start <total>`,
+`progress <built> <total>`, `done <built> <seconds> <hits> <misses>`) and
+writes the last line to `<user folder>/shader-compile-result.txt` for the
+Quest launcher; on Android it draws the progress in its panel.
+
+The device has to be the one a headset start creates: Dawn's cache key holds
+the adapter, the device's enabled features and its toggles (`DeviceBase`'s
+cache key), and on the Quest fragment density maps flag every pipeline. A
+headset start enables the eye sharing features (AHardwareBuffer and sync fd on
+the Quest, D3D12 resource and DXGI fence on Windows) and multiview. So with
+the headset on in the settings, `PortVr::OpenXRPrepareAuroraForShaderCompile`
+applies the headset start's backend and device options without a runtime
+(Direct3D 12 for Auto on Windows, `xrInterop`, fragment density maps when
+foveation is on), and the run compiles the eye rows too.
+
+- PC launcher (`launcher/ui/shader_compile_dialog.cpp`): Compile Shaders on
+  the Setup tab runs it in a dialog (progress, time left, Cancel, the output in
+  `<user folder>/shader_compile.log`). The line under it says whether the
+  shaders are compiled for this exe and the settings that change them
+  (graphics API, MSAA, headset, per-pixel lighting, Original experience;
+  `primedgun_launcher.ini`, `shaders/compiled`).
+- Quest launcher: Compile Shaders in the Precompiled Shaders section starts
+  `CompileShadersActivity`, a 2D panel in the `:game` process (Play and the
+  settings wait for it, Stop cancels it), and says how it went when it ends.
+  `--es primedgun_shader_cache compile` presses it from adb.
+
+Measured. Quest 3, caches cleared: the panel built 4197 pipelines in 126.5 s.
+A headset start's cold compile took 76 s on 12-16: a 2D panel gets lower
+clocks than an immersive app. The headset start after it, on the player's
+settings: 4197 pipelines ready in 9.6 s, 14935 Dawn hits, 4 misses, no hold.
+PC (RTX 5080): Vulkan with the headset on enables the same features as the
+player's 11-24 VR start through VirtualDesktopXR; a flat start after the
+compile found 15237 hits and 5 misses.
+
+**Desktop Vulkan: one VkPipelineCache.** Dawn's Vulkan default is a
+VkPipelineCache per pipeline, serialised into the blob cache after its
+compile. NVIDIA's driver serialises about 650 KB for each: the 4182 startup
+pipelines made a 2.7 GB `dawn_cache.db`, took 57 s to build and write, and 19
+to 29 s to read back at every start (a warm start's shader hold waited 27 s).
+aurora now enables `vulkan_monolithic_pipeline_cache` on desktop Vulkan: one
+cache for the device, which Dawn stores only when the embedder calls
+`dawn::native::PerformIdleTasks`, and aurora never does. The compiled
+pipelines are left to the driver's own disk cache. With NVIDIA's cache moved
+to an empty folder (`__GL_SHADER_DISK_CACHE_PATH`, honoured for Vulkan on
+Windows): first build 16.8 s, next start 2.0 s; `dawn_cache.db` 17.6 MB (the
+shader modules), NVIDIA's cache 36 MB; the game's memory after its startup
+compile 1216 MB private instead of 1522. Android keeps the per-pipeline caches:
+the Quest's packs are those entries. Untimed: AMD's, Intel's and Mesa's
+drivers, which keep disk caches of their own.
+
+Open: a PC VR start after a compile is untested (no runtime on the desk). The
+Quest packs are captured with default settings, foveation off: a player with
+foveation on has other pipeline keys, and the pack does not help them.
+
 ## 2026-12-19 (night): konst selections no stage reads stop keying pipelines
 
 The player's two runs with the 10463-row list (Phazon Suit: Phendrana Drifts,

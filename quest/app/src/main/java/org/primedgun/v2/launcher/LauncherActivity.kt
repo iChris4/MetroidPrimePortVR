@@ -31,6 +31,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
 import org.primedgun.v2.BuildConfig
+import org.primedgun.v2.CompileShadersActivity
 import org.primedgun.v2.PrimedGunVrActivity
 import org.primedgun.v2.PortOptionsActivity
 import org.primedgun.v2.QuestStorage
@@ -61,6 +62,16 @@ class LauncherActivity : AppCompatActivity() {
         private const val EXIT_GRACE_POLLS = 3
         private const val FORCE_STOP_DELAY_MS = 10_000L
         private const val LOG_TAIL_BYTES = 48 * 1024
+        // Compile Shaders: the game's result line (platform/main.cpp RunShaderCompileOnly), and
+        // what the last finished compile was made for.
+        private const val COMPILE_RESULT_FILE = "shader-compile-result.txt"
+        private const val COMPILE_PREFS = "shader_compile"
+        private const val COMPILE_SIGNATURE = "signature"
+
+        // Compile Shaders started the game's process, and it has been seen running. Kept by
+        // the process, so a recreated panel still reports the compile.
+        private var compiling = false
+        private var compileSeen = false
 
         private var initialized = false
 
@@ -265,18 +276,19 @@ class LauncherActivity : AppCompatActivity() {
         val alive = gamePid() != null
         if (alive) {
             launching = false
+            if (compiling) compileSeen = true
         }
         val running = alive || launching
         if (exitGrace > 0 && !running) {
             exitGrace--
         }
         if (running == gameRunning) {
-            if (running && runStatus == null) runStatus = getString(R.string.primedgun_running_locked)
+            if (running && runStatus == null) runStatus = runningStatus()
             return
         }
         gameRunning = running
         if (running) {
-            runStatus = getString(R.string.primedgun_running_locked)
+            runStatus = runningStatus()
         } else {
             Log.i(TAG, "The game process is gone")
             handler.removeCallbacks(offerForceStop)
@@ -315,6 +327,15 @@ class LauncherActivity : AppCompatActivity() {
             }
             report.delete()
         }
+        val compileResult = File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE)
+        if (compileResult.isFile) {
+            runCatching { compileResult.readText().trim() }.getOrNull()?.let(::compileReport)?.let { messages += it }
+            compileResult.delete()
+            compiling = false
+        } else if (compiling && compileSeen) {
+            messages += getString(R.string.primedgun_shader_compile_no_result)
+            compiling = false
+        }
         if (messages.isNotEmpty()) {
             showMessage(R.string.primedgun_title, messages.joinToString("\n\n"))
         }
@@ -346,6 +367,7 @@ class LauncherActivity : AppCompatActivity() {
         }
         reapplyCannonPack()
         QuestStorage.clearLastError(this)
+        compiling = false
         try {
             startActivity(Intent(this, PrimedGunVrActivity::class.java))
         } catch (e: ActivityNotFoundException) {
@@ -360,6 +382,101 @@ class LauncherActivity : AppCompatActivity() {
         updateFooter()
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, POLL_MS)
+    }
+
+    private fun runningStatus(): String =
+        getString(if (compiling) R.string.primedgun_shader_compile_running else R.string.primedgun_running_locked)
+
+    // --- Compile Shaders ------------------------------------------------------------------
+
+    /**
+     * Compile Shaders: the game builds every shader of its list for this headset now, in a 2D
+     * panel (CompileShadersActivity, in the game's process: Play and the settings wait for it,
+     * Stop ends it), so its next start loads them instead of building them. onGameGone reports
+     * the result the game leaves in the user folder.
+     */
+    fun compileShaders() {
+        if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return
+        if (!saveSettings(showResult = false)) return
+        // The game merges the pack as it starts: compiling before it is in builds what it brings.
+        if (ShaderPackController.state is ShaderPackController.State.Downloading) {
+            showMessage(R.string.primedgun_shader_compile, getString(R.string.primedgun_shader_compile_wait_pack))
+            return
+        }
+        File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE).delete()
+        QuestStorage.clearLastError(this)
+        try {
+            startActivity(Intent(this, CompileShadersActivity::class.java))
+        } catch (e: ActivityNotFoundException) {
+            Log.e(TAG, "Cannot start the shader compile", e)
+            Toast.makeText(this, R.string.primedgun_launch_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        compiling = true
+        compileSeen = false
+        launching = true
+        gameRunning = true
+        runStatus = runningStatus()
+        refreshVisibleTab()
+        updateFooter()
+        handler.removeCallbacks(poll)
+        handler.postDelayed(poll, POLL_MS)
+    }
+
+    /** The Setup tab's line beside Compile Shaders. */
+    fun shaderCompileStatus(): String = getString(
+        when {
+            compiling && gameRunning -> R.string.primedgun_shader_compile_running
+            getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).getString(COMPILE_SIGNATURE, null) ==
+                shaderCompileSignature() -> R.string.primedgun_shader_compile_current
+            else -> R.string.primedgun_shader_compile_needed
+        }
+    )
+
+    /**
+     * What compiled shaders are made for: this install of the app, and the settings that change
+     * the pipelines or the graphics device: MSAA, multiview, foveation on or off, and per-pixel
+     * lighting (set in the game's own options, so read from the file).
+     */
+    private fun shaderCompileSignature(): String {
+        @Suppress("DEPRECATION")
+        val installedAt = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+        val stored = storedSettings(setOf("per_pixel_lighting", "original_experience"))
+        return listOf(
+            installedAt.toString(),
+            LauncherSettings.string("msaa"),
+            LauncherSettings.string("vr_multiview"),
+            (LauncherSettings.string("vr_foveation") != "off").toString(),
+            stored["per_pixel_lighting"].orEmpty(),
+            stored["original_experience"].orEmpty(),
+        ).joinToString("|")
+    }
+
+    private fun storedSettings(names: Set<String>): Map<String, String> {
+        val lines = runCatching { QuestStorage.settingsFile(this).readLines() }.getOrDefault(emptyList())
+        return lines.mapNotNull { line ->
+            val equals = line.indexOf('=')
+            if (equals <= 0) return@mapNotNull null
+            val name = line.substring(0, equals).trim()
+            if (name in names) name to line.substring(equals + 1).trim() else null
+        }.toMap()
+    }
+
+    /** The game's result line ("done <built> <seconds> <hits> <misses>", "failed <why>", "stopped"). */
+    private fun compileReport(line: String): String? {
+        val parts = line.split(' ')
+        return when (parts.firstOrNull()) {
+            "done" -> {
+                getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).edit()
+                    .putString(COMPILE_SIGNATURE, shaderCompileSignature()).apply()
+                val built = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                val seconds = parts.getOrNull(2)?.toDoubleOrNull()?.let { Math.round(it).toInt() } ?: 0
+                getString(R.string.primedgun_shader_compile_done, built, seconds)
+            }
+            "stopped" -> getString(R.string.primedgun_shader_compile_stopped)
+            "failed" -> getString(R.string.primedgun_shader_compile_failed, line.removePrefix("failed").trim())
+            else -> null
+        }
     }
 
     private fun askWaitForShaderPack(state: ShaderPackController.State.Downloading) {
@@ -517,6 +634,13 @@ class LauncherActivity : AppCompatActivity() {
         if (gamePid() != null) {
             ShaderCacheTools.report(context, action, "the game is running")
             Toast.makeText(this, getString(R.string.primedgun_shader_cache_game_running), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (action == "compile") {
+            // Compile Shaders; the game leaves its result in the user folder
+            // (shader-compile-result.txt), which onGameGone reads and removes.
+            compileShaders()
+            ShaderCacheTools.report(context, action, if (gameRunning) null else "not started")
             return
         }
         lifecycleScope.launch {

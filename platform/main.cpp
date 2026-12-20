@@ -8,6 +8,7 @@
 #include <aurora/dvd.h>
 #include <aurora/gfx.h>
 #include <aurora/event.h>
+#include <aurora/imgui.h>
 #include <aurora/main.h>
 #include <dolphin/gx.h>
 #include <dolphin/vi.h>
@@ -71,6 +72,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
@@ -810,10 +812,103 @@ AuroraBackend DesiredGraphicsBackend() {
     return port::EnvFlag("MP_OPENGLES", PortDebug::OpenGles()) ? BACKEND_OPENGLES : BACKEND_AUTO;
 #endif
 }
+
+// PrimedGun: `--compile-shaders` (the launchers' Compile Shaders): the startup compile alone, with
+// no disc, window or headset session, so the next start finds the shader list built. The Quest
+// activity passes it as an argument too. MP_COMPILE_SHADERS=1 asks for it in a test run.
+bool CompileShadersRequested(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--compile-shaders") == 0) {
+            return true;
+        }
+    }
+    return port::EnvFlag("MP_COMPILE_SHADERS", false);
+}
+
+// The Quest's compile panel (a 2D activity) shows the progress; on the desktop the window stays
+// hidden and the launcher shows it from stdout.
+void DrawShaderCompileProgress(uint32_t built, uint32_t total) {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x * 0.7f, 0.f), ImGuiCond_Always);
+    if (ImGui::Begin("##compile-shaders", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
+        ImGui::TextUnformatted("Compiling shaders");
+        ImGui::Text("%u / %u", built, total);
+        ImGui::ProgressBar(total != 0 ? static_cast<float>(built) / static_cast<float>(total) : 0.f,
+                           ImVec2(-1.f, 0.f), "");
+        ImGui::TextWrapped("The game's next start will not wait for them. This closes when it is done.");
+    }
+    ImGui::End();
+}
+
+// Waits for the startup compile aurora_initialize queued, printing its progress on stdout for the
+// PC launcher: "compile-shaders: progress <built> <total>", then "compile-shaders: done <built>
+// <seconds> <cached> <compiled>" (Dawn cache hits and misses). The last line also goes to
+// <user folder>/shader-compile-result.txt, which the Quest launcher reads. Returns the exit code.
+int RunShaderCompileOnly(bool draw) {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    const std::string resultPath =
+        PortPaths::UserFolder().empty() ? std::string() : PortPaths::UserFolder() + "shader-compile-result.txt";
+    const auto finish = [&](int code, const std::string& line) {
+        std::printf("compile-shaders: %s\n", line.c_str());
+        std::fflush(stdout);
+        if (!resultPath.empty()) {
+            std::ofstream(resultPath, std::ios::trunc) << line << '\n';
+        }
+        return code;
+    };
+    const AuroraStats* stats = aurora_get_stats();
+    if (stats == nullptr || aurora_get_backend() == BACKEND_NULL) {
+        return finish(1, "failed no graphics device");
+    }
+    std::printf("compile-shaders: start %u\n", stats->createdPipelines + stats->queuedPipelines);
+    std::fflush(stdout);
+    uint32_t printed = UINT32_MAX;
+    auto lastPrint = start;
+    for (;;) {
+        for (const AuroraEvent* event = aurora_update(); event != nullptr && event->type != AURORA_NONE; ++event) {
+            if (event->type == AURORA_EXIT) {
+                return finish(3, "stopped");
+            }
+        }
+        const uint32_t queued = stats->queuedPipelines;
+        const uint32_t built = stats->createdPipelines;
+        const auto now = Clock::now();
+        if (built != printed && (queued == 0 || now - lastPrint >= std::chrono::milliseconds(200))) {
+            std::printf("compile-shaders: progress %u %u\n", built, built + queued);
+            std::fflush(stdout);
+            printed = built;
+            lastPrint = now;
+        }
+        if (queued == 0) {
+            break;
+        }
+        if (draw && aurora_begin_frame()) {
+            DrawShaderCompileProgress(built, built + queued);
+            aurora_end_frame();
+        }
+        SDL_Delay(draw ? 16 : 50);
+    }
+    uint64_t hits = 0;
+    uint64_t misses = 0;
+    aurora_get_dawn_cache_lookups(&hits, &misses);
+    const double seconds = std::chrono::duration<double>(Clock::now() - start).count();
+    PortLog::Write("port: compile-shaders: %u pipelines in %.1f s, Dawn cache %llu hits, %llu misses\n",
+                   stats->createdPipelines, seconds, static_cast<unsigned long long>(hits),
+                   static_cast<unsigned long long>(misses));
+    char line[128];
+    std::snprintf(line, sizeof(line), "done %u %.1f %llu %llu", stats->createdPipelines, seconds,
+                  static_cast<unsigned long long>(hits), static_cast<unsigned long long>(misses));
+    return finish(0, line);
+}
 } // namespace
 
 int main(int argc, char** argv) {
     const bool optionsOnly = argc == 2 && std::strcmp(argv[1], "--options") == 0;
+    const bool compileOnly = CompileShadersRequested(argc, argv);
 #if defined(_WIN32)
     if (argc == 6 && std::strcmp(argv[1], "--log-copy") == 0) {
         return PortLogFile::RunCopy(argv[2], argv[3], argv[4], argv[5]);
@@ -950,7 +1045,8 @@ int main(int argc, char** argv) {
 #endif
     // The file log starts first so it holds everything after it, build id included.
     {
-        const bool logFile = port::EnvFlag("MP_LOG_FILE", PortDebug::LogFile());
+        // A compile-only run leaves the game's log alone: the launcher keeps its output.
+        const bool logFile = !compileOnly && port::EnvFlag("MP_LOG_FILE", PortDebug::LogFile());
         if (logFile && !PortLogFile::Start()) {
             PortLog::Write("port: cannot write the log to %s\n", PortLogFile::Path().c_str());
         }
@@ -1085,6 +1181,12 @@ int main(int argc, char** argv) {
             pipelineLazy = port::EnvFlag("MP_PIPELINE_LAZY", pipelineLazy);
             reason = "MP_PIPELINE_LAZY";
         }
+        // A compile-only run builds every row: its memory goes with it, and each area's rows are
+        // then in the Dawn cache when a lazy start prefetches them.
+        if (compileOnly && pipelineLazy) {
+            pipelineLazy = false;
+            reason = "compile-shaders";
+        }
         if (pipelineLazy || why[0] != '\0' || reason != why) {
             PortLog::Write("port: pipelines %s at startup (%s)\n", pipelineLazy ? "built on first use" : "precompiled",
                            reason);
@@ -1212,7 +1314,7 @@ int main(int argc, char** argv) {
         .msaa = static_cast<uint32_t>(PortDebug::Msaa()),
         .maxTextureAnisotropy = static_cast<uint16_t>(PortDebug::Anisotropy()),
         .vsync = false,
-        .startFullscreen = !optionsOnly && PortDebug::Fullscreen(),
+        .startFullscreen = !optionsOnly && !compileOnly && PortDebug::Fullscreen(),
         .allowJoystickBackgroundEvents = false,
         .pauseOnFocusLost = false,
         .allowTextureDumps = dumpTextures,
@@ -1280,6 +1382,10 @@ int main(int argc, char** argv) {
                                    "Update your graphics driver. In a virtual machine, turn on 3D acceleration "
                                    "or run the game on the host instead.\n\n"
                                    "The log file in the user folder has the details.",
+#if !defined(__ANDROID__)
+        // A compile-only run draws nothing on the desktop: the launcher shows its progress.
+        .startHidden = compileOnly,
+#endif
     };
 
 #if defined(_WIN32)
@@ -1378,12 +1484,15 @@ int main(int argc, char** argv) {
     // picks a device, so the eyes are copied on the compositor's own GPU.
     PortVr::ApplyVrEnvironmentOverrides();
     PortVr::PushVrSettingsToAurora();
-    const PortVr::OpenXRStartupResult vrStartup = optionsOnly
+    const PortVr::OpenXRStartupResult vrStartup = optionsOnly || compileOnly
         ? PortVr::OpenXRStartupResult::Disabled : PortVr::OpenXRPrepareAurora(config);
+    // A compile-only run starts no headset, but when the headset is on in the settings it asks
+    // for the graphics device a VR start creates, whose cache that start then reads.
+    const bool compileForHeadset = compileOnly && PortVr::OpenXRPrepareAuroraForShaderCompile(config);
     // A flat start compiles no eye pipelines from PrimedGun's seed. MP_PIPELINE_SEED_EYES=1 takes
     // them anyway, to check on a desktop that every row of a new seed compiles.
-    config.pipelineCacheExtraSeedStereo =
-        vrStartup == PortVr::OpenXRStartupResult::Prepared || port::EnvFlag("MP_PIPELINE_SEED_EYES", false);
+    config.pipelineCacheExtraSeedStereo = vrStartup == PortVr::OpenXRStartupResult::Prepared ||
+                                          port::EnvFlag("MP_PIPELINE_SEED_EYES", false) || compileForHeadset;
     if (vrStartup == PortVr::OpenXRStartupResult::Unavailable) {
         PortLog::Write("port: OpenXR unavailable: %s\n", PortVr::OpenXRLastError().c_str());
         // PortVr: a Quest has no desktop to fall back to.
@@ -1543,6 +1652,17 @@ int main(int argc, char** argv) {
     PortTextures::Initialize(textures, userTextures.c_str());
     // Binding-aware prompt icons, served from <textures>/bindings.
     PortPrompts::Initialize(textures);
+
+    if (compileOnly) {
+#if defined(__ANDROID__)
+        const int result = RunShaderCompileOnly(true);
+#else
+        const int result = RunShaderCompileOnly(false);
+#endif
+        PortVr::OpenXRShutdownBeforeAurora();
+        aurora_shutdown();
+        return result;
+    }
 
     // Standalone desktop F1 settings: no disc, game state, or headset session.
     if (optionsOnly) {
