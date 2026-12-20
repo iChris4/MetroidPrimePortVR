@@ -1,3 +1,33 @@
+## 2026-12-20 (evening): the player's runs after the fixes; list 9716 rows
+
+The player ran Compile Shaders (11 s) and played 15 minutes (Tallon
+Overworld, Chozo Ruins, Phendrana Drifts, Phazon Mines). Start: 4807 pipelines
+ready 9.3 s after startup, 0 Dawn misses, nothing pruned (9 misses before
+`gpuCacheNoPrune`). In play: 30 new pipelines, 10 waits of the draw thread,
+956 ms in all, none over 118 ms (the run before: 64, 27 waits, 3312 ms). None
+is a sun-shadow row, outdoor Chozo rooms included. 12 are the Phazon Elite's
+fight (Elite Research, GLOBAL context); the rest differ from list rows in one
+field: colour channel 0 lit or unlit (bytes 2420-2428), the nativeVertices port
+bit, or one TEV byte. Each came as a mono and a MultiviewClip pipeline, and the
+wait was the MultiviewClip one: a multiview eye pass waits for a missing
+pipeline (command_processor.cpp, from the 10-19 crash hunt), other draws skip.
+
+List: the 9671-row list and the player's export
+(`build/usertest1220d-export`), 9716 rows; all 30 are in it; `check` clean.
+
+Rows derived from the code instead of play were looked at. A pipeline's config
+is the draw's GX state: material data from the disc, but also the code's own
+state and the moment's (lights, fog, model flags, visor, eye mode), so the
+combinations the code allows far outnumber the ones drawn. Example: a lit/unlit
+twin rule on colour channel 0 would add 6553 rows (+68%) and would have covered
+6 of the 30. Echoes: +12868 rows (+66%) for 13 of its 16.
+
+Quest 3, the new APK, data kept: Compile Shaders 4837 pipelines (4807 before)
+in 15.5 s, 0 failed, 0 Dawn misses. `ctest -L port`: the same four failures
+(vr_menu, launcher, arm_ik, settings_index).
+
+Unverified in the headset by the player.
+
 ## 2026-12-20 (afternoon): sun-shadow rows in the list; Compile Shaders keeps the Dawn cache
 
 The player ran Compile Shaders from both launchers (Prime 1 at 14:00 in 12 s,
