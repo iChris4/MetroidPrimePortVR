@@ -889,6 +889,11 @@ int RunShaderCompileOnly() {
         if (queued == 0) {
             break;
         }
+        // Nothing draws a frame here: when the shell hides this window (the headset taken off, the
+        // panel put away) Android destroys its surface and waits for the swapchain to go, and one
+        // left on the dead window loses the device at the next surface refresh (2026-12-20, a desk
+        // compile after the headset woke: VK_ERROR_SURFACE_LOST_KHR, the game aborted).
+        aurora_release_lost_surface();
         SDL_Delay(50);
     }
     uint64_t hits = 0;
@@ -1492,6 +1497,9 @@ int main(int argc, char** argv) {
     // them anyway, to check on a desktop that every row of a new seed compiles.
     config.pipelineCacheExtraSeedStereo = vrStartup == PortVr::OpenXRStartupResult::Prepared ||
                                           port::EnvFlag("MP_PIPELINE_SEED_EYES", false) || compileForHeadset;
+    // A compile-only run never draws a frame: the Dawn rows of the game's own pipelines (its
+    // presentation, 9 on the Quest 3) would look stale to the prune after its compile.
+    config.gpuCacheNoPrune = compileOnly;
     if (vrStartup == PortVr::OpenXRStartupResult::Unavailable) {
         PortLog::Write("port: OpenXR unavailable: %s\n", PortVr::OpenXRLastError().c_str());
         // PortVr: a Quest has no desktop to fall back to.

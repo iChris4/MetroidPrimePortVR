@@ -26,8 +26,12 @@ unpacks it into the app's files folder. One file serves every device:
   - the hash column is not aurora's key. aurora recomputes the key (xxh3 of the config) when
     it merges the seed, so the column only has to be unique: it holds the first 8 bytes of the
     config's blake2b digest, read as a signed little-endian integer.
-It holds retail GX rows only: no Remastered-only or shadow-pass configs, no indexed attributes,
-no clear, RmlUi, Vfx or Water rows. It keeps every row a device recorded, but not the rows a
+It holds retail GX rows only: no Remastered-only configs, no indexed attributes, no clear,
+RmlUi, Vfx or Water rows. The sun shadow's rows are retail: ShaderConfig::shadow (a draw that
+casts into the sun's shadow map) and shadowPass (that map's own depth pipeline) come from the
+port's sun shadows (setting sun_shadows, on by default), which draw retail models too.
+pipeline_seed.py's remastered_reason counts the shadow bit as Remastered; this file's does not.
+A shadow pass is drawn once from the sun, so it gets no eye rows. It keeps every row a device recorded, but not the rows a
 cache only holds because aurora merged upstream's seed into it: a cache that holds at least 90%
 of upstream's GX rows byte for byte merged it, and its rows identical to upstream's are dropped
 (on the PC, msaa 1 rows while that PC plays at MSAA 4). A recorded row that only normalises to
@@ -79,6 +83,7 @@ ATTRS = SC + 16  # AttrConfig[GX_VA_MAX_ATTR], 8 bytes each, attrType first
 ATTR_SIZE = 8
 VTX_ATTRS = 21  # GX_VA_PNMTXIDX..GX_VA_TEX7, the ones populate_pipeline_config fills
 SHADOW_PASS = GX_CONFIG_SIZE - 4 - 4
+SHADOW_BIT = 0x10  # ShaderConfig byte 2: lineMode:2, fogRangeEnabled:1, drawId:1, shadow:1, ...
 TEV_STAGES = SC + 288  # TevStage[16], 132 bytes each: colorPass a-d and alphaPass a-d first (u32s)
 TEV_STAGE_SIZE = 132
 TEV_STAGE_COUNT = SC + 2400
@@ -185,6 +190,15 @@ def read_cache(path):
             sys.exit(f"primedgun_seed: {path}: not a pipeline cache ({e})")
 
 
+def remastered_reason(config):
+    """pipeline_seed.py's remastered_reason, less the shadow bit: the sun shadow is the port's, on
+    retail content too (2026-12-20: without its rows, 37 of the 41 pipelines Phendrana's Ruins
+    Entryway compiled on a first visit, 2.3 s of waits)."""
+    if len(config) > SC + 2 and config[SC + 2] & SHADOW_BIT:
+        config = config[:SC + 2] + bytes([config[SC + 2] & ~SHADOW_BIT & 0xFF]) + config[SC + 3:]
+    return ps.remastered_reason(config)
+
+
 def drop_reason(row, version, merged=None):
     """Why a cache row can't go into the seed, or None. Checked before normalising. merged maps
     the raw configs of the seeds merged into the row's cache to the seed's name."""
@@ -201,10 +215,8 @@ def drop_reason(row, version, merged=None):
         return "blob version differs from its row"
     if config[PORT_BITS] >> 6:
         return "spare bits of ShaderConfig byte 13 set (unknown layout)"
-    if ps.remastered_reason(config):
-        return f"Remastered-only ({ps.remastered_reason(config)})"
-    if u32(config, SHADOW_PASS):
-        return "shadow pass"
+    if remastered_reason(config):
+        return f"Remastered-only ({remastered_reason(config)})"
     if indexed(config):
         return "indexed attribute (the fork de-indexes)"
     return None
@@ -316,7 +328,8 @@ def add_screen_eyes(seeds):
     eyed = {with_multiview(c, MONO) for c in seeds if multiview(c) != MONO}
     before = len(seeds)
     for config, first in list(seeds.items()):
-        if multiview(config) == MONO and config not in eyed:
+        # A shadow pass draws the sun's map once, never an eye.
+        if multiview(config) == MONO and config not in eyed and not u32(config, SHADOW_PASS):
             keep(seeds, with_multiview(config, MULTIVIEW_CLIP), first)
             keep(seeds, with_multiview(config, EYE_CLIP_IMMEDIATE), first)
     return len(seeds) - before
@@ -443,7 +456,7 @@ def cmd_stats(a):
         gx = [r[4] for r in rows if r[0] == ps.TYPE_GX and len(r[4]) == GX_CONFIG_SIZE]
         groups = collections.Counter(
             (u32(c, MSAA), multiview(c), native_vertices(c), map_batch(c), u32(c, SHADOW_PASS),
-             ps.remastered_reason(c) or "retail", indexed(c)) for c in gx)
+             remastered_reason(c) or "retail", indexed(c)) for c in gx)
         print("  GX rows by msaa, multiview, nativeVertices, mapBatch, shadowPass, content, attributes:")
         for (msaa, mode, native, batch, shadow, content, idx), n in sorted(groups.items()):
             print(f"    msaa {msaa}  {MODE_NAMES[mode]:<16}  native {native}  mapBatch {batch}  "

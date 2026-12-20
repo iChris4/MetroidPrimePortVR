@@ -1,3 +1,70 @@
+## 2026-12-20 (afternoon): sun-shadow rows in the list; Compile Shaders keeps the Dawn cache
+
+The player ran Compile Shaders from both launchers (Prime 1 at 14:00 in 12 s,
+Echoes at 15:07 in 13 s, both warm), then played Prime 1 twice (Tallon
+Overworld; then Phendrana Drifts, Magmoor Caverns and the Phazon Mines) and
+Echoes once.
+
+**Starts.** Right after Compile Shaders: 4721 pipelines ready 10.7 s after
+startup, 9 Dawn misses in the startup compile (Echoes: 4702 in 9.9 s, also 9).
+The start after that: 4731 in 9.9 s, none. Compile Shaders had pruned them:
+aurora's prune after the startup compile (`cache_prune`) deletes every Dawn row
+the compile did not read, and a compile-only run reads none of the rows only
+the game's own frames use (its presentation pipelines). A desk compile at 13:26
+logged "Pruned 5 stale Dawn cache entries" after a startup compile without a
+miss. Now `AuroraConfig::gpuCacheNoPrune`, set for `--compile-shaders`, skips
+that prune (both games); the aged prune still caps the file. PC, scratch
+folder: a second compile 4784 pipelines in 2.3 s, 0 misses, no prune.
+
+**Play.** The first run: 10 new pipelines, 4 waits of the draw thread (293 ms).
+The second: 64 new, 27 waits, 3312 ms, 49 of the new ones in Phendrana's Ruins
+Entryway (18 waits, 2271 ms, frames of 1050 and 580 ms). Of the 41 that room
+compiled for its own area, 37 are sun-shadow rows; the other 4 differ from
+list rows in a colour channel only.
+
+**Cause.** `ShaderConfig::shadow` (a draw that casts into the sun's shadow map)
+and `shadowPass` (that map's own depth pipeline) come from the port's sun
+shadows: setting `sun_shadows`, on by default, on retail models too.
+`primedgun_seed.py` used `pipeline_seed.py`'s `remastered_reason`, which counts
+the shadow bit as Remastered, and dropped shadow passes besides. So the list
+never held one, a fresh install compiles them in every outdoor room, and a
+player's own cache only had those of the rooms already played. The notes of
+12-19 and 12-20 that call them "Remastered sun-shadow rows" were wrong.
+
+**Fix.** `primedgun_seed.py` has its own `remastered_reason`, without the shadow
+bit (pbr, sdf and the rest still go), and gives a shadow pass no eye rows: the
+map is drawn once, from the sun. aurora's merge already took them (a shadow
+pass keeps one sample). List from the 9002-row list and the player's export
+(`build/usertest1220c-export`): 9671 rows. Added: 144 shadow colour rows in
+each eye mode (mono, MultiviewClip, EyeClipImmediate), 168 shadow passes, and
+23 other rows in each mode. A Quest 3 builds 6521 rows of it, 502 more (8%).
+No tour or earlier export holds a shadow row this export lacks. The tour
+records shadow pipelines only from where it stands; the player's walk through
+Ruins Entryway found 37 more, so its coverage is partial. A shadow tour step is
+still to do. A player with sun shadows off compiles these rows for nothing; the
+merge does not leave them out yet.
+
+**Crash in a Quest compile.** Checking the new list on the Quest, a Compile
+Shaders run started as the headset woke aborted at 1154 / 4807: aurora's
+`refresh_surface` got VK_ERROR_SURFACE_LOST_KHR and lost the device. The shell
+had hidden the launcher's task and shown it again; Android destroyed the compile
+window's surface, waited 2 s for its swapchain to go, and the next surface
+refresh reconfigured the dead one. The compile loop draws no frame, so nothing
+released it. It now calls `aurora_release_lost_surface()` each turn, as a main
+thread waiting outside the frame loop must (both games).
+
+Quest 3, the new APK, data kept: Compile Shaders 4807 pipelines (4721
+before) in 11.5 s, 0 failed, 12 Dawn misses (the rest of the new rows; the
+crashed run had built the others), no prune. Again with the headset put to
+sleep 0.7 s in and woken 5 s later (scratchpad `compile_hide_check.py`): the
+shell stopped the compile window twice, `release_lost_surface` let the surface
+go and `surfaceDestroyed` returned 5 ms later (2 s before the fix); on waking a
+new surface came up and the compile ended normally, 4807 in 12.7 s, 0 misses.
+
+`primedgun_seed.py check` is clean. `ctest -L port`: the same four failures
+(vr_menu, launcher, arm_ik, settings_index). Both APKs installed (data kept).
+Unverified in the headset by the player.
+
 ## 2026-12-20: Compile Shaders runs behind the Quest launcher
 
 The player pressed Compile Shaders and saw the game's ImGui progress bar in a

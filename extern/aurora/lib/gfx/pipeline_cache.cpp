@@ -2014,7 +2014,7 @@ void initialize_pipeline_cache() {
   }
 
   const size_t loadedCount = load_pipeline_cache();
-  if (!g_pipelineCacheBroken && loadedCount > 0) {
+  if (!g_pipelineCacheBroken && loadedCount > 0 && !g_config.gpuCacheNoPrune) {
     g_gpuCachePrunePending = true;
   }
 

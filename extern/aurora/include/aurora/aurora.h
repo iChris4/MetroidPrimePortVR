@@ -246,6 +246,12 @@ typedef struct {
    * compile takes (Dawn/driver state per pipeline).
    */
   bool pipelineCacheLazy;
+  /*
+   * PrimedGun: keep every Dawn cache row after the startup compile. The prune that follows it drops
+   * the rows the compile did not read; a run that only compiles the pipeline cache (Compile Shaders)
+   * reads none of the rows only the game's frames use, so it sets this.
+   */
+  bool gpuCacheNoPrune;
   /* Release built pipelines unused for this many frames (0 = never); see aurora_set_pipeline_eviction. */
   uint32_t pipelineEvictFrames;
   /*
