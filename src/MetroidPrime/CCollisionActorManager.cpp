@@ -10,6 +10,25 @@
 #include "Kyoto/Math/CloseEnough.hpp"
 #include "MetroidPrime/TCastTo.hpp"
 #include <float.h>
+#ifdef TARGET_PC
+#include <map>
+#include <string>
+
+namespace {
+// Port: the joint names of the live managers' collision actors, by unique id (its version
+// included, so an id used again by another object never finds an old name).
+std::map< ushort, std::string >& PortJointNames() {
+  static std::map< ushort, std::string > names;
+  return names;
+}
+} // namespace
+
+const char* CCollisionActorManager::PortJointName(TUniqueId part) {
+  const std::map< ushort, std::string >& names = PortJointNames();
+  const std::map< ushort, std::string >::const_iterator it = names.find(part.value);
+  return it != names.end() ? it->second.c_str() : nullptr;
+}
+#endif
 
 CJointCollisionDescription CJointCollisionDescription::SphereCollision(CSegId pivotId, float radius,
                                                                        const rstl::string& name,
@@ -170,6 +189,13 @@ CCollisionActorManager::CCollisionActorManager(
       }
     }
   }
+#ifdef TARGET_PC
+  // Port: name each part by its joint for the debug console (PortJointName).
+  for (int i = 0; i < x0_jointDescriptions.size(); ++i) {
+    PortJointNames()[x0_jointDescriptions[i].GetCollisionActorId().value] =
+        x0_jointDescriptions[i].GetName().data();
+  }
+#endif
 }
 
 CCollisionActorManager::~CCollisionActorManager() {}
@@ -228,6 +254,9 @@ void CCollisionActorManager::Update(float dt, CStateManager& mgr, EUpdateOptions
 void CCollisionActorManager::Destroy(CStateManager& mgr) const {
   for (int i = 0; i < x0_jointDescriptions.size(); ++i) {
     mgr.DeleteObjectRequest(x0_jointDescriptions[i].GetCollisionActorId());
+#ifdef TARGET_PC
+    PortJointNames().erase(x0_jointDescriptions[i].GetCollisionActorId().value); // Port
+#endif
   }
 
   x13_destroyed = true;

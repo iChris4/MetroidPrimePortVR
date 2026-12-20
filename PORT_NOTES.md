@@ -1,3 +1,83 @@
+## 2026-12-20: the player's run with the boss list
+
+The APK with the 8948-row list (boss steps merged) on the Quest 3, about 20
+minutes of play from Tallon Overworld through the Chozo Ruins, Phendrana Drifts
+and the Phazon Mines. Warm start: 4683 pipelines ready 10.4 s after startup,
+no Dawn miss in the startup compile (16452 hits). In play: 38 new pipelines,
+101 Dawn misses and 19 waits of the draw thread, 1980 ms in all (none over 173
+ms), plus one 332 ms frame. By the last resume snapshot before each: the Chozo
+Ruins 14 waits (1423 ms; 7 of them, 700 ms, after the Hall of the Elders), the
+Phazon Mining Tunnel 3 (384 ms) and the 332 ms frame, Phendrana's Observatory
+Access 2 (173 ms).
+
+**List.** The player's export merged: 9002 rows, every old row kept; 428
+Remastered sun-shadow rows stay out, as the list holds retail rows only.
+`primedgun_seed.py check` is clean. `ctest -L port`: the same four failures
+as before (vr_menu, launcher, arm_ik, settings_index).
+
+Echoes' Aurora now resets a colour channel half no stage reads (its
+`docs/PRIMEDGUN.md`, 2026-12-20). Prime 1's copy of Aurora does not have that
+change.
+
+## 2026-12-20: boss fights in the shader tour
+
+The tour left every boss asleep (`NOT_WOKEN`): woken and killed, a boss runs its death script,
+which changes the world for the steps after it. The player's run of 12-19 showed what that
+costs: 186 pipelines compiled in the final fight and after it. `tools/quest_shader_tour.py` now
+has ten `boss:<name>` steps (`--only boss`), each on a new game, after its world's death step:
+the fight's start fired, every phase and attack in turn (attacks picked by where the player
+stands), the death, its cutscenes and the item after; the game starts again after each. Metroid
+Prime is two steps (the exoskeleton through Subchambers One to Four, the essence from Subchamber
+Five), and the ending (its cutscene, the credits) a third. The Incinerator Drone, script objects
+only, has its own; the other minibosses (Sheegoth, Beetle, Elite Pirate, Chozo Ghost, Drone) are
+the kills steps'.
+
+On the Quest 3 (all ten pass): Parasite Queen 87 s (210 pipelines), Meta Ridley 168 s (261),
+Hive Totem 74 s (176), Incinerator Drone 91 s (187), Flaahgra 136 s (198), Thardus 206 s (443),
+Omega Pirate 172 s (531), exoskeleton 210 s (467), essence 196 s (676), ending 50 s (161): 23
+minutes. Merged, they add 114 rows: the list is 8948. All ten keep credit in the record's cover
+(the essence 202 pipelines no other step draws, Thardus 70, the Omega Pirate 41); the record
+says 264 of 1534 steps add pipelines, 80 of 324 minutes.
+
+Of the 186 rows the player's fights compiled, the steps draw 88 (86 in the essence's lair, 2 at
+Thardus). Of the 98 others, 86 are shaders the steps draw, but blended or written otherwise
+(blend factors, dstAlpha, depth and alpha writes: fades, the essence's ghost in the visors it
+does not show in), and 12 shaders the steps never draw; 6 are the Landing Site after the
+ending. The list keeps all 186 from the player's export; the gap matters for a list rebuilt from
+tours alone.
+
+Hits come from the console: `kill` (a part's health), `send <part> Damage` (the boss reads it as
+a shot's), and the new `shoot <id>|target [charged|missile|super] [dist]`, a real projectile
+for the bosses that react to one (a charged shot or missile in Meta Ridley's throat, the
+Essence's Phazon hits). `objs`/`obj` name a boss's parts by joint (`owner=u<n> joint=<name>`,
+`CCollisionActorManager::PortJointName`), and the console now runs on Windows (Winsock), so the
+steps were developed on the flat PC build.
+
+Meta Ridley's last stage failed on the Quest at first (240 s, no second stun): his throat counts
+only while his breath opens it, and his breastplate only in the first frames of the flinch the
+throat's hit causes (`CRidley::Flinch` opens it, the animation's next damage event shuts it).
+The step waited for `obj` to report each state, and each reply over adb took a few frames. The
+new `waitstate <id> <state>[,...] [frames] [fresh]` ends on the tick an AI state is entered, and
+the console runs lines a client sends together with no reply in between, so the step sends the
+whole stun at once (`Console.batch`): a new breath, the throat, the flinch, the breastplate.
+Both stuns then land on his first breaths, on the PC (161 s) and on the Quest (168 s).
+
+Found on the way:
+
+- **Exoskeleton.** Firing Subchamber One's start trigger by hand gave it a second Start, which
+  stayed pending: after its retreat it left before the player's fall and stopped in room 1. The
+  script's own trigger is enough; each retreat's cutscene starts the next room's jump-in.
+- **Subchamber Five** is a shaft: a player warped there falls into the lair, which unloads Five,
+  before its trigger fires. `BOSS_ARRIVE` fires it with the warp.
+- **The ending.** `settle()` presses a button first, which after the ending's warp skips to the
+  credits, where the world no longer ticks: `warp(..., settle=False)`, and `follow(leaves=True)`
+  ends the cutscenes when the world stops.
+
+Open: teleported with `room` from Subchamber Four to Five, Five's cutscene crashed the PC build
+at the lair's hand-over (a null current camera in `CSamusFaceReflection::Update`); the step
+starts in Five instead, so the real walk from Four is untested. Not covered: the better endings
+(a new game qualifies for neither) and the Phazon Suit's pickup after the Omega Pirate.
+
 ## 2026-12-19 (late): Compile Shaders in the launchers; one Vulkan pipeline cache on desktops
 
 The player's run with the 8557-row list fought the final bosses: 186 retail

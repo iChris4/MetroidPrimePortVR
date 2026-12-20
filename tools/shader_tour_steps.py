@@ -3,7 +3,8 @@
 
 The same file in both repositories.
 
-A step is one thing the tour does: a room's visit, the kills there, a cutscene, a world's beams.
+A step is one thing the tour does: a room's visit, the kills there, a cutscene, a world's beams,
+a boss fight.
 After each, the console's `pipeuse take` gives the hashes of the pipelines the game's draws looked
 up during it (aurora_pipeline_use_tap). From those sets the tour keeps a cover: the steps that
 together draw with every pipeline any step drew with, picked greedily by new pipelines per second

@@ -39,6 +39,13 @@ only where a creature may be medium-sized. --everywhere runs them in every room.
     pause:<suit>:<hand>      the pause screen and the map, in each suit and with either hand; every
                              inventory item selected, so the 3D Samus pulses each part
     death:<world>            damage, then Samus dies
+    boss:<name>              a boss fight on a new game (the other steps leave bosses asleep):
+                             its start fired, then every phase, attack and stage effect in turn
+                             (attacks picked by where the player stands, a phase's hits from
+                             `kill`, `send <part> Damage` and `shoot`), its death, the cutscenes
+                             and the item after; the game starts again after each. Metroid Prime
+                             is two steps (the exoskeleton through the subchambers, the essence
+                             in its lair), and the ending follows it
     frontend                 the title screen and the file menu
 
 It runs on the Quest because only a multiview device records the eye pipelines it draws with
@@ -109,6 +116,7 @@ DIST_RE = re.compile(r"dist=(-?[\d.]+)")
 NOT_ENEMIES = {"CPlayer", "CCollisionActor"}
 # Bosses waiting for their fight are left asleep: woken and killed, a boss runs its death script
 # (cutscenes, layers switched, the world changed). One already fighting is killed as any enemy.
+# Their fights are the boss steps' (BOSSES), each on a new game.
 NOT_WOKEN = {"CRidley", "CMetroidPrime", "CMetroidPrimeStage2", "CThardus", "CFlaahgra", "COmegaPirate",
              "CNewIntroBoss"}
 WAKE_FRAMES = 30  # frames for a woken enemy to come out
@@ -182,6 +190,35 @@ PAUSE = (["press start 4", "wait 120"] + INVENTORY
 # Damage with the HUD flash, then death: the game is over after.
 DEATH = ["god off", "hurt 30", "wait 60", "hurt 30", "wait 60", "die", "wait 360"]
 
+# The bosses' fights (boss steps): {name: (world, the room the fight starts in, its name)}, in tour
+# order within a world. A boss step comes after its world's death step.
+BOSSES = {
+    "parasitequeen": ("158EFE17", "87452DC1", "Reactor Core"),
+    "hivetotem": ("83F6FF6F", "C8309DF6", "Hive Totem"),
+    "incinerator": ("83F6FF6F", "4148F7B0", "Burn Dome"),
+    "flaahgra": ("83F6FF6F", "9A0A03EB", "Sunchamber"),
+    "thardus": ("A8BE6291", "70181194", "Quarantine Cave"),
+    "omegapirate": ("B1AC4D65", "3953C353", "Elite Quarters"),
+    "metaridley": ("39F2DE28", "2398E906", "Artifact Temple"),
+    "exoskeleton": ("C13B09D1", "DADF06C3", "Subchamber One"),
+    # From Subchamber Five, whose cutscene takes the player down into the lair. (Teleported there
+    # from Four after its fight, the PC crashed as that cutscene handed over to the lair: a null
+    # camera in CSamusFaceReflection::Update.)
+    "essence": ("C13B09D1", "77714498", "Subchamber Five"),
+    "ending": ("13D79165", "B4B41C48", "End Cinema"),
+}
+# The ending's world has no room of the AP table: the game boots into the Impact Crater, whose Lair
+# sends the player there.
+BOSS_BOOT = {"13D79165": "C13B09D1"}
+# Fired as the boss's room loads: Subchamber Five is a shaft, and a player left in it falls into
+# the lair (which unloads Five) before the step could start its cutscene.
+BOSS_ARRIVE = {"essence": ["fire 000A0017 Entered"]}
+BOSS_CINE_GAP = 2.0  # seconds without a camera that end a boss's cutscenes (its timers link shots)
+# `objs CollisionActor` lines: a boss's parts, by owner and joint.
+PART_RE = re.compile(r"^u(\d+)\s+\S+\s+(active|inactive)\s+CCollisionActor\s.*owner=u(\d+) joint=(\S+)")
+POS_RE = re.compile(r"pos=\((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)")
+FORWARD_RE = re.compile(r"^forward \((-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\)", re.M)
+
 
 def rooms():
     """[(name, MLVL, MREA)] of the AP room table, in WORLD_ORDER, duplicates removed."""
@@ -214,17 +251,26 @@ class Console:
                 time.sleep(3)
 
     def run(self, line, timeout=600):
+        return self.batch([line], timeout)[0]
+
+    def batch(self, lines, timeout=600):
+        """[(ok, text)] of lines sent in one write. The game runs them one after the other with no
+        reply in between, where a reply over adb costs tens of milliseconds, a few frames."""
         self.sock.settimeout(timeout)
-        self.sock.sendall((line + "\n").encode())
-        text = []
-        while True:
-            reply = self.reader.readline()
-            if not reply:
-                raise ConnectionError("the game closed the console")
-            reply = reply.rstrip("\n")
-            if reply.startswith("=> "):
-                return reply == "=> ok", "\n".join(text + [reply])
-            text.append(reply)
+        self.sock.sendall("".join(line + "\n" for line in lines).encode())
+        out = []
+        for _line in lines:
+            text = []
+            while True:
+                reply = self.reader.readline()
+                if not reply:
+                    raise ConnectionError("the game closed the console")
+                reply = reply.rstrip("\n")
+                if reply.startswith("=> "):
+                    out.append((reply == "=> ok", "\n".join(text + [reply])))
+                    break
+                text.append(reply)
+        return out
 
     def close(self):
         for thing in (getattr(self, "reader", None), getattr(self, "sock", None)):
@@ -251,6 +297,7 @@ class Tour:
         self.room = None  # the room a visit left the player in, untouched since
         self.room_layers = set()  # the layers that room was loaded with switched on (load())
         self.restart = False  # the step left the world stopped: the next one starts the game again
+        self.fresh = False  # the running game was just started and no step has run in it yet
         self.steps = None
         self.planned = None  # plan(), once worked out
         self.kill_rooms = None  # {mrea: {"layers", "kinds", "burns"}}, or None: every room
@@ -294,6 +341,7 @@ class Tour:
     def stop(self):
         """Ends the game: `quit` first, so the cache's last rows are written, then force-stop."""
         self.world = self.room = None
+        self.fresh = False
         self.room_layers = set()
         if self.console is not None:
             try:
@@ -344,13 +392,17 @@ class Tour:
         self.settle()
         self.cmds(["seamlesspickups 1"], timeout=60)
         self.world = mlvl
+        self.fresh = True
         self.steps.end(self.console, f"boot:{mlvl}", done=False)
 
-    def warp(self, mlvl, mrea):
+    def warp(self, mlvl, mrea, then=(), settle=True):
+        """Loads the room; `then` runs on its first frames, before anything else. Without
+        `settle`, no button is pressed after (settle() presses one before it looks)."""
         self.room = None
         self.room_layers = set()
-        self.cmds([f"warp {mlvl} {mrea}"], timeout=600)
-        self.settle()
+        self.cmds([f"warp {mlvl} {mrea}", *then], timeout=600)
+        if settle:
+            self.settle()
 
     def load(self, mlvl, mrea, layers=()):
         """Warps to a room with those of its script layers switched on that are off now (a kind of
@@ -645,6 +697,610 @@ class Tour:
                 except (OSError, ConnectionError):
                     pass
 
+    # --- the bosses -------------------------------------------------------------------------
+
+    def ask(self, line):
+        """(ok, text) of a command; one a message box's pause refused runs again once it ticks."""
+        ok, text = self.console.run(line, timeout=120)
+        if not ok and "not ticking" in text:
+            self.settle()
+            ok, text = self.console.run(line, timeout=120)
+        return ok, text
+
+    def info(self, ident):
+        """What `obj` says of an object: {"uid", "active", "state", "hp", "pos", "forward"}, or None
+        when there is no such object."""
+        ok, text = self.ask(f"obj {ident}")
+        if not ok or not text:
+            return None
+        first = OBJ_RE.match(text.splitlines()[0])
+        state = re.search(r"^ai state (.+?) for ", text, re.M)
+        hp = re.search(r"^hp (-?[\d.]+)", text, re.M)
+        pos, fwd = POS_RE.search(text), FORWARD_RE.search(text)
+        return {"uid": f"u{first.group(1)}" if first else None, "active": bool(first) and first.group(2) == "active",
+                "state": state.group(1) if state else None, "hp": float(hp.group(1)) if hp else None,
+                "pos": tuple(map(float, pos.groups())) if pos else None,
+                "forward": tuple(map(float, fwd.groups())) if fwd else None}
+
+    def state_of(self, ident):
+        found = self.info(ident)
+        return found["state"] if found else None
+
+    def objects(self, kind):
+        """The uids of the objects of that class (`objs`), with whether each is active."""
+        ok, text = self.ask(f"objs {kind}")
+        out = []
+        for line in text.splitlines() if ok else []:
+            m = OBJ_RE.match(line)
+            if m and m.group(3) == kind:
+                out.append((f"u{m.group(1)}", m.group(2) == "active"))
+        return out
+
+    def parts(self, owner):
+        """{joint: [uids]} of a boss's collision parts (`objs` names them by joint)."""
+        ok, text = self.ask("objs CollisionActor")
+        out = {}
+        for line in text.splitlines() if ok else []:
+            m = PART_RE.match(line)
+            if m and f"u{m.group(3)}" == owner:
+                out.setdefault(m.group(4), []).append(f"u{m.group(1)}")
+        return out
+
+    def part(self, owner, joint):
+        parts = self.parts(owner)
+        if not parts.get(joint):
+            listed = ", ".join(sorted(parts)) or "none"
+            raise RuntimeError(f"{owner} has no part on joint {joint} (its parts: {listed})")
+        return parts[joint][0]
+
+    def play(self, seconds):
+        """Lets the fight go on that long, measuring what it draws meanwhile."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            time.sleep(min(POLL, max(0.0, end - time.monotonic())))
+            self.steps.poll(self.console)
+
+    def until(self, test, limit, what):
+        """Waits for test() to hold, measuring meanwhile; a fight that never gets there fails the step."""
+        start = polled = time.monotonic()
+        while not test():
+            now = time.monotonic()
+            if now - start > limit:
+                raise RuntimeError(f"{what}: not within {limit:.0f} s")
+            if now - polled > POLL:
+                self.steps.poll(self.console)
+                polled = now
+            time.sleep(0.3)
+        return time.monotonic() - start
+
+    def until_state(self, ident, states, limit):
+        """Waits for a boss's AI to reach one of `states`; returns the state."""
+        seen = [None]
+
+        def reached():
+            seen[0] = self.state_of(ident)
+            return seen[0] in states
+        try:
+            self.until(reached, limit, f"{ident} in {'/'.join(sorted(states))}")
+        except RuntimeError as e:
+            raise RuntimeError(f"{e} (last {seen[0]})") from None
+        return seen[0]
+
+    def follow(self, begin=10.0, limit=180.0, leaves=False):
+        """Waits for the cutscenes a boss's script plays now: up to `begin` seconds for a first
+        camera, then until none has shown for BOSS_CINE_GAP. A message box on the way (an escape
+        warning, an item's) is closed. With `leaves`, they end by leaving the world (a teleport
+        to another, the credits): once they have begun, a world that stops ticking ends them,
+        and no button is pressed. Returns whether one played."""
+        start = polled = last = time.monotonic()
+        began = False
+        while time.monotonic() - start < limit:
+            playing = self.cinematic()
+            now = time.monotonic()
+            if now - polled > POLL:
+                self.steps.poll(self.console)
+                polled = now
+            if playing is None and leaves and began:
+                return True
+            if playing is None:
+                self.settle(tries=10)
+                last = time.monotonic()
+                continue
+            if playing:
+                began, last = True, now
+            elif began and now - last > BOSS_CINE_GAP:
+                return True
+            elif not began and now - start > begin:
+                return False
+            time.sleep(0.2)
+        raise RuntimeError(f"cutscenes still playing after {limit:.0f} s")
+
+    def hit(self, part, damage):
+        """A part loses that much health and tells its boss it was hit, as a shot's damage does
+        (`kill` alone only lowers the part's health)."""
+        self.cmds([f"kill {part} {damage}", f"send {part} Damage"], timeout=60)
+
+    def stand(self, ident, dist, behind=False):
+        """The player `dist` units in front of a boss (behind it with `behind`), facing it, on its
+        floor level: a fight's attacks are picked by where the player stands."""
+        found = self.info(ident)
+        if not found or not found["pos"] or not found["forward"]:
+            raise RuntimeError(f"{ident} has no position")
+        (x, y, z), (fx, fy, _fz) = found["pos"], found["forward"]
+        side = -1.0 if behind else 1.0
+        self.cmds([f"tp {x + fx * dist * side:.2f} {y + fy * dist * side:.2f} {z + 0.5:.2f}", f"look {ident}"],
+                  timeout=60)
+
+    def boss(self, boot, mrea, name):
+        """One boss fight, from its start to its death and the cutscenes after, on a new game: the
+        script layers and memory a new game has (no step before woke, killed or played anything
+        of it). The game starts again after it: the death script changes the world, or leaves it."""
+        world = BOSSES[name][0]
+        if not self.fresh:
+            self.stop()
+        self.enter(boot, self.world_first[boot])
+        self.steps.begin()
+        self.restart = True
+        # Cutscenes play at CINE_SPEED from the warp on: a room whose spawn point stands in its
+        # intro's trigger (the Sunchamber) starts it at once, and the test skip would end it.
+        self.cmds([f"cinespeed {CINE_SPEED}"], timeout=60)
+        try:
+            if name == "ending":
+                # Its cutscene starts as the room loads and a press could skip it to the credits,
+                # where the world no longer ticks: no settle(), and no kit (nothing to fight).
+                self.warp(world, mrea, settle=False)
+                return self.boss_ending()
+            self.warp(world, mrea, BOSS_ARRIVE.get(name, ()))
+            self.cmds(KIT)
+            return getattr(self, f"boss_{name}")() or ""
+        finally:
+            if self.console is not None:
+                try:
+                    self.console.run("cinespeed 0", timeout=60)
+                except (OSError, ConnectionError):
+                    pass
+
+    def boss_parasitequeen(self):
+        """The Parasite Queen (CNewIntroBoss): her intro, a beam per phase (she only turns to the
+        player and fires, through the reactor's shield rings, scrambled and lined up), her roars at
+        two thirds and one third of her health, her fall into the reactor and the escape's start.
+        Her health is the lower of her head's and pelvis's parts (her Think copies it)."""
+        queen = "00190004"
+        self.cmds(["fire 00190053 Entered"])  # the intro, whose last camera wakes her and the rings
+        self.follow()
+        self.until_state(queen, {"Patrol", "Attack"}, 60)
+        uid = self.info(queen)["uid"]
+        pelvis = self.part(uid, "Pelvis")
+        self.play(10)  # her first beam comes 8 s after she wakes
+        self.cmds(["send 00190066 Action"])  # the rings scramble
+        self.play(4)
+        self.cmds(["send 00190066 SetToZero"])  # and line up
+        self.play(3)
+        # Below 316.8 of 480 she roars and lurks (two beams a time), below 158.4 she fights.
+        for damage, seconds in ((170, 12), (160, 8)):
+            self.until_state(queen, {"Patrol"}, 30)
+            self.cmds([f"kill {pelvis} {damage}"])
+            self.say(f"  the Queen at {self.info(queen)['hp']:.0f} hp: {self.until_state(queen, {'Generate'}, 10)}")
+            self.play(seconds)
+        # The last hit under 1000 (more in one frame is a massive death: no fall).
+        self.cmds([f"kill {pelvis}"])
+        self.until_state(queen, {"Dead"}, 10)
+        played = self.follow(begin=15)
+        self.play(5)  # the rings break up, the escape's message
+        return "dead" + (", cutscene" if played else "")
+
+    def boss_hivetotem(self):
+        """The Hive Totem (script objects only): three rounds of war wasps from the hives (3, 6 and
+        9), each followed by the totem's mouth opening for six Power Beam hits, then the totem's
+        rise and the Missile Launcher it carries."""
+        # The hives' generators copy these three, which stay as they are.
+        templates = {uid for uid, _active in self.objects("CWarWasp")}
+        self.cmds(["fire 00240140 Entered"])  # the intro; its timers start the first round
+        self.follow()
+        self.cmds(["goto 0024013A 1"], timeout=60)  # where the wasps circle and dive
+        for count in (3, 6, 9):
+            wasps = []
+            self.until(lambda: wasps.clear() or wasps.extend(
+                uid for uid, active in self.objects("CWarWasp") if active and uid not in templates)
+                or len(wasps) >= count, 60, f"{count} wasps")
+            self.play(6)  # their dives
+            for uid in wasps:
+                self.cmds([f"kill {uid}", "wait 10"], timeout=60)
+            self.until(lambda: (self.info("0024005B") or {}).get("active"), 15, "the totem's mouth opens")
+            for _ in range(6):  # the hits count only in the 4 s the mouth stays open
+                self.cmds(["shoot 0024005B", "wait 12"], timeout=60)
+            self.say(f"  totem round of {count} wasps done")
+            if count != 9:
+                self.play(5)
+        done = ["outro"] if self.follow(begin=8) else []  # the totem rises
+        self.play(6)  # the platform lifts the Missile Launcher
+        pickup = self.info("002401DC")
+        if pickup and pickup["pos"]:
+            self.cmds(["tp {:.2f} {:.2f} {:.2f}".format(*pickup["pos"])], timeout=60)
+            self.follow(begin=5)
+            if self.info("002401DC") is None or not self.info("002401DC")["active"]:
+                done.append("missile launcher")
+        self.cmds(["fire 002400CA Entered"])  # the way out falls in
+        self.play(6)
+        return ", ".join(done)
+
+    def boss_incinerator(self):
+        """The Incinerator Drone in the Burn Dome (script objects only; no kill reaches it): its
+        intro, then four rounds of its spin, flame jets and war wasps, each ended by a shot in
+        its eye when it pops out on one of its four sides; the fourth blows it up and the
+        Morph Ball Bomb falls."""
+        eyes = ["003000F8", "00300102", "00300084", "00300085"]
+        self.cmds(["fire 0030001E Entered"])  # the player's way in: the intro, the drone rises
+        self.follow()
+        self.cmds(["goto 0030000E 12"], timeout=60)
+        for stage in range(4):
+            open_ = []
+            self.until(lambda: open_.clear() or open_.extend(e for e in eyes if (self.info(e) or {}).get("active"))
+                       or open_, 60, f"the drone's eye ({stage + 1})")
+            self.play(3)
+            for _ in range(4):  # a few beam shots, as a player's
+                if not (self.info(open_[0]) or {}).get("active"):
+                    break
+                self.cmds([f"shoot {open_[0]}", "wait 12"], timeout=60)
+            if (self.info(open_[0]) or {}).get("active"):
+                self.cmds([f"kill {open_[0]}"])
+            self.say(f"  the drone's eye hit {stage + 1}")
+            self.play(8 if stage < 3 else 1)
+        done = ["blown up" + (", cutscene" if self.follow(begin=10) else "")]
+        self.play(6)
+        bomb = self.info("0030278A")
+        if bomb and bomb["active"] and bomb["pos"]:
+            self.cmds(["tp {:.2f} {:.2f} {:.2f}".format(*bomb["pos"])], timeout=60)
+            self.follow(begin=5)
+            done.append("bombs")
+        return ", ".join(done)
+
+    def boss_flaahgra(self):
+        """Flaahgra (CFlaahgra) in the Sunchamber: its intro (the warp's spawn point stands in the
+        intro's trigger), then four rounds. In each it spits and swipes, the mirrors the round
+        uses tilt into the sun (it faints), and a bomb in the slot it lies by takes 500 of its
+        2000. The first round also stuns it with missiles (dizzy), the third has its charged
+        spit; the last slot kills it, and the Varia Suit falls."""
+        flaahgra = "0025001E"
+        mirrors = ["00250011", "00250157", "0025013D", "0025014A"]  # the order its rounds add them
+        slots = ["00250029", "00250054", "00250059", "0025005A"]
+        fighting = {"TurnAround", "Attack", "ProjectileAttack", "SpecialAttack", "Enraged", "Cover", "Suck"}
+        self.follow(begin=5)
+        self.until_state(flaahgra, fighting, 60)
+        uid = self.info(flaahgra)["uid"]
+        done = []
+        for k, slot in enumerate(slots):
+            self.play(8)  # its spit
+            if k >= 1:  # a swipe needs the player at 33 to 50 units, the plants a moving one
+                self.stand(flaahgra, 42)
+                self.play(5)
+                self.cmds(["press a", "wait 30", "press a"], timeout=60)
+                self.play(4)
+            if k == 2:  # the charged spit
+                self.cmds([f"send {flaahgra} Play"])
+                self.play(6)
+            if k == 0:  # missiles on its head stun it
+                head = self.part(uid, "Head_1")
+                for _ in range(3):
+                    self.cmds([f"shoot {head} missile", "wait 20"], timeout=60)
+                state = self.until_state(flaahgra, {"Dizzy", "Faint"}, 15)
+                done.append(state.lower())
+                self.play(9)
+            for mirror in mirrors[:k + 1]:  # the sun on it: it faints
+                self.cmds([f"send {mirror} SetToMax"])
+            self.until_state(flaahgra, {"Faint"}, 40)
+            self.play(2)
+            self.cmds([f"kill {slot}"])
+            self.say(f"  Flaahgra at {self.info(flaahgra)['hp']:.0f} hp after slot {k + 1}")
+            if k < len(slots) - 1:
+                self.until_state(flaahgra, fighting, 90)
+        played = self.follow(begin=15)
+        done.append("dead" + (", cutscene" if played else ""))
+        self.play(4)
+        varia = self.info("002528EE")
+        if varia and varia["active"]:
+            self.cmds(["tp 284.10 199.20 73.70"], timeout=60)
+            self.follow(begin=5)
+            done.append("varia")
+        return ", ".join(done)
+
+    def boss_thardus(self):
+        """Thardus (CThardus) in the Quarantine Cave: its drop-in, then its seven rocks in the
+        order the game opens them, each stone first (it falls over) and then its phazon core
+        (it flinches; the last but one enrages it). Between rocks it throws rocks and sends ice
+        waves at a far player, rolls and strikes at a near one; after the third the fog comes
+        down and the player takes the Thermal Visor as the fight asks. The head ends it."""
+        thardus = "00180073"
+        rocks = ["R_knee", "R_Elbow_Collision_LCTR", "L_Elbow_Collision_LCTR", "L_Knee_Collision_LCTR",
+                 "R_Back_Rock_Collision_LCTR", "L_Back_Rock_Collision_LCTR", "Head_Collision_LCTR"]
+        self.cmds(["fire 00180074 Entered"])  # the player's drop into the cave
+        self.follow()
+        self.until_state(thardus, {"Patrol", "TargetPatrol"}, 60)
+        uid = self.info(thardus)["uid"]
+        parts = self.parts(uid)
+        missing = [joint for joint in rocks if joint not in parts]
+        if missing:
+            raise RuntimeError(f"Thardus has no part on {', '.join(missing)} (parts: {', '.join(sorted(parts))})")
+        for i, joint in enumerate(rocks):
+            # Far: thrown rocks and ice waves; near: rolls and strikes.
+            self.stand(thardus, 45 if i % 2 == 0 else 14)
+            self.play(10)
+            if i == 3:
+                self.cmds(["visor thermal"])
+            for core in (False, True):
+                # A hit in a flinch or the fog's call is put back (the rock keeps its health then),
+                # so it is tried again until the boss's total drops.
+                before = self.info(thardus)["hp"]
+                tried = [0.0]
+
+                def dropped():
+                    now = time.monotonic()
+                    if now - tried[0] > 3:
+                        tried[0] = now
+                        self.cmds([f"kill {parts[joint][0]}"])
+                    return self.info(thardus)["hp"] < before - 1
+                try:
+                    self.until(dropped, 90, f"rock {i + 1} {'core' if core else 'stone'}")
+                except RuntimeError as e:
+                    raise RuntimeError(f"{e} (Thardus in {self.state_of(thardus)})") from None
+                self.play(4)
+            self.say(f"  Thardus at {self.info(thardus)['hp']:.0f} hp after rock {i + 1}, {self.state_of(thardus)}")
+        self.until_state(thardus, {"Dead"}, 20)
+        played = self.follow(begin=15)
+        self.cmds(["visor combat"])
+        self.play(4)
+        done = ["dead" + (", cutscene" if played else "")]
+        ball = self.info("001801CA")
+        if ball and ball["active"]:
+            self.cmds(["tp 213.97 -637.85 53.34"], timeout=60)
+            self.follow(begin=5)
+            done.append("spider ball")
+        return ", ".join(done)
+
+    def boss_omegapirate(self):
+        """The Omega Pirate (COmegaPirate) in the Elite Quarters: its break-out, its grenades,
+        shock waves and blows (picked by the player's distance), its energy shield, then two
+        rounds of its four armour plates broken. Each time it jumps back, calls troopers, turns
+        invisible and heals in a phazon pool, seen through the X-Ray Visor: the first heal is let
+        finish (the armour grows back, it roars), the second is broken (more than 100 of its
+        heart's health), so it flees to another pool, where its heart takes the rest."""
+        omega = "001A0126"
+        plates = ["001A019B", "001A019C", "001A019D", "001A019E"]
+        fighting = {"PathFind", "Cover", "Attack", "ProjectileAttack", "SpecialAttack", "Taunt", "Generate", "Run",
+                    "// Idle"}
+        self.cmds(["fire 001A02B0 Entered"])  # the player's way in: the cutscene, its break-out
+        self.follow()
+        self.until_state(omega, fighting, 60)
+        for dist in (45, 25, 10):  # grenades, shock waves, blows
+            self.stand(omega, dist)
+            self.play(8)
+        self.cmds([f"send {omega} Increment"])  # shot at: it raises its energy shield
+        self.play(5)
+        done = []
+        for round_ in range(2):
+            self.stand(omega, 30)
+            for plate in plates:  # a hit (its flash, its flinch), then the plate breaks
+                self.cmds([f"fire {plate} Damage", "wait 10", f"kill {plate}"])
+                self.play(2)
+            self.until_state(omega, {"Faint"}, 90)  # jump back, troopers, invisible, the pool
+            self.cmds(["visor xray"])
+            self.play(4)
+            if round_ == 0:
+                done.append(self.until_state(omega, {"DoubleSnap", "Enraged", "PathFind"}, 40).lower())
+                self.cmds(["visor combat"])
+                self.until_state(omega, fighting, 30)
+                self.play(6)
+            else:
+                self.cmds([f"kill {omega} 110"])  # the heal broken: it flees to another pool
+                self.until_state(omega, {"Retreat", "Growth"}, 15)
+                self.until_state(omega, {"Faint"}, 60)
+                self.play(3)
+                self.cmds([f"kill {omega}"])
+            self.say(f"  the Omega Pirate at {self.info(omega)['hp']:.0f} hp after round {round_ + 1}")
+        # Its death switches it off (COmegaPirate::KillOmegaPirate), its AI state stays.
+        self.until(lambda: not (self.info(omega) or {}).get("active"), 20, "the Omega Pirate's death")
+        played = self.follow(begin=15)
+        self.cmds(["visor combat"])
+        self.play(4)
+        done.append("dead" + (", cutscene" if played else ""))
+        for pickup in ("001A04C5", "001A04B8"):  # the Phazon Suit's pickup
+            found = self.info(pickup)
+            if found and found["active"] and found["pos"]:
+                self.cmds(["tp {:.2f} {:.2f} {:.2f}".format(*found["pos"])], timeout=60)
+                self.follow(begin=5)
+                done.append("suit")
+                break
+        return ", ".join(done)
+
+    def boss_metaridley(self):
+        """Meta Ridley (CRidley) at the Artifact Temple: the twelve artifacts' cutscene and his
+        arrival, then his flight (swoops, missiles, his mouth's beam, landings for a stomp, a
+        tail or a bite): five breastplate hits of 410 of his 2000, each past one of his
+        thresholds (a fifth of it), taken while he flies (landed, his plate shrugs it off).
+        The last burns his wings and grounds him: there his fire breath, jumps, bites and tail
+        are picked by where the player stands. The throat in the breath's opening (150) stuns
+        him, the breastplate then (360) throws him over; again, and 250 more kill him."""
+        ridley = "00100101"
+        flying = {"Patrol", "Attack", "ProjectileAttack", "LoopedAttack", "Taunt", "Dodge", "Explode", "Lurk",
+                  "Enraged", "Retreat", "Flee", "Generate"}
+        self.cmds(["fire 0010057B Zero"])  # the artifacts are all in: the cutscene, his arrival
+        self.follow(begin=15, limit=300)
+        self.until_state(ridley, flying, 90)
+        uid = self.info(ridley)["uid"]
+        breast, head = self.part(uid, "breastPlate_LCTR"), self.part(uid, "Head_1")
+        self.play(20)  # his first attacks
+        for n in range(5):
+            before = self.info(ridley)["hp"]
+            tried = [0.0]
+
+            def taken():
+                now = time.monotonic()
+                if now - tried[0] > 2 and self.state_of(ridley) in flying:
+                    tried[0] = now
+                    self.hit(breast, 410)
+                return self.info(ridley)["hp"] < before - 1
+            self.until(taken, 90, f"Meta Ridley's hit {n + 1}")
+            self.say(f"  Meta Ridley at {self.info(ridley)['hp']:.0f} hp, {self.state_of(ridley)}")
+            self.play(12 if n < 4 else 2)
+        done = ["wings burnt" if self.follow(begin=20) else "no wing cutscene"]
+        self.until_state(ridley, {"Crouch", "TelegraphAttack", "DoubleSnap", "Jump", "CoverAttack", "SpecialAttack"},
+                         60)
+        for dist, behind in ((40, False), (10, False), (20, True)):  # a jump, a bite, his tail
+            self.stand(ridley, dist, behind)
+            self.play(7)
+        # His health is now his breastplate's 360 and his last 250. The throat stuns him while
+        # his breath opens it (CRidley::TelegraphAttack, until the breath's next damage event,
+        # CRidley::DoUserAnimEvent), and his breastplate opens as he flinches (CRidley::Flinch),
+        # until that animation's next damage event, a few frames on. So each stun is one write:
+        # the game waits for a new breath, hits the throat, waits for the flinch and hits the
+        # breastplate on the ticks that follow (`waitstate`). Waiting for `obj` to say so, a
+        # console over adb (tens of milliseconds a reply) came too late on the Quest.
+        # The first stun empties the plate (he is thrown over), the second takes the rest.
+        def fight():
+            found = self.info(ridley)
+            if found is None or found["state"] == "Dead" or found["hp"] <= 0:
+                return True
+            hp = found["hp"]
+            if found["state"] != "Hurled":
+                # Each move of his leaves the player behind him or far: back where the breath is
+                # his pick (a player 15 to 30 in front).
+                self.stand(ridley, 22)
+            plate = (hp - 250 if hp > 250 else hp) + 1
+            replies = self.console.batch([
+                f"waitstate {ridley} TelegraphAttack 900 fresh", f"kill {head} 151", f"send {head} Damage",
+                f"waitstate {ridley} Flinch 20", f"kill {breast} {plate:.0f}", f"send {breast} Damage"],
+                timeout=120)
+            if not replies[0][0]:
+                return False  # no breath within 900 frames (the hits after it fell on nothing)
+            now = self.info(ridley)
+            if now is not None and now["hp"] < hp - 1:
+                self.say(f"  Meta Ridley at {now['hp']:.0f} hp, {now['state']}")
+            elif not replies[3][0]:
+                self.say(f"  Meta Ridley's breath, no flinch ({replies[3][1].splitlines()[-1]})")
+            return False
+        self.until(fight, 300, "Meta Ridley's stuns")
+        self.until(lambda: self.state_of(ridley) in (None, "Dead"), 30, "Meta Ridley's death")
+        played = self.follow(begin=15)
+        self.play(4)
+        done.append("dead" + (", cutscene" if played else ""))
+        return ", ".join(done)
+
+    def boss_exoskeleton(self):
+        """Metroid Prime's exoskeleton (CMetroidPrime) through Subchambers One to Four: the
+        player's jump in, then in each room its attacks (its beams, ice and fire waves, the
+        phazon suck, its charge and sweep, the energy balls) and face hits until the room's
+        relay has its count (each turns its face another colour). Its retreat opens the floor:
+        the player falls after it, and the next room's jump-in cutscene (started by the
+        retreat's) sends its Start there. Four ends with the wall's fall; Subchamber Five's
+        cutscene and the essence are the next step's."""
+        # Not yet fighting, or taunting, flinching, retreating: a face hit waits for its next move.
+        waiting = {None, "Start", "Start1", "Start2", "Start3", "Start4", "InActive", "Land", "Taunt", "Flinch",
+                   "Retreat"}
+        # Its wake-up and the jump in. Their end puts the player in the room's start trigger,
+        # which the exoskeleton's arrival switches on: its one Start. Another (firing the
+        # trigger too) stays pending through the fight, and it leaves the room's retreat at
+        # once, before the player's fall takes it to the next room: it stays behind, stopped.
+        self.cmds(["fire 00060095 Entered", "fire 0006009B Entered"])
+        self.follow()
+        found = []
+        self.until(lambda: found.extend(uid for uid, _active in self.objects("CMetroidPrime")) or found, 30,
+                   "the exoskeleton")
+        exo = found[0]
+        done = []
+        for n in range(4):
+            self.until(lambda: self.state_of(exo) not in waiting, 60, f"the exoskeleton in room {n + 1}")
+            face = self.part(exo, "Head_LockON_SDK")
+            self.stand(exo, 30)
+            self.play(12)
+            self.stand(exo, 10)  # too close: its sweep
+            self.play(6)
+            self.stand(exo, 30)
+            # A face hit flinches it (now or once its move ends); the next waits for the flinch.
+            # The room's last turns the flinch into the retreat cutscene.
+            hits, sent = [0], [None]
+
+            def retreated():
+                state = self.state_of(exo)
+                if state in ("Retreat", "InActive") or self.cinematic():
+                    return True
+                now = time.monotonic()
+                if state == "Flinch":
+                    sent[0] = None
+                elif state not in waiting and (sent[0] is None or now - sent[0] > 8):
+                    self.cmds([f"kill {face}"])
+                    hits[0] += 1
+                    sent[0] = now
+                return False
+            self.until(retreated, 150, f"the exoskeleton's retreat from room {n + 1}")
+            played = self.follow(begin=20, limit=240)  # the retreat, the fall, the next jump in
+            left = self.info(exo)  # gone after Four's
+            self.say(f"  exoskeleton room {n + 1}: {hits[0]} hits, " + (f"{left['hp']:.0f} hp" if left else "gone"))
+            done.append(f"room {n + 1}" + (" cutscene" if played else ""))
+        self.play(4)
+        return ", ".join(done)
+
+    def boss_essence(self):
+        """Metroid Prime's essence (CMetroidPrimeStage2): Subchamber Five's cutscene (the player's
+        fall) and the lair's landing, then its attacks (phazon beams, shock waves, phazon pools)
+        and its fades from one visor's spectrum to the next (it shows in one visor, the others
+        draw it as a ghost), through three phases and its death. A phase moves on only on a
+        Phazon Beam hit (`phazongun`, `shoot`) once its health is under three quarters, a half,
+        a quarter (CMetroidPrimeStage2::UpdateSummonType); each phase's fades summon its own
+        metroids. Its death's cutscenes end with the teleport to the ending (the next step)."""
+        essence = "000B0082"
+        self.follow(begin=10, limit=240)  # the fall (BOSS_ARRIVE); the lair's landing, its end wakes it
+        self.until(lambda: (self.info(essence) or {}).get("active"), 60, "the essence")
+        uid = self.info(essence)["uid"]
+        target = self.part(uid, "lockon_target_LCTR")
+        self.cmds(["phazongun", "wait 60"])
+        full = self.info(essence)["hp"]
+        visors = ["combat", "xray", "thermal"]
+
+        def through_fade(what):
+            # The visors in turn until its next fade is over (FadeIn summons, FadeOut moves its
+            # spectrum on).
+            seen, turn, changed = [False], [0], [0.0]
+
+            def faded():
+                now = time.monotonic()
+                if now - changed[0] > 4:
+                    self.cmds([f"visor {visors[turn[0] % len(visors)]}"])
+                    turn[0] += 1
+                    changed[0] = now
+                state = self.state_of(essence)
+                seen[0] = seen[0] or state == "FadeIn"
+                return seen[0] and state not in ("FadeIn", "FadeOut")
+            self.until(faded, 120, what)
+
+        def metroids():
+            return sum(active for kind in ("CMetroid", "CMetroidBeta") for _uid, active in self.objects(kind))
+        through_fade("the essence's first fade")
+        for n, share in enumerate((0.75, 0.5, 0.25)):
+            self.cmds(["visor combat"])
+            hp = self.info(essence)["hp"]
+            # Just under the share (its Think copies the part's health), then the Phazon hit.
+            self.cmds([f"kill {target} {hp - share * full + 10:.0f}", "wait 2"])
+            self.stand(essence, 20)
+            for _ in range(3):
+                self.cmds([f"shoot {target}", "wait 20"], timeout=60)
+            through_fade(f"the essence's fade in phase {n + 1}")
+            self.say(f"  the essence at {self.info(essence)['hp']:.0f} of {full:.0f} hp, {metroids()} metroids")
+        self.cmds(["visor combat", f"kill {target}"])
+        self.until(lambda: self.state_of(essence) in (None, "Dead"), 20, "the essence's death")
+        # Its death's cutscenes end with the teleport to the End Cinema, whose load stops the
+        # world: the step ends there (the ending is the next one's, on a new game).
+        played = self.follow(begin=15, limit=240, leaves=True)
+        return "dead" + (", cutscene" if played else "")
+
+    def boss_ending(self):
+        """The ending, in the End Cinema world (where the essence's teleport takes the player):
+        the spawn point stands in the cutscene's trigger, so it starts as the room loads (the
+        player's escape, the crater's blast, the ship's take-off). The credits follow outside
+        the world, which no longer ticks; they are measured as they play."""
+        played = self.follow(begin=10, limit=300, leaves=True)
+        self.play(30)
+        return "cutscene, credits" if played else "no cutscene"
+
     # --- the tour ---------------------------------------------------------------------------
 
     def find_kill_rooms(self, table):
@@ -708,6 +1364,10 @@ class Tour:
                     key = f"cine:{mrea}:{start['id']:08X}.{start['state'] or 'direct'}"
                     plan.append((key, mlvl, name, mrea, "cine", start))
             plan.append((f"death:{mlvl}", mlvl, world_rooms[-1][0], world_rooms[-1][2], "death", None))
+            # The world's bosses (the ending's world is reached from the Impact Crater's).
+            for name, (world, mrea, room) in BOSSES.items():
+                if BOSS_BOOT.get(world, world) == mlvl:
+                    plan.append((f"boss:{name}", mlvl, room, mrea, "boss", name))
         self.world_first = {mlvl: next(r[2] for r in table if r[1] == mlvl) for mlvl in {r[1] for r in table}}
         self.planned = plan
         return plan
@@ -740,11 +1400,13 @@ class Tour:
         self.steps = steps.Steps(self.out, self.args.all, print)
         plan = self.to_run()
         known = [self.steps.rows[p[0]]["seconds"] for p in plan if p[0] in self.steps.rows]
-        for key, _mlvl, name, _mrea, what, start in plan:
+        for key, mlvl, name, mrea, what, start in plan:
             extra = ""
             if what in ("kills", "burns") and start:
                 extra = f"  ({start['kinds']} kinds on the disc" + (
                     f", layers {', '.join(map(str, start['layers']))} on)" if start["layers"] else ")")
+            elif what == "boss":
+                extra = f"  (a new game in {mlvl}, then {BOSSES[start][0]} {mrea})"
             print(f"{key}  {name}{extra}")
         kinds = {}
         for p in plan:
@@ -757,6 +1419,8 @@ class Tour:
         st = self.steps
         if what == "frontend":
             return self.front_end()
+        if what == "boss":
+            return self.boss(mlvl, mrea, start)
         self.enter(mlvl, self.world_first[mlvl])
         st.begin()
         if what == "cine":
@@ -819,6 +1483,7 @@ class Tour:
                 st.fail(key)
                 self.pull_log(f"fail-{key.replace(':', '-')}.log")
                 self.stop()
+            self.fresh = False
             self.say(f"[{i + 1}/{len(plan)}] {name} {key} {status} {time.monotonic() - t0:.0f}s")
 
     def pull_log(self, name):
@@ -882,7 +1547,7 @@ def main():
     p.add_argument("--resume", action="store_true", help="go on with an earlier tour's done.txt")
     p.add_argument("--limit", type=int, help="only the first N steps to run")
     p.add_argument("--only", help="only steps of these kinds (visit,suits,lefthand,kills,burns,shots,grapple,cine,"
-                                  "pause,death,frontend)")
+                                  "pause,death,boss,frontend)")
     p.add_argument("--rooms-of", help="per-room steps only in the rooms where the record says a step of these "
                                       "kinds added pipelines (e.g. suits,lefthand,shots)")
     p.add_argument("--everywhere", action="store_true",

@@ -56,6 +56,8 @@
 #include "Kyoto/Animation/CSkinnedModel.hpp"
 #include "MetroidPrime/CActor.hpp"
 #include "MetroidPrime/CGameCollision.hpp"
+#include "MetroidPrime/CCollisionActor.hpp"
+#include "MetroidPrime/CCollisionActorManager.hpp"
 #include <Collision/CRayCastResult.hpp>
 #include "MetroidPrime/CExplosion.hpp"
 #include "Kyoto/Particles/CGenDescription.hpp"
@@ -82,6 +84,8 @@
 #include "MetroidPrime/Player/CPlayer.hpp"
 #include "MetroidPrime/Player/CPlayerGun.hpp"
 #include "MetroidPrime/Player/CPlayerState.hpp"
+#include "MetroidPrime/Weapons/CAuxWeapon.hpp"
+#include "MetroidPrime/Weapons/CGunWeapon.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptDoor.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptGrapplePoint.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptPlayerHint.hpp"
@@ -114,7 +118,18 @@
 #if defined(__GNUC__)
 #include <cxxabi.h>
 #endif
-#ifndef _WIN32
+#ifdef _WIN32
+// Winsock, after every game header: windows.h's min/max macros would break std::min and
+// std::max (NOMINMAX), and the lean define keeps most of its other macros out.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -139,8 +154,16 @@ struct Incoming {
 
 std::mutex sQueueMutex;
 std::deque< Incoming > sQueue;
+#ifdef _WIN32
+using Socket = SOCKET;
+const Socket kNoSocket = INVALID_SOCKET;
+#else
+using Socket = int;
+const Socket kNoSocket = -1;
+#endif
+
 std::mutex sClientMutex;
-int sClient = -1;
+Socket sClient = kNoSocket;
 unsigned sGeneration = 0;
 bool sStarted = false;
 bool sEnabled = false;
@@ -150,7 +173,6 @@ constexpr size_t kMaxLocalQueued = 64;
 // PortConsoleRun has queued something: commands run without MP_CONSOLE from then on.
 bool sLocalUsed = false;
 
-#ifndef _WIN32
 // Replies are sent from the game thread, so a client that stops reading must
 // not stall it: each send is non-blocking, a reply waits at most
 // kSendBudgetMs for room without any of it going out, and a client that still
@@ -161,59 +183,133 @@ constexpr int kSendBudgetMs = 200;
 constexpr size_t kMaxLine = 64 * 1024;
 // Lines waiting for the game; more are answered with an error and dropped.
 constexpr size_t kMaxQueued = 256;
-#endif
 
-#ifndef _WIN32
+// The few socket calls that differ between Winsock and POSIX.
+#ifdef _WIN32
+// Winsock has no MSG_DONTWAIT: the client socket is made non-blocking instead
+// (AcceptClient), so its reads wait in WSAPoll (ReceiveSome). There is no
+// SIGPIPE to keep out.
+int SocketError() { return WSAGetLastError(); }
+bool Interrupted(int error) { return error == WSAEINTR; }
+bool WouldBlock(int error) { return error == WSAEWOULDBLOCK; }
+void CloseSocket(Socket s) { closesocket(s); }
+void ShutdownSocket(Socket s) { shutdown(s, SD_BOTH); }
+long SendSome(Socket s, const char* data, size_t size) {
+  return send(s, data, static_cast< int >(std::min< size_t >(size, 1 << 20)), 0);
+}
+void WaitWritable(Socket s, int ms) {
+  WSAPOLLFD descriptor{};
+  descriptor.fd = s;
+  descriptor.events = POLLWRNORM;
+  WSAPoll(&descriptor, 1, ms);
+}
+Socket AcceptClient(Socket listener) {
+  const Socket client = accept(listener, nullptr, nullptr);
+  if (client != kNoSocket) {
+    u_long on = 1;
+    ioctlsocket(client, FIONBIO, &on);
+  }
+  return client;
+}
+// Waits for data in short polls, so a client shut down from the game thread
+// (SendRaw) is seen at once.
+long ReceiveSome(Socket s, char* data, size_t size) {
+  for (;;) {
+    const int n = recv(s, data, static_cast< int >(size), 0);
+    if (n != SOCKET_ERROR || !WouldBlock(WSAGetLastError())) {
+      return n;
+    }
+    WSAPOLLFD descriptor{};
+    descriptor.fd = s;
+    descriptor.events = POLLRDNORM;
+    WSAPoll(&descriptor, 1, 250);
+  }
+}
+bool StartSockets() {
+  static const bool ok = [] {
+    WSADATA data{};
+    return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+  }();
+  return ok;
+}
+// SO_REUSEADDR would let a second game bind the same port on Windows and take
+// the connections at random; exclusive use makes its bind fail, as on POSIX.
+void SetListenOptions(Socket listener) {
+  const BOOL yes = TRUE;
+  setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast< const char* >(&yes),
+             sizeof(yes));
+}
+#else
 // macOS has no MSG_NOSIGNAL; SO_NOSIGPIPE is set on the client socket instead.
 #ifdef MSG_NOSIGNAL
 constexpr int kSendFlags = MSG_NOSIGNAL;
 #else
 constexpr int kSendFlags = 0;
 #endif
-
+int SocketError() { return errno; }
+bool Interrupted(int error) { return error == EINTR; }
+bool WouldBlock(int error) { return error == EAGAIN || error == EWOULDBLOCK; }
+void CloseSocket(Socket s) { close(s); }
+void ShutdownSocket(Socket s) { shutdown(s, SHUT_RDWR); }
+long SendSome(Socket s, const char* data, size_t size) {
+  return send(s, data, size, kSendFlags | MSG_DONTWAIT);
+}
+void WaitWritable(Socket s, int ms) {
+  pollfd descriptor{};
+  descriptor.fd = s;
+  descriptor.events = POLLOUT;
+  poll(&descriptor, 1, ms);
+}
+Socket AcceptClient(Socket listener) {
+  const Socket client = accept(listener, nullptr, nullptr);
+#ifdef SO_NOSIGPIPE
+  if (client >= 0) {
+    const int on = 1;
+    setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+  }
+#endif
+  return client;
+}
+long ReceiveSome(Socket s, char* data, size_t size) { return recv(s, data, size, 0); }
+bool StartSockets() { return true; }
+void SetListenOptions(Socket listener) {
+  const int yes = 1;
+  setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+}
 #endif
 
 void SendRaw(unsigned generation, const std::string& text) {
-#ifndef _WIN32
   std::lock_guard< std::mutex > lock(sClientMutex);
-  if (sClient < 0 || generation != sGeneration) {
+  if (sClient == kNoSocket || generation != sGeneration) {
     return;
   }
   size_t done = 0;
   int budget = kSendBudgetMs;
   while (done < text.size()) {
-    const ssize_t n =
-        send(sClient, text.data() + done, text.size() - done, kSendFlags | MSG_DONTWAIT);
+    const long n = SendSome(sClient, text.data() + done, text.size() - done);
+    const int error = n < 0 ? SocketError() : 0;
     if (n > 0) {
       done += static_cast< size_t >(n);
       budget = kSendBudgetMs; // still reading, just slowly
       continue;
     }
-    if (n < 0 && errno == EINTR) {
+    if (n < 0 && Interrupted(error)) {
       continue;
     }
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) && budget > 0) {
-      pollfd descriptor{};
-      descriptor.fd = sClient;
-      descriptor.events = POLLOUT;
+    if (n < 0 && WouldBlock(error) && budget > 0) {
       const int wait = std::min(budget, 50);
       budget -= wait;
-      poll(&descriptor, 1, wait);
+      WaitWritable(sClient, wait);
       continue;
     }
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+    if (n < 0 && WouldBlock(error)) {
       PortLog::Write("[console] client is not reading; disconnecting it\n");
-      shutdown(sClient, SHUT_RDWR);
+      ShutdownSocket(sClient);
     }
     return;
   }
-#else
-  (void)generation;
-  (void)text;
-#endif
 }
 
-#ifndef _WIN32
 // "GET / HTTP/1.1" and the like: an upper-case method, a target, a version.
 bool LooksLikeHttp(const std::string& line) {
   const size_t method = line.find(' ');
@@ -229,19 +325,13 @@ bool LooksLikeHttp(const std::string& line) {
   return version != std::string::npos && version > method;
 }
 
-void ListenThread(int listener) {
+void ListenThread(Socket listener) {
   std::string buffer;
   for (;;) {
-    const int client = accept(listener, nullptr, nullptr);
-#ifdef SO_NOSIGPIPE
-    if (client >= 0) {
-      const int on = 1;
-      setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
-    }
-#endif
-    if (client < 0) {
+    const Socket client = AcceptClient(listener);
+    if (client == kNoSocket) {
       // Out of descriptors and the like do not clear up at once; do not spin.
-      if (errno != EINTR) {
+      if (!Interrupted(SocketError())) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
       }
       continue;
@@ -249,8 +339,8 @@ void ListenThread(int listener) {
     unsigned generation;
     {
       std::lock_guard< std::mutex > lock(sClientMutex);
-      if (sClient >= 0) {
-        close(sClient);
+      if (sClient != kNoSocket) {
+        CloseSocket(sClient);
       }
       sClient = client;
       generation = ++sGeneration;
@@ -261,7 +351,7 @@ void ListenThread(int listener) {
     bool refused = false;
     char chunk[512];
     for (;;) {
-      const ssize_t n = recv(client, chunk, sizeof(chunk), 0);
+      const long n = ReceiveSome(client, chunk, sizeof(chunk));
       if (n <= 0) {
         break;
       }
@@ -303,13 +393,12 @@ void ListenThread(int listener) {
     }
     std::lock_guard< std::mutex > lock(sClientMutex);
     if (sClient == client) {
-      close(sClient);
-      sClient = -1;
+      CloseSocket(sClient);
+      sClient = kNoSocket;
     }
     PortLog::Write("[console] client disconnected\n");
   }
 }
-#endif
 
 void Start() {
   sStarted = true;
@@ -317,9 +406,6 @@ void Start() {
   if (value == nullptr || value[0] == '\0' || std::strcmp(value, "0") == 0) {
     return;
   }
-#ifdef _WIN32
-  PortLog::Write("[console] MP_CONSOLE is not supported on Windows\n");
-#else
   // MP_CONSOLE=1 (or any non-number) is the default port; a number names one.
   char* end = nullptr;
   const long requested = std::strtol(value, &end, 10);
@@ -331,27 +417,35 @@ void Start() {
     }
     port = static_cast< int >(requested);
   }
-  const int listener = socket(AF_INET, SOCK_STREAM, 0);
-  if (listener >= 0) {
-    const int yes = 1;
-    setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+  if (!StartSockets()) {
+    PortLog::Write("[console] cannot start the sockets library\n");
+    return;
+  }
+  const Socket listener = socket(AF_INET, SOCK_STREAM, 0);
+  if (listener != kNoSocket) {
+    SetListenOptions(listener);
   }
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_port = htons(static_cast< uint16_t >(port));
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  if (listener < 0 || bind(listener, reinterpret_cast< sockaddr* >(&addr), sizeof(addr)) != 0 ||
+  if (listener == kNoSocket ||
+      bind(listener, reinterpret_cast< sockaddr* >(&addr), sizeof(addr)) != 0 ||
       listen(listener, 1) != 0) {
+#ifdef _WIN32
+    PortLog::Write("[console] cannot listen on 127.0.0.1:%d: Winsock error %d\n", port,
+                   SocketError());
+#else
     PortLog::Write("[console] cannot listen on 127.0.0.1:%d: %s\n", port, std::strerror(errno));
-    if (listener >= 0) {
-      close(listener);
+#endif
+    if (listener != kNoSocket) {
+      CloseSocket(listener);
     }
     return;
   }
   PortLog::Write("[console] listening on 127.0.0.1:%d\n", port);
   sEnabled = true;
   std::thread(ListenThread, listener).detach();
-#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -462,6 +556,13 @@ std::string ClassName(const CEntity& ent) {
     return name;
   }
 #endif
+  // MSVC's names read "class CPlayer": the class alone, as the other compilers give it, keeps
+  // the listing one word a class for scripts (tools/quest_shader_tour.py).
+  for (const char* prefix : {"class ", "struct "}) {
+    if (std::strncmp(raw, prefix, std::strlen(prefix)) == 0) {
+      return raw + std::strlen(prefix);
+    }
+  }
   return raw;
 }
 
@@ -572,6 +673,18 @@ std::string Describe(CStateManager& mgr, CEntity& ent) {
                 ent.GetEditorId().Value(), ent.GetActive() ? "active" : "inactive",
                 ClassName(ent).c_str(), ent.GetDebugName().data());
   std::string line = buf;
+  // Every boss part is a "CollisionActor": its owner and joint say which part it is.
+  if (const CCollisionActor* part = TCastToConstPtr< CCollisionActor >(&ent)) {
+    const char* joint = CCollisionActorManager::PortJointName(part->GetUniqueId());
+    // Some bosses name a part "<boss> - Collision Actor <joint>" (Meta Ridley): the joint is the
+    // last word.
+    if (joint != nullptr && std::strrchr(joint, ' ') != nullptr) {
+      joint = std::strrchr(joint, ' ') + 1;
+    }
+    std::snprintf(buf, sizeof(buf), " owner=u%u joint=%s", part->GetOwnerId().Value(),
+                  joint != nullptr && *joint != '\0' ? joint : "-");
+    line += buf;
+  }
   if (const CActor* actor = TCastToConstPtr< CActor >(&ent)) {
     const CVector3f pos = actor->GetTranslation();
     const float dist = (pos - mgr.GetPlayer()->GetTranslation()).Magnitude();
@@ -834,8 +947,12 @@ void CmdObjs(CStateManager& mgr) {
     if (ent == nullptr) {
       continue;
     }
+    const char* joint = TCastToConstPtr< CCollisionActor >(ent)
+                            ? CCollisionActorManager::PortJointName(ent->GetUniqueId())
+                            : nullptr;
     if (!filter.empty() && Lower(ClassName(*ent)).find(filter) == std::string::npos &&
-        Lower(ent->GetDebugName().data()).find(filter) == std::string::npos) {
+        Lower(ent->GetDebugName().data()).find(filter) == std::string::npos &&
+        (joint == nullptr || Lower(joint).find(filter) == std::string::npos)) {
       continue;
     }
     Out("%s", Describe(mgr, *ent).c_str());
@@ -855,6 +972,14 @@ void CmdObj(CStateManager& mgr) {
   }
   Out("%s", Describe(mgr, *ent).c_str());
   Out("area %d", ent->GetAreaId().Value());
+  if (const CCollisionActor* part = TCastToConstPtr< CCollisionActor >(ent)) {
+    // A boss's damage checks often read who last touched the part: a shot, or the console.
+    const CEntity* owner = mgr.GetObjectById(part->GetOwnerId());
+    const CEntity* touched = mgr.GetObjectById(part->GetLastTouchedObject());
+    Out("part of u%u %s, last touched by %s", part->GetOwnerId().Value(),
+        owner != nullptr ? ClassName(*owner).c_str() : "(gone)",
+        touched != nullptr ? ClassName(*touched).c_str() : "nothing");
+  }
   if (CActor* actor = TCastToPtr< CActor >(ent)) {
     const CVector3f fwd = actor->GetTransform().GetForward();
     Out("forward (%.3f, %.3f, %.3f)", fwd.GetX(), fwd.GetY(), fwd.GetZ());
@@ -1681,6 +1806,84 @@ void CmdFreeze(CStateManager& mgr) {
     dir = patterned->GetTransform().GetForward();
   }
   patterned->Freeze(mgr, patterned->GetTranslation(), CUnitVector3f(dir), duration);
+  Finish();
+}
+
+// shoot <id>|target [charged|missile|super] [dist]: a real shot of the beam in hand at an actor,
+// fired dist units (3) short of its aim position on the line from the player's eye, homing on
+// it. The hit goes through CStateManager::ApplyDamage as a shot's does: the beam's damage and
+// weapon type, the charged or combo flag, the part's last-touched object, the impact effects.
+// `kill` only lowers health, and bosses that react to a projectile alone (a charged shot or a
+// missile in Meta Ridley's throat, a Phazon hit on the Essence, a shot on Flaahgra or Thardus)
+// see nothing of it. `missile` and `super` (the Power Beam's Super Missile, the Ice Beam's
+// spreader) leave through the arm cannon's launcher, which uses no ammo here.
+void CmdShoot(CStateManager& mgr) {
+  if (sCmd.args.size() < 2) {
+    return Finish("usage: shoot <id>|target [charged|missile|super] [dist]");
+  }
+  CPlayer* player = mgr.Player();
+  CEntity* ent = nullptr;
+  if (Lower(sCmd.args[1]) == "target") {
+    const TUniqueId target = player != nullptr ? player->GetOrbitTargetId() : kInvalidUniqueId;
+    if (target == kInvalidUniqueId) {
+      return Finish("nothing is locked on");
+    }
+    ent = mgr.ObjectById(target);
+  } else {
+    ent = FindObject(mgr, sCmd.args[1]);
+  }
+  CActor* actor = TCastToPtr< CActor >(ent);
+  if (actor == nullptr) {
+    return Finish("no such actor");
+  }
+  CPlayerGun* gun = player != nullptr ? player->PlayerGun() : nullptr;
+  CGunWeapon* beam = gun != nullptr ? gun->PortCurrentBeam() : nullptr;
+  if (beam == nullptr || !beam->IsLoaded()) {
+    return Finish("the beam in hand is not loaded yet");
+  }
+  CPlayerState::EChargeStage stage = CPlayerState::kCS_Normal;
+  bool launcher = false;
+  float dist = 3.f;
+  for (size_t i = 2; i < sCmd.args.size(); ++i) {
+    const std::string word = Lower(sCmd.args[i]);
+    if (word == "charged") {
+      stage = CPlayerState::kCS_Charged;
+    } else if (word == "missile") {
+      launcher = true;
+    } else if (word == "super") {
+      launcher = true;
+      stage = CPlayerState::kCS_Charged;
+    } else if (!ParseFloat(sCmd.args[i], dist) || dist <= 0.f) {
+      return Finish("usage: shoot <id>|target [charged|missile|super] [dist > 0]");
+    }
+  }
+  const CPlayerState::EBeamId beamId = gun->GetPrimaryWeaponId();
+  // The other beams' combos are streams that last while the button is held, not one shot.
+  if (launcher && stage == CPlayerState::kCS_Charged && beamId != CPlayerState::kBI_Power &&
+      beamId != CPlayerState::kBI_Ice) {
+    return Finish("super needs the Power or the Ice Beam in hand");
+  }
+  if (launcher && !gun->AuxWeapon().IsLoaded()) {
+    return Finish("the missile launcher is not loaded yet");
+  }
+  const CVector3f target = actor->GetAimPosition(mgr, 0.f);
+  CVector3f dir = target - player->GetEyePosition();
+  if (dir.CanBeNormalized()) {
+    dir.Normalize();
+  } else {
+    dir = actor->GetTransform().GetForward() * -1.f;
+  }
+  const CVector3f up = CMath::AbsF(dir.GetZ()) > 0.99f ? CVector3f(0.f, 1.f, 0.f) : CVector3f(0.f, 0.f, 1.f);
+  const CTransform4f xf = CTransform4f::LookAt(target - dir * dist, target, up);
+  if (launcher) {
+    gun->AuxWeapon().Fire(1.f / 60.f, gun->PortUnderwater(), beamId, stage, xf, mgr,
+                          beam->GetType(), actor->GetUniqueId());
+  } else {
+    beam->Fire(gun->PortUnderwater(), 1.f / 60.f, stage, xf, mgr, actor->GetUniqueId(), 1.f, 1.f);
+  }
+  Out("%s at u%u from %.1f units", launcher ? (stage == CPlayerState::kCS_Charged ? "combo" : "missile")
+                                            : (stage == CPlayerState::kCS_Charged ? "charged shot" : "shot"),
+      actor->GetUniqueId().Value(), dist);
   Finish();
 }
 
@@ -4486,6 +4689,53 @@ void CmdWait() {
   }
 }
 
+// `waitstate <id> <state>[,<state>...] [frames] [fresh]`: ends on the first tick the object's AI
+// state is one of those (the names `obj` prints), or times out after `frames` (default 600). With
+// `fresh`, a state already current when it starts does not count: it waits for the next time one
+// is entered. Lines a client sends together run one after the other with no reply in between, so
+// what follows it runs on the next tick: the shader tour's Meta Ridley stuns hit his throat in his
+// breath's first ticks and his breastplate as his flinch begins, which a console reached over adb
+// (tens of milliseconds a reply) misses when it waits for `obj` to say so.
+void CmdWaitState(CStateManager& mgr) {
+  if (sCmd.phase == 0) {
+    unsigned frames = 600;
+    bool fresh = false;
+    for (size_t i = 3; i < sCmd.args.size(); ++i) {
+      if (Lower(sCmd.args[i]) == "fresh") {
+        fresh = true;
+      } else if (!ParseUnsigned(sCmd.args[i], frames)) {
+        return Finish("usage: waitstate <id> <state>[,<state>...] [frames] [fresh]");
+      }
+    }
+    if (sCmd.args.size() < 3) {
+      return Finish("usage: waitstate <id> <state>[,<state>...] [frames] [fresh]");
+    }
+    sCmd.phase = 1;
+    sCmd.untilFrame = sFrame + frames;
+    sCmd.ticks = fresh ? 0 : 1; // 1: a state of the list counts (fresh: once one was not current)
+  }
+  const CPatterned* patterned = TCastToConstPtr< CPatterned >(FindObject(mgr, sCmd.args[1]));
+  if (patterned == nullptr) {
+    return Finish("no such AI object");
+  }
+  const CAiState* state = patterned->GetStateMachineState().GetActorState();
+  const std::string name = state != nullptr ? Lower(state->GetName()) : std::string();
+  bool listed = false;
+  const std::string wanted = Lower(sCmd.args[2]);
+  for (size_t start = 0; start <= wanted.size();) {
+    const size_t end = std::min(wanted.find(',', start), wanted.size());
+    listed = listed || (!name.empty() && wanted.compare(start, end - start, name) == 0 &&
+                        end - start == name.size());
+    start = end + 1;
+  }
+  if (!listed) {
+    sCmd.ticks = 1;
+  } else if (sCmd.ticks != 0) {
+    Out("ai state %s for %.2fs", state->GetName(), patterned->GetStateMachineTime());
+    Finish();
+  }
+}
+
 void CmdPress() {
   const std::string& name = sCmd.args[0];
   if (sCmd.phase == 0) {
@@ -4784,6 +5034,9 @@ const CommandSpec kCommands[] = {
      "                           burn to ash, explode (with a damage below its health: the hit only)"},
     {"freeze", nullptr, CmdFreeze,
      "freeze <id>|target [s]     freeze an enemy as an Ice Beam hit does, for s seconds (default 10)"},
+    {"shoot", nullptr, CmdShoot,
+     "shoot <id>|target [charged|missile|super] [d]  a real shot of the beam in hand at an actor, from d (3)\n"
+     "                           units, homing: hits as a shot does (boss parts that want a projectile)"},
     {"phazongun", CmdPhazonGun, nullptr,
      "phazongun [off]            let the arm cannon fire the Phazon Beam (off: stop)"},
     {"hurt", nullptr, [](CStateManager&) { CmdHurt(sCmd.args.size() > 1 ? sCmd.args[1] : std::string()); },
@@ -4819,6 +5072,11 @@ const CommandSpec kCommands[] = {
      "gyro <pitch> [yaw] [frames] fake gyro rates in rad/s (pitch > 0 tilts up; a flick is ~6)"},
     {"shot", CmdShot, nullptr, "shot                       take a screenshot and print its path"},
     {"wait", CmdWait, nullptr, "wait <frames>              let frames pass"},
+    {"waitstate", nullptr, CmdWaitState,
+     "waitstate <id> <state>[,<state>...] [frames] [fresh]\n"
+     "                           wait for an enemy's AI state (as obj prints it; fresh: one entered\n"
+     "                           after the wait starts), at most frames (600); lines sent with it run\n"
+     "                           on the ticks after, without a reply between"},
     {"probe", CmdProbe, nullptr,
      "probe [off|on|mirror|window]   the PBR reflection probe, or what PBR surfaces show of it"},
     {"roomgeo", CmdRoomGeo, nullptr,

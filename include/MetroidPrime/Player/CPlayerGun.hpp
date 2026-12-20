@@ -241,6 +241,12 @@ public:
   EChargeState GetChargeState() const { return x330_chargeState; }
   CPlayerState::EBeamId GetPrimaryWeaponId() const { return x310_currentBeam; }
   CAuxWeapon& AuxWeapon() { return *x744_auxWeapon; }
+#ifdef TARGET_PC
+  // Port: the beam in hand and whether the gun is under water, for the debug console's `shoot`
+  // (a real shot fired at an actor).
+  CGunWeapon* PortCurrentBeam() const { return x72c_currentBeam; }
+  bool PortUnderwater() const { return x834_27_underwater; }
+#endif
   CPlayerState::EBeamId GetPrimaryDestWeaponId() const { return x314_nextBeam; }
   uint GetSecondaryItemId() const { return x318_comboAmmoIdx; }
   int GetBombsPending() const { return x308_bombCount; }

@@ -37,6 +37,11 @@ public:
   static CTransform4f GetWRLocatorTransform(const CAnimData& animData, CSegId id,
                                             const CTransform4f& worldXf,
                                             const CTransform4f& localXf);
+#ifdef TARGET_PC
+  // Port: the joint a manager's collision actor stands for, or null for one no manager made.
+  // Every boss part is named "CollisionActor"; the debug console's obj/objs name them by joint.
+  static const char* PortJointName(TUniqueId part);
+#endif
 
 private:
   rstl::vector< CJointCollisionDescription > x0_jointDescriptions;

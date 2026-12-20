@@ -260,13 +260,19 @@ not 275). Grapple steps run in the 17 rooms whose grapple points are on a layer 
 new game has on; the console's `grappleat` locks each point, since in VR the
 hands and the head pick grapple points and on a desk they point anywhere.
 
+The boss fights are ten `boss:<name>` steps, each on a new game (the other steps
+leave bosses asleep): the fight from its start to the death, its cutscenes and
+the item after, through the console's `kill`, `send <part> Damage`, `shoot` and
+`waitstate`. About 23 minutes on the Quest 3 (2026-12-20); `--only boss` runs
+them alone. A step that fails is tried again by `--resume`.
+
 The record's cover is computed over the measures in the run's output folder
 (`uses.jsonl`): before a partial run (`--only`), copy the last full tour's
 `uses.jsonl` into the new folder, or the steps of the run take credit for
 pipelines other steps draw too.
 
 Sizes: GitHub refuses a pushed file over 100 MB and warns over 50 MB. The seed
-(34 MiB, 2026-12-19) is mostly zeros and compresses about a hundredfold (xz), so
+(35 MiB, 2026-12-20) is mostly zeros and compresses about a hundredfold (xz), so
 near the limit it can be committed compressed and unpacked by the build. The
 packs below are release assets, up to 2 GiB each, published xz-compressed: a
 pack's rows are zstd-compressed one by one, but the compiled binaries share much
