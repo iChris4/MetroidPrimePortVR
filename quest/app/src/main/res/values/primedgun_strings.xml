@@ -84,6 +84,7 @@
     <string name="primedgun_shader_compile">Compile Shaders</string>
     <string name="primedgun_shader_compile_needed">Build this headset\'s shaders now, so the game\'s next start does not wait for them.</string>
     <string name="primedgun_shader_compile_current">Shaders are compiled for this version and these settings.</string>
+    <string name="primedgun_shader_compile_progress">Compiling shaders: %1$d / %2$d. Play and the settings wait until it ends; Stop cancels it.</string>
     <string name="primedgun_shader_compile_running">Compiling shaders. Play and the settings wait until it ends; Stop cancels it.</string>
     <string name="primedgun_shader_compile_done">%1$d shaders are ready (%2$d s). The game\'s next start loads them.</string>
     <string name="primedgun_shader_compile_stopped">Shader compile stopped. The shaders built so far are kept.</string>

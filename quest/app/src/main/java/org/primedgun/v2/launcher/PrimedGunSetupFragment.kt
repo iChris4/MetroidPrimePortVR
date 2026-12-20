@@ -140,7 +140,7 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
 
         b.setupTransferPending.isVisible = PrimedGunTransfer.cardPending(context)
         b.setupShaderCompile.isEnabled = !running && !busy
-        b.setupShaderCompileStatus.text = launcher?.shaderCompileStatus().orEmpty()
+        showShaderCompile()
 
         val progress = DiscCopy.state as? DiscCopy.State.Copying
         when {
@@ -171,6 +171,22 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
                 palDiscName = if (pal) name else null
                 current.setupSelectedGame.text = selectedGameText(name, pal)
             }
+        }
+    }
+
+    /**
+     * The line beside Compile Shaders and, while it runs, its count (LauncherActivity's): in the
+     * status line under Stop, which says it, and the bar below that.
+     */
+    fun showShaderCompile() {
+        val b = binding ?: return
+        val launcher = launcher ?: return
+        b.setupShaderCompileStatus.text = launcher.shaderCompileStatus()
+        val progress = launcher.shaderCompileProgress?.takeIf { launcher.gameRunning }
+        b.setupShaderCompileProgress.isVisible = progress != null
+        if (progress != null) {
+            b.setupShaderCompileProgress.progress = (progress.first * 100L / progress.second).toInt()
+            launcher.runStatus?.let { setStatus(it, R.color.primedgun_good) }
         }
     }
 

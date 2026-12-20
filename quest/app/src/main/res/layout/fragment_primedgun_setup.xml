@@ -129,6 +129,17 @@
             tools:text="Running. Settings are locked until the game closes."
             tools:visibility="visible" />
 
+        <!-- Compile Shaders' count while it runs, under the line above that says it: in sight
+             beside Stop, where the Shaders row below is not. -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/setup_shader_compile_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
         <Button
             android:id="@+id/setup_game_options"
             style="@style/PrimedGunButton"
@@ -146,7 +157,8 @@
             android:text="@string/primedgun_section_shaders" />
 
         <!-- Compile Shaders (LauncherActivity.compileShaders): the game builds this headset's
-             shaders now, so its next start does not. -->
+             shaders now, so its next start does not; the bar under the status line above shows its
+             count. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

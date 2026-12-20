@@ -65,6 +65,9 @@ class LauncherActivity : AppCompatActivity() {
         // Compile Shaders: the game's result line (platform/main.cpp RunShaderCompileOnly), and
         // what the last finished compile was made for.
         private const val COMPILE_RESULT_FILE = "shader-compile-result.txt"
+        // Its count while it runs, "<built> <total>", and how often the panel reads it.
+        private const val COMPILE_PROGRESS_FILE = "shader-compile-progress.txt"
+        private const val COMPILE_PROGRESS_MS = 250L
         private const val COMPILE_PREFS = "shader_compile"
         private const val COMPILE_SIGNATURE = "signature"
 
@@ -161,6 +164,30 @@ class LauncherActivity : AppCompatActivity() {
         }
     }
 
+    /** Compile Shaders' count, (built, total), once the game has written it. */
+    var shaderCompileProgress: Pair<Int, Int>? = null
+        private set
+
+    // The compile runs behind this panel (CompileShadersActivity is see-through), which is paused
+    // meanwhile: this reads the game's count whatever the panel's state, while it is started.
+    private val compileProgressPoll = object : Runnable {
+        override fun run() {
+            if (!compiling) {
+                shaderCompileProgress = null
+                return
+            }
+            readShaderCompileProgress()?.takeIf { it != shaderCompileProgress }?.let {
+                // The status line follows the count, unless Stop has replaced it.
+                val following = runStatus == runningStatus()
+                shaderCompileProgress = it
+                if (following) runStatus = runningStatus()
+                (supportFragmentManager.findFragmentById(R.id.main_content) as? PrimedGunSetupFragment)
+                    ?.showShaderCompile()
+            }
+            handler.postDelayed(this, COMPILE_PROGRESS_MS)
+        }
+    }
+
     private val offerForceStop = Runnable {
         if (gameRunning) {
             forceStopOffered = true
@@ -210,11 +237,16 @@ class LauncherActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         PrimedGunTransfer.addListener(transferListener)
+        if (compiling) {
+            handler.removeCallbacks(compileProgressPoll)
+            handler.post(compileProgressPoll)
+        }
     }
 
     override fun onStop() {
         super.onStop()
         PrimedGunTransfer.removeListener(transferListener)
+        handler.removeCallbacks(compileProgressPoll)
     }
 
     override fun onResume() {
@@ -313,6 +345,8 @@ class LauncherActivity : AppCompatActivity() {
             }
             report.delete()
         }
+        File(QuestStorage.userFolder(this), COMPILE_PROGRESS_FILE).delete()
+        shaderCompileProgress = null
         val compileResult = File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE)
         if (compileResult.isFile) {
             runCatching { compileResult.readText().trim() }.getOrNull()?.let(::compileReport)?.let { messages += it }
@@ -366,20 +400,23 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun runningStatus(): String =
-        getString(if (compiling) R.string.primedgun_shader_compile_running else R.string.primedgun_running_locked)
+        if (compiling) shaderCompileStatus() else getString(R.string.primedgun_running_locked)
 
     // --- Compile Shaders ------------------------------------------------------------------
 
     /**
-     * Compile Shaders: the game builds every shader of its list for this headset now, in a 2D
-     * panel (CompileShadersActivity, in the game's process: Play and the settings wait for it,
-     * Stop ends it), so its next start loads them instead of building them. onGameGone reports
-     * the result the game leaves in the user folder.
+     * Compile Shaders: the game builds every shader of its list for this headset now, behind this
+     * panel (CompileShadersActivity: see-through, in the game's process, so Play and the settings
+     * wait for it and Stop ends it), so its next start loads them instead of building them. The
+     * Setup tab's status line shows its count ([shaderCompileProgress]); onGameGone reports the
+     * result the game leaves in the user folder.
      */
     fun compileShaders() {
         if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return
         if (!saveSettings(showResult = false)) return
         File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE).delete()
+        File(QuestStorage.userFolder(this), COMPILE_PROGRESS_FILE).delete()
+        shaderCompileProgress = null
         QuestStorage.clearLastError(this)
         try {
             startActivity(Intent(this, CompileShadersActivity::class.java))
@@ -397,10 +434,23 @@ class LauncherActivity : AppCompatActivity() {
         updateFooter()
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, POLL_MS)
+        handler.removeCallbacks(compileProgressPoll)
+        handler.postDelayed(compileProgressPoll, COMPILE_PROGRESS_MS)
+    }
+
+    // "<built> <total>" from the game (platform/main.cpp RunShaderCompileOnly), or null.
+    private fun readShaderCompileProgress(): Pair<Int, Int>? {
+        val parts = runCatching { File(QuestStorage.userFolder(this), COMPILE_PROGRESS_FILE).readText() }
+            .getOrNull()?.trim()?.split(' ') ?: return null
+        val built = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val total = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return if (total > 0) built to total else null
     }
 
     /** The Setup tab's line beside Compile Shaders. */
-    fun shaderCompileStatus(): String = getString(
+    fun shaderCompileStatus(): String = shaderCompileProgress?.takeIf { compiling && gameRunning }?.let {
+        getString(R.string.primedgun_shader_compile_progress, it.first, it.second)
+    } ?: getString(
         when {
             compiling && gameRunning -> R.string.primedgun_shader_compile_running
             getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).getString(COMPILE_SIGNATURE, null) ==

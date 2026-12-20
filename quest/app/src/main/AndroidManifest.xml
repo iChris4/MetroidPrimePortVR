@@ -91,9 +91,10 @@
                 android:minWidth="760dp" android:minHeight="520dp" />
         </activity>
 
-        <!-- The launcher's Compile Shaders: the game builds its shaders in a 2D panel, then
-             ends. In the game's process, so Play and the settings wait for it, and the
-             launcher's Stop ends it as it ends the game. -->
+        <!-- The launcher's Compile Shaders: the game builds its shaders, then ends, in a
+             see-through window over the launcher (in its task), which shows the count. In the
+             game's process, so Play and the settings wait for it, and the launcher's Stop ends
+             it as it ends the game. -->
         <activity
             android:name=".CompileShadersActivity"
             android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
@@ -102,10 +103,7 @@
             android:launchMode="singleTask"
             android:process=":game"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.PrimedGun.Vr">
-            <layout android:defaultWidth="720dp" android:defaultHeight="400dp"
-                android:minWidth="480dp" android:minHeight="300dp" />
-        </activity>
+            android:theme="@style/Theme.PrimedGun.Compile" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

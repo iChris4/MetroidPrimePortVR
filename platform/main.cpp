@@ -825,40 +825,44 @@ bool CompileShadersRequested(int argc, char** argv) {
     return port::EnvFlag("MP_COMPILE_SHADERS", false);
 }
 
-// The Quest's compile panel (a 2D activity) shows the progress; on the desktop the window stays
-// hidden and the launcher shows it from stdout.
-void DrawShaderCompileProgress(uint32_t built, uint32_t total) {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x * 0.7f, 0.f), ImGuiCond_Always);
-    if (ImGui::Begin("##compile-shaders", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
-        ImGui::TextUnformatted("Compiling shaders");
-        ImGui::Text("%u / %u", built, total);
-        ImGui::ProgressBar(total != 0 ? static_cast<float>(built) / static_cast<float>(total) : 0.f,
-                           ImVec2(-1.f, 0.f), "");
-        ImGui::TextWrapped("The game's next start will not wait for them. This closes when it is done.");
-    }
-    ImGui::End();
-}
-
 // Waits for the startup compile aurora_initialize queued, printing its progress on stdout for the
 // PC launcher: "compile-shaders: progress <built> <total>", then "compile-shaders: done <built>
 // <seconds> <cached> <compiled>" (Dawn cache hits and misses). The last line also goes to
-// <user folder>/shader-compile-result.txt, which the Quest launcher reads. Returns the exit code.
-int RunShaderCompileOnly(bool draw) {
+// <user folder>/shader-compile-result.txt, which the Quest launcher reads. On Android the progress
+// also goes to <user folder>/shader-compile-progress.txt ("<built> <total>", replaced whole each
+// time, removed at the end): the Quest launcher shows it in front of the compile's see-through
+// window (CompileShadersActivity), which draws nothing. Returns the exit code.
+int RunShaderCompileOnly() {
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
     const std::string resultPath =
         PortPaths::UserFolder().empty() ? std::string() : PortPaths::UserFolder() + "shader-compile-result.txt";
+#if defined(__ANDROID__)
+    const std::string progressPath =
+        PortPaths::UserFolder().empty() ? std::string() : PortPaths::UserFolder() + "shader-compile-progress.txt";
+#else
+    const std::string progressPath;
+#endif
     const auto finish = [&](int code, const std::string& line) {
         std::printf("compile-shaders: %s\n", line.c_str());
         std::fflush(stdout);
         if (!resultPath.empty()) {
             std::ofstream(resultPath, std::ios::trunc) << line << '\n';
         }
+        if (!progressPath.empty()) {
+            std::remove(progressPath.c_str());
+        }
         return code;
+    };
+    const auto showProgress = [&](uint32_t built, uint32_t total) {
+        std::printf("compile-shaders: progress %u %u\n", built, total);
+        std::fflush(stdout);
+        if (!progressPath.empty()) {
+            // Renamed into place, so the launcher never reads half a line.
+            const std::string part = progressPath + ".part";
+            std::ofstream(part, std::ios::trunc) << built << ' ' << total << '\n';
+            std::rename(part.c_str(), progressPath.c_str());
+        }
     };
     const AuroraStats* stats = aurora_get_stats();
     if (stats == nullptr || aurora_get_backend() == BACKEND_NULL) {
@@ -878,19 +882,14 @@ int RunShaderCompileOnly(bool draw) {
         const uint32_t built = stats->createdPipelines;
         const auto now = Clock::now();
         if (built != printed && (queued == 0 || now - lastPrint >= std::chrono::milliseconds(200))) {
-            std::printf("compile-shaders: progress %u %u\n", built, built + queued);
-            std::fflush(stdout);
+            showProgress(built, built + queued);
             printed = built;
             lastPrint = now;
         }
         if (queued == 0) {
             break;
         }
-        if (draw && aurora_begin_frame()) {
-            DrawShaderCompileProgress(built, built + queued);
-            aurora_end_frame();
-        }
-        SDL_Delay(draw ? 16 : 50);
+        SDL_Delay(50);
     }
     uint64_t hits = 0;
     uint64_t misses = 0;
@@ -1654,11 +1653,7 @@ int main(int argc, char** argv) {
     PortPrompts::Initialize(textures);
 
     if (compileOnly) {
-#if defined(__ANDROID__)
-        const int result = RunShaderCompileOnly(true);
-#else
-        const int result = RunShaderCompileOnly(false);
-#endif
+        const int result = RunShaderCompileOnly();
         PortVr::OpenXRShutdownBeforeAurora();
         aurora_shutdown();
         return result;
