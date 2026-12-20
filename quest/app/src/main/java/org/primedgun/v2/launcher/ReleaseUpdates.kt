@@ -117,7 +117,6 @@ internal object ReleaseUpdates {
     /**
      * Downloads [url] to [file] over HTTPS, checking its [size] and SHA-256 [expected] as it comes;
      * on any failure the file is deleted. [progress] gets (bytes so far, size) at each percent.
-     * Also used for the precompiled shader packs ([ShaderPacks]).
      */
     suspend fun downloadVerified(url: String, size: Long, expected: String, file: File,
                                  tooLarge: String, failed: String, progress: (Long, Long) -> Unit) {

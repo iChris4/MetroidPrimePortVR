@@ -1,3 +1,27 @@
+## 2026-12-20: the Quest launcher no longer downloads shader packs
+
+Compile Shaders (2026-12-19, late) builds the whole list on any headset in
+about two minutes. A pack saved that once per install, on a Quest 3 only, and
+cost a capture on the headset for every release, a public manifest, and the
+download, check and unpack code in the launcher. It matched only the exact
+APK, the GPU driver and default settings (foveation off), and a Horizon OS
+driver update made it useless without a word. The player asked whether the
+download was still needed; it is gone:
+
+- Removed: `ShaderPacks.kt`, `ShaderPackController.kt` and their test, the
+  setup tab's switch, status line and progress bar, the questions before Play
+  and Compile Shaders while a download ran, their strings, and XZ for Java.
+- The setup tab's section is "Shaders" and holds Compile Shaders.
+- `ShaderCacheTools.forgetPackDownload` deletes what the download left (its
+  state file, an unfinished download, its preferences) when the launcher
+  starts. No Prime 1 release shipped the download; Echoes v1.0.0-beta.4 did.
+- Kept: the game's import of `dawn_cache_import.db`, the launcher's scripted
+  cache actions (export, clear, import, backup, restore, compile), and
+  `tools/shader_pack.py` (capture, verify, pack, info) to measure what a pack
+  saves. It no longer writes manifest entries; `--url` is gone.
+- `iChris4/PrimedGun-ShaderCache` is left as it is: Echoes beta.4's launcher
+  still reads its manifest.
+
 ## 2026-12-20: the player's run with the boss list
 
 The APK with the 8948-row list (boss steps merged) on the Quest 3, about 20

@@ -8,18 +8,18 @@ on a fresh install finds its pipelines compiled instead of building them for min
 hold its own build, the GPU, the driver version and the toggles: a pack only helps the app build
 and driver that recorded it, and its other rows are pruned after the startup compile.
 
-The Quest launcher downloads the pack that matches its app version and GPU identity from the
-PrimedGun-ShaderCache repository (launcher/ShaderPacks.kt). Making one for a release, with the
-released APK installed on a Quest 3 (headset on the desk, awake, on its charger):
+No pack ships. The Quest launcher downloaded one until 2026-12-20, when Compile Shaders in both
+launchers made it unnecessary (docs/RELEASING.md). A pack still measures what precompiled shaders
+save at a first start, and tests the game's import. With an APK installed on a Quest 3 (headset on
+the desk, awake, on its charger):
 
-    python tools/shader_pack.py capture --out packs/          # writes the pack and its manifest entry
+    python tools/shader_pack.py capture --out packs/          # records a pack
     python tools/shader_pack.py verify packs/prime1-...db.xz --cold   # cold start against pack start
 
 Each pack is written twice: the database (<game>-<version code>-<gpu>.db) and the same compressed
-with xz (.db.xz), which is the release asset the manifest names. The rows are zstd-compressed one by
-one already, but what one pipeline's binary shares with the next only a whole-file compressor sees:
-xz -9 (64 MiB dictionary) takes a pack to less than half. The launcher checks the download, unpacks
-it and checks the database too (unpacked_size, unpacked_sha256).
+with xz (.db.xz), to keep. The rows are zstd-compressed one by one already, but what one pipeline's
+binary shares with the next only a whole-file compressor sees: xz -9 (64 MiB dictionary) takes a
+pack to less than half.
 
 The same file serves both games (--game prime1|echoes; the default is this repository's game).
 capture and verify never touch the player's settings, saves or logs: the game runs on a scratch
@@ -37,7 +37,6 @@ Any other dawn_cache.db (a PC run, a pulled export) becomes a pack with:
 import argparse
 import datetime
 import hashlib
-import json
 import lzma
 import os
 import re
@@ -52,9 +51,8 @@ from pathlib import Path
 # extern/aurora/lib/webgpu/gpu_cache.cpp CACHE_SCHEMA: the game refuses a pack of another one.
 CACHE_SCHEMA = 4
 PACK_FORMAT = 1
-# The release asset's compression (launcher/ShaderPacks.kt unpacks it with XZ for Java). Preset 9's
-# 64 MiB dictionary is what makes the gain, and about what unpacking takes (ShaderPacks.kt allows
-# 100 MiB): preset 6 (8 MiB) leaves Prime 1's pack at 43 MiB instead of 30.
+# The kept pack's compression. Preset 9's 64 MiB dictionary is what makes the gain: preset 6
+# (8 MiB) leaves Prime 1's pack at 43 MiB instead of 30.
 XZ_PRESET = 9
 
 
@@ -168,7 +166,7 @@ def pack_info(path):
 
 
 def compress(path):
-    """Writes <pack>.xz beside the pack: the file the launcher downloads. Returns its path."""
+    """Writes <pack>.xz beside the pack. Returns its path."""
     out = Path(str(path) + ".xz")
     with open(path, "rb") as source, lzma.open(out, "wb", preset=XZ_PRESET) as target:
         shutil.copyfileobj(source, target, 1 << 20)
@@ -186,27 +184,6 @@ def unpacked(path, workdir):
     return out
 
 
-def manifest_entry(path, info, url, packed=None):
-    """The manifest.json entry of PrimedGun-ShaderCache for this pack (launcher/ShaderPacks.kt):
-    for its .xz (`packed`, the file `url` names) when there is one."""
-    asset = Path(packed or path)
-    entry = {
-        "game": info.get("game", ""),
-        "version_code": int(info["version_code"]) if info.get("version_code", "").isdigit() else 0,
-        "app_version": info.get("app_version", ""),
-        "gpu": info.get("gpu", ""),
-        "gpu_label": info.get("gpu_label", ""),
-        "url": url or "",
-        "size": asset.stat().st_size,
-        "sha256": sha256_of(asset),
-    }
-    if packed:
-        entry.update({"compression": "xz", "unpacked_size": Path(path).stat().st_size,
-                      "unpacked_sha256": sha256_of(path)})
-    entry["rows"] = int(info.get("rows", "0"))
-    return entry
-
-
 def cmd_pack(args):
     info = read_identity(args.identity)
     for key in ("game", "version_code", "app_version"):
@@ -218,8 +195,6 @@ def cmd_pack(args):
     packed = compress(args.out)
     print(f"{args.out}: {rows} entries, {stored / 1048576:.1f} MiB of blobs, file {size / 1048576:.1f} MiB, "
           f"{packed.name} {packed.stat().st_size / 1048576:.1f} MiB")
-    _, _, written = pack_info(args.out)
-    print(json.dumps(manifest_entry(args.out, written, args.url, packed), indent=2))
 
 
 def cmd_info(args):
@@ -562,19 +537,13 @@ def cmd_capture(args):
         packed = compress(target)
         print(f"{target}: {rows} entries, {stored / 1048576:.1f} MiB of blobs, file {size / 1048576:.1f} MiB, "
               f"{packed.name} {packed.stat().st_size / 1048576:.1f} MiB")
-        url = args.url or (f"https://github.com/iChris4/PrimedGun-ShaderCache/releases/download/"
-                           f"{info['game']}-v{info['app_version']}/{packed.name}")
-        _, _, written = pack_info(target)
-        entry = manifest_entry(target, written, url, packed)
-        Path(str(target) + ".json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps(entry, indent=2))
 
     with_player_caches_kept(quest, body)
 
 
 def cmd_verify(args):
     with tempfile.TemporaryDirectory() as workdir:
-        args.pack = str(unpacked(args.pack, workdir))  # the release asset (.xz) or the database
+        args.pack = str(unpacked(args.pack, workdir))  # the .xz or the database
         return verify(args)
 
 
@@ -641,12 +610,11 @@ def main(argv=None):
     capture = sub.add_parser("capture", help="record a pack on the connected Quest")
     quest_options(capture)
     capture.add_argument("--out", default="packs", help="folder (or .db file) for the pack")
-    capture.add_argument("--url", help="release asset URL for the manifest entry")
     capture.set_defaults(func=cmd_capture)
 
     verify = sub.add_parser("verify", help="start the game with a pack on the connected Quest")
     quest_options(verify)
-    verify.add_argument("pack", help="the pack (.db) or its release asset (.db.xz)")
+    verify.add_argument("pack", help="the pack (.db) or its .db.xz")
     verify.add_argument("--cold", action="store_true", help="also measure a start without the pack")
     verify.set_defaults(func=cmd_verify)
 
@@ -662,11 +630,10 @@ def main(argv=None):
     pack.add_argument("--game", choices=sorted(GAMES), help="overrides identity.txt")
     pack.add_argument("--version-code", dest="version_code", type=int, help="overrides identity.txt")
     pack.add_argument("--app-version", dest="app_version", help="overrides identity.txt")
-    pack.add_argument("--url", help="release asset URL for the manifest entry")
     pack.set_defaults(func=cmd_pack)
 
     info = sub.add_parser("info", help="print what a pack holds")
-    info.add_argument("pack", help="the pack (.db) or its release asset (.db.xz)")
+    info.add_argument("pack", help="the pack (.db) or its .db.xz")
     info.set_defaults(func=cmd_info)
 
     args = parser.parse_args(argv)

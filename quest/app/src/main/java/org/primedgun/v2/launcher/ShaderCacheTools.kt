@@ -23,12 +23,12 @@ import org.primedgun.v2.QuestStorage
  *  - export: both caches, an identity.txt naming the app build and the GPU driver, then a
  *    `done` marker, into `<user folder>/shader-cache-export/`. Testers send that folder to
  *    complete the shipped shader list; tools/shader_pack.py turns it into a pack.
- *  - clear: deletes both caches and the pack state, for a cold start.
+ *  - clear: deletes both caches, for a cold start.
  *  - import: moves `<user folder>/shader-cache-import.db` to the cache folder as
  *    dawn_cache_import.db, which the game merges at its next start
- *    (extern/aurora/lib/webgpu/gpu_cache.cpp, import_pack): a pack checked before it is
- *    published.
- *  - backup / restore: the caches and the pack state to `<user folder>/shader-cache-backup/`
+ *    (extern/aurora/lib/webgpu/gpu_cache.cpp, import_pack): how tools/shader_pack.py
+ *    verify measures a start from a recorded pack.
+ *  - backup / restore: the caches to `<user folder>/shader-cache-backup/`
  *    and back (restore replaces the current ones, then deletes the backup), so a script that
  *    clears the caches to measure a cold start leaves the player's own caches as they were.
  *
@@ -41,14 +41,11 @@ object ShaderCacheTools {
     /** Intent extra on [LauncherActivity]: export, clear or import. */
     const val EXTRA_ACTION = "primedgun_shader_cache"
 
-    /** The manifest's name for this game (tools/shader_pack.py, [ShaderPacks]). */
+    /** This game's name in identity.txt (tools/shader_pack.py). */
     const val GAME = "prime1"
 
     /** Merged by the game at its next start, then deleted. */
     const val IMPORT_FILE = "dawn_cache_import.db"
-
-    /** What the launcher knows of the precompiled pack ([ShaderPackController]). */
-    const val PACK_STATE_FILE = "shader_pack_state.json"
 
     private const val TAG = "PrimedGunShaderCache"
     private val CACHES = listOf("pipeline_cache.db", "dawn_cache.db")
@@ -68,6 +65,17 @@ object ShaderCacheTools {
 
     /** One line, "<action> ok" or "<action> error: <why>", written after each scripted action. */
     fun resultFile(context: Context): File = File(QuestStorage.userFolder(context), "shader-cache-result.txt")
+
+    /**
+     * Deletes what the retired pack download (shipped in PrimedGun Echoes v1.0.0-beta.4) left
+     * behind: its state file, an unfinished download and its preferences. Players now compile
+     * the shaders with Compile Shaders, or the game does it at its first start.
+     */
+    fun forgetPackDownload(context: Context) {
+        File(cacheFolder(context), "shader_pack_state.json").delete()
+        File(cacheFolder(context), "$IMPORT_FILE.part.xz").delete()
+        context.deleteSharedPreferences("shader_packs")
+    }
 
     /**
      * {hash, label, detail} of the GPU driver, or an empty array; asked once per launcher
@@ -161,14 +169,13 @@ object ShaderCacheTools {
             }
         }
         File(folder, "$IMPORT_FILE.part").delete()
-        File(folder, PACK_STATE_FILE).delete()
         val left = CACHES.filter { File(folder, it).exists() }
         return if (left.isEmpty()) null else "could not delete ${left.joinToString()}"
     }
 
-    // The caches with their -wal, and the pack state: what a cold-start measurement takes away.
+    // The caches with their -wal: what a cold-start measurement takes away.
     private fun ownFiles(): List<String> =
-        CACHES.flatMap { listOf(it, "$it-wal") } + PACK_STATE_FILE
+        CACHES.flatMap { listOf(it, "$it-wal") }
 
     private fun backup(context: Context): String? {
         val out = backupFolder(context)
@@ -190,7 +197,6 @@ object ShaderCacheTools {
         for (name in CACHES + IMPORT_FILE) {
             for (suffix in listOf("") + SQLITE_SIDE_FILES) File(folder, name + suffix).delete()
         }
-        File(folder, PACK_STATE_FILE).delete()
         for (name in ownFiles()) {
             val source = File(from, name)
             if (source.isFile) source.copyTo(File(folder, name), overwrite = true)

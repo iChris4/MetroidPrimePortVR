@@ -23,8 +23,6 @@ import org.primedgun.v2.QuestStorage
 import org.primedgun.v2.R
 import org.primedgun.v2.databinding.FragmentPrimedgunSetupBinding
 
-private const val MEGABYTE = 1024L * 1024
-
 /**
  * The Setup tab: the game disc, Play / Stop, and the old-save transfer.
  *
@@ -52,7 +50,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
         if (isResumed) onCopyState(state) else if (binding != null) refresh()
     }
     private val transferListener: (PrimedGunTransfer.Outcome) -> Unit = { onTransferOutcome() }
-    private val shaderPackListener: (ShaderPackController.State) -> Unit = { showShaderPack(it) }
 
     private val requestGameFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) onGamePicked(uri)
@@ -87,10 +84,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
         b.setupStop.setOnClickListener { launcher?.stop() }
         b.setupGameOptions.setOnClickListener { showGameOptions() }
         b.setupTransferOldSave.setOnClickListener { confirmTransfer() }
-        b.setupShaderPackSwitch.setOnCheckedChangeListener { _, on ->
-            ShaderPackController.setEnabled(requireContext(), on, launcher?.gameRunning ?: false)
-        }
-        b.setupShaderPackAction.setOnClickListener { onShaderPackAction() }
         b.setupShaderCompile.setOnClickListener { launcher?.compileShaders() }
     }
 
@@ -98,7 +91,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
         super.onStart()
         DiscCopy.addListener(copyListener)
         PrimedGunTransfer.addListener(transferListener)
-        ShaderPackController.addListener(shaderPackListener)
         refresh()
     }
 
@@ -115,7 +107,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
         super.onStop()
         DiscCopy.removeListener(copyListener)
         PrimedGunTransfer.removeListener(transferListener)
-        ShaderPackController.removeListener(shaderPackListener)
     }
 
     override fun onDestroyView() {
@@ -148,7 +139,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
         b.setupCopyProgress.isVisible = copying
 
         b.setupTransferPending.isVisible = PrimedGunTransfer.cardPending(context)
-        showShaderPack(ShaderPackController.state)
         b.setupShaderCompile.isEnabled = !running && !busy
         b.setupShaderCompileStatus.text = launcher?.shaderCompileStatus().orEmpty()
 
@@ -181,60 +171,6 @@ class PrimedGunSetupFragment : Fragment(), PrimedGunRefreshable {
                 palDiscName = if (pal) name else null
                 current.setupSelectedGame.text = selectedGameText(name, pal)
             }
-        }
-    }
-
-    // ---------- Precompiled shaders ----------
-
-    private fun showShaderPack(state: ShaderPackController.State) {
-        val b = binding ?: return
-        val context = context ?: return
-        val enabled = ShaderPackController.enabled(context)
-        val running = launcher?.gameRunning ?: false
-        if (b.setupShaderPackSwitch.isChecked != enabled) b.setupShaderPackSwitch.isChecked = enabled
-        b.setupShaderPackSwitch.isEnabled = !running
-        var action: Int? = null
-        var percent: Int? = null
-        val text = when {
-            !enabled || state is ShaderPackController.State.Off -> getString(R.string.primedgun_shader_pack_off)
-            state is ShaderPackController.State.Downloading -> {
-                action = R.string.primedgun_shader_pack_skip
-                percent = if (state.total > 0) (state.done * 100 / state.total).toInt() else 0
-                getString(R.string.primedgun_shader_pack_downloading, (state.done / MEGABYTE).toInt(),
-                    ((state.total + MEGABYTE - 1) / MEGABYTE).toInt())
-            }
-            state is ShaderPackController.State.Installed ->
-                getString(R.string.primedgun_shader_pack_installed, state.label)
-            state is ShaderPackController.State.Declined -> {
-                action = R.string.primedgun_shader_pack_download
-                getString(R.string.primedgun_shader_pack_declined)
-            }
-            state is ShaderPackController.State.Failed -> {
-                action = R.string.primedgun_shader_pack_retry
-                getString(R.string.primedgun_shader_pack_failed, state.message)
-            }
-            state is ShaderPackController.State.NoPack -> {
-                action = R.string.primedgun_shader_pack_retry
-                getString(R.string.primedgun_shader_pack_none)
-            }
-            state is ShaderPackController.State.CustomDriver -> getString(R.string.primedgun_shader_pack_custom_driver)
-            else -> getString(R.string.primedgun_shader_pack_checking)
-        }
-        b.setupShaderPackStatus.text = text
-        b.setupShaderPackAction.isVisible = action != null
-        if (action != null) b.setupShaderPackAction.setText(action)
-        // Skip stays usable while the game runs; a new download waits for it to close.
-        b.setupShaderPackAction.isEnabled = !running || state is ShaderPackController.State.Downloading
-        b.setupShaderPackProgress.isVisible = percent != null
-        percent?.let { b.setupShaderPackProgress.progress = it }
-    }
-
-    private fun onShaderPackAction() {
-        val context = requireContext()
-        if (ShaderPackController.state is ShaderPackController.State.Downloading) {
-            ShaderPackController.skip(context)
-        } else {
-            ShaderPackController.check(context, launcher?.gameRunning ?: false, userAsked = true)
         }
     }
 

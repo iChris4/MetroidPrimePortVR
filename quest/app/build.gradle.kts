@@ -328,6 +328,4 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("com.google.android.material:material:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // XZ for Java (0BSD): the launcher unpacks the xz-compressed shader packs (ShaderPacks.kt).
-    implementation("org.tukaani:xz:1.10")
 }

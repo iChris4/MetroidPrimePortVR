@@ -152,16 +152,6 @@ class LauncherActivity : AppCompatActivity() {
     private var exitGrace = 0
     private var forceStopOffered = false
 
-    // Play was pressed during the shader pack's download and the player chose to wait.
-    private var playAfterShaderPack = false
-    private val shaderPackListener: (ShaderPackController.State) -> Unit = { state ->
-        if (playAfterShaderPack && state !is ShaderPackController.State.Downloading &&
-            state !is ShaderPackController.State.Checking) {
-            playAfterShaderPack = false
-            if (panelResumed) play()
-        }
-    }
-
     private val poll = object : Runnable {
         override fun run() {
             updateRunning()
@@ -186,6 +176,7 @@ class LauncherActivity : AppCompatActivity() {
 
         val settingsReadable = ensureInitialized(this)
         DiscCopy.discardStalePartial(this)
+        ShaderCacheTools.forgetPackDownload(this)
 
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -219,14 +210,11 @@ class LauncherActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         PrimedGunTransfer.addListener(transferListener)
-        ShaderPackController.addListener(shaderPackListener)
     }
 
     override fun onStop() {
         super.onStop()
         PrimedGunTransfer.removeListener(transferListener)
-        ShaderPackController.removeListener(shaderPackListener)
-        playAfterShaderPack = false
     }
 
     override fun onResume() {
@@ -249,8 +237,6 @@ class LauncherActivity : AppCompatActivity() {
         // A game that is just ending still has its process for a moment.
         exitGrace = EXIT_GRACE_POLLS
         handler.postDelayed(poll, POLL_MS)
-        // This version's precompiled shaders, once, while the game is closed.
-        ShaderPackController.check(this, gameRunning)
     }
 
     override fun onPause() {
@@ -360,11 +346,6 @@ class LauncherActivity : AppCompatActivity() {
             return
         }
         if (!saveSettings(showResult = false)) return
-        // The game merges the pack as it starts: one still downloading would come too late.
-        (ShaderPackController.state as? ShaderPackController.State.Downloading)?.let {
-            askWaitForShaderPack(it)
-            return
-        }
         reapplyCannonPack()
         QuestStorage.clearLastError(this)
         compiling = false
@@ -398,11 +379,6 @@ class LauncherActivity : AppCompatActivity() {
     fun compileShaders() {
         if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return
         if (!saveSettings(showResult = false)) return
-        // The game merges the pack as it starts: compiling before it is in builds what it brings.
-        if (ShaderPackController.state is ShaderPackController.State.Downloading) {
-            showMessage(R.string.primedgun_shader_compile, getString(R.string.primedgun_shader_compile_wait_pack))
-            return
-        }
         File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE).delete()
         QuestStorage.clearLastError(this)
         try {
@@ -477,24 +453,6 @@ class LauncherActivity : AppCompatActivity() {
             "failed" -> getString(R.string.primedgun_shader_compile_failed, line.removePrefix("failed").trim())
             else -> null
         }
-    }
-
-    private fun askWaitForShaderPack(state: ShaderPackController.State.Downloading) {
-        val megabyte = 1024L * 1024
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.primedgun_section_shaders)
-            .setMessage(getString(R.string.primedgun_shader_pack_wait_message, (state.done / megabyte).toInt(),
-                ((state.total + megabyte - 1) / megabyte).toInt()))
-            .setPositiveButton(R.string.primedgun_shader_pack_play_now) { _, _ ->
-                ShaderPackController.skip(this)
-                play()
-            }
-            .setNegativeButton(R.string.primedgun_shader_pack_wait) { _, _ ->
-                // The listener starts the game once the download ends, whichever way it ends.
-                playAfterShaderPack = true
-                if (!ShaderPackController.downloading) shaderPackListener(ShaderPackController.state)
-            }
-            .show()
     }
 
     // A slot whose files went missing (the user texture folder emptied over USB) is
@@ -630,7 +588,6 @@ class LauncherActivity : AppCompatActivity() {
         val action = intent?.getStringExtra(ShaderCacheTools.EXTRA_ACTION) ?: return
         intent.removeExtra(ShaderCacheTools.EXTRA_ACTION)
         val context = applicationContext
-        ShaderPackController.holdForScript(context)
         if (gamePid() != null) {
             ShaderCacheTools.report(context, action, "the game is running")
             Toast.makeText(this, getString(R.string.primedgun_shader_cache_game_running), Toast.LENGTH_LONG).show()

@@ -21,8 +21,8 @@ object LauncherNative {
     @JvmStatic external fun buildRevision(): String
 
     /**
-     * {hash, label, detail} of the GPU driver, which a precompiled shader pack must match
-     * ([ShaderPacks]), or an empty array when Vulkan could not be asked. Creates a Vulkan
+     * {hash, label, detail} of the GPU driver, for the shader cache export's identity.txt
+     * ([ShaderCacheTools]), or an empty array when Vulkan could not be asked. Creates a Vulkan
      * instance: not on the UI thread.
      */
     @JvmStatic external fun gpuIdentity(): Array<String>
