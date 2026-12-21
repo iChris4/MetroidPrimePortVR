@@ -842,6 +842,13 @@
   logo with the compile progress until it is done, so play starts without shader
   stutter. A or Start plays at once. A warm start never waits. `MP_SHADER_HOLD=0`
   or `=1` overrides it for one run.
+  The launchers (PC and Quest) start that compile by themselves (Compile Shaders)
+  when they open with a playable game selected and the shaders are not compiled
+  for this version and these settings, so a new install waits in the launcher
+  instead of on the first logo. Play waits for it, and Stop or Cancel ends it
+  until the launcher is opened again. A start that finished its own compile counts
+  too: the game leaves `shaders-ready.txt` in the user folder, which the launcher
+  reads and deletes.
 - HUD scale (Video > Display and pause Options > Display, persisted as `hud_scale`,
   50-100 percent, default 100): shrinks the combat HUD, radar, beam and visor
   menus and the minimap toward the screen centre, each frame as a whole so the

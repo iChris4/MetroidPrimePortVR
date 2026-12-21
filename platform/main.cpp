@@ -15,6 +15,7 @@
 #include <dolphin/dvd.h>
 
 #include "port_env.h"
+#include "port_shaders_ready.h"
 #include "port_strings.h"
 #include "port_embedded.h"
 #include "port_crash.h"
@@ -1665,6 +1666,11 @@ int main(int argc, char** argv) {
         PortVr::OpenXRShutdownBeforeAurora();
         aurora_shutdown();
         return result;
+    }
+    // PrimedGun: once this start's own compile of the list is done, the launchers count the
+    // shaders as compiled (port_shaders_ready.h; PortDebug::DrawUI ticks it).
+    if (!PortPaths::UserFolder().empty()) {
+        PortShadersReady::SetMarkerPath(PortPaths::UserFolder() + PortShadersReady::kFileName);
     }
 
     // Standalone desktop F1 settings: no disc, game state, or headset session.

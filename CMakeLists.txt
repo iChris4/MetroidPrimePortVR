@@ -1653,6 +1653,7 @@ if(MP_BUILD_TESTS)
         INCLUDES platform/include)
     mp_port_test(port_env_tests SOURCES tests/port_env.cpp INCLUDES platform/include)
     mp_port_test(port_shader_hold_tests SOURCES tests/port_shader_hold.cpp INCLUDES platform/include)
+    mp_port_test(port_shaders_ready_tests SOURCES tests/port_shaders_ready.cpp INCLUDES platform/include)
     mp_port_test(port_bytes_hash_tests SOURCES tests/port_bytes_hash.cpp INCLUDES platform/include)
     mp_port_test(port_air_mover_contact_tests
         SOURCES tests/port_air_mover_contact.cpp

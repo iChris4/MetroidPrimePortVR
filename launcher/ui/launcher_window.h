@@ -58,7 +58,10 @@ private:
   void TransferOldSave();
 
   void Play(bool optionsOnly = false);
-  void CompileShaders();
+  void CompileShaders(bool automatic = false);
+  void MaybeAutoCompile();
+  bool ShadersCompiled() const;
+  void NoteShadersReady();
   void UpdateCompileStatus();
   void OpenPortOptions();
   void Stop();
@@ -91,6 +94,8 @@ private:
   bool m_stopRequested = false;
   bool m_forceStopOffered = false;
   bool m_closeAfterStop = false;
+  // This run of the launcher has started its automatic Compile Shaders (MaybeAutoCompile).
+  bool m_autoCompileTried = false;
 
   QFileSystemWatcher* m_watcher = nullptr;
   std::string m_lastSettingsText; // most recently loaded or saved contents, for duplicate notifications

@@ -32,7 +32,8 @@ constexpr int kStopGraceMs = 5000;
 
 class ShaderCompileDialog final : public QDialog {
 public:
-  ShaderCompileDialog(QWidget* parent, const LauncherPaths& paths) : QDialog(parent), m_paths(paths) {
+  ShaderCompileDialog(QWidget* parent, const LauncherPaths& paths, bool automatic)
+      : QDialog(parent), m_paths(paths), m_automatic(automatic) {
     setWindowTitle(tr("Compile Shaders"));
     setModal(true);
     resize(460, 0);
@@ -43,8 +44,12 @@ public:
     m_progress = new QProgressBar;
     m_progress->setRange(0, 0);
     layout->addWidget(m_progress);
-    m_note = new QLabel(tr("The game's next start will load these shaders instead of waiting for them. "
-                           "Changing the graphics API, MSAA or the GPU needs another compile."));
+    m_note = new QLabel(automatic
+                            ? tr("The shaders are not compiled for this version and these settings yet, so the "
+                                 "launcher compiles them now: the game will then start without waiting for "
+                                 "them. Cancel to do it later; the game's next start compiles them first.")
+                            : tr("The game's next start will load these shaders instead of waiting for them. "
+                                 "Changing the graphics API, MSAA or the GPU needs another compile."));
     m_note->setWordWrap(true);
     m_note->setObjectName(QStringLiteral("PrimedGunMuted"));
     layout->addWidget(m_note);
@@ -163,6 +168,11 @@ private:
     }
     if (m_done && exitCode == 0 && status == QProcess::NormalExit) {
       m_finished = true;
+      if (m_automatic) {
+        // Nothing to read: the launcher's line beside Compile Shaders says they are compiled.
+        accept();
+        return;
+      }
       m_progress->setRange(0, 1);
       m_progress->setValue(1);
       m_status->setText(tr("Done. %1").arg(m_doneText));
@@ -201,6 +211,7 @@ private:
   }
 
   const LauncherPaths& m_paths;
+  const bool m_automatic;
   QLabel* m_status = nullptr;
   QLabel* m_note = nullptr;
   QProgressBar* m_progress = nullptr;
@@ -239,10 +250,14 @@ QString ShaderCompileSignature(const LauncherPaths& paths, const SettingsModel& 
       .arg(stored("original_experience"));
 }
 
-bool RunShaderCompile(QWidget* parent, const LauncherPaths& paths) {
-  ShaderCompileDialog dialog(parent, paths);
+bool RunShaderCompile(QWidget* parent, const LauncherPaths& paths, bool automatic) {
+  ShaderCompileDialog dialog(parent, paths, automatic);
   dialog.exec();
   return dialog.Finished();
+}
+
+QString ShadersReadyMarker(const LauncherPaths& paths) {
+  return QDir(paths.userFolder).filePath(QStringLiteral("shaders-ready.txt"));
 }
 
 } // namespace PrimedGunLauncher

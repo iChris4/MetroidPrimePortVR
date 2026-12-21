@@ -71,8 +71,8 @@ void BuildAboutTab(TabContext& ctx, QTabWidget* tabs) {
   layout->addWidget(Paragraph(Bullets({
       QObject::tr("Leave the game from its own menu, by closing its window, or with Stop on the "
                   "Setup tab. The game saves its settings and shader caches as it exits."),
-      QObject::tr("The first start after an update compiles shaders in the background; later starts "
-                  "are faster."),
+      QObject::tr("After an install or an update, the launcher compiles the shaders by itself once a "
+                  "game is selected (Play waits for it, Cancel stops it); later starts are faster."),
       QObject::tr("Your memory card is in USA/Card A (EUR/Card A for a PAL disc): Game Options > "
                   "Open Memory Card Folder shows it. The settings are in port_settings.ini in the "
                   "user folder shown above."),

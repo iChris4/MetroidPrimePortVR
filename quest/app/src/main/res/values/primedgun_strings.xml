@@ -82,7 +82,7 @@
     <!-- Compile Shaders (LauncherActivity.compileShaders) -->
     <string name="primedgun_section_shaders">Shaders</string>
     <string name="primedgun_shader_compile">Compile Shaders</string>
-    <string name="primedgun_shader_compile_needed">Build this headset\'s shaders now, so the game\'s next start does not wait for them.</string>
+    <string name="primedgun_shader_compile_needed">Not compiled for this version and these settings yet. The launcher compiles them by itself when it opens with a game selected; Compile Shaders does it now.</string>
     <string name="primedgun_shader_compile_current">Shaders are compiled for this version and these settings.</string>
     <string name="primedgun_shader_compile_progress">Compiling shaders: %1$d / %2$d. Play and the settings wait until it ends; Stop cancels it.</string>
     <string name="primedgun_shader_compile_running">Compiling shaders. Play and the settings wait until it ends; Stop cancels it.</string>
@@ -358,7 +358,7 @@
     <string name="primedgun_about_user_folder">User folder: %1$s</string>
     <string name="primedgun_about_license">The PrimedGun launcher is free software, licensed under the GNU GPL version 3 or later.</string>
     <string name="primedgun_section_useful_info">Useful Information</string>
-    <string name="primedgun_about_useful_info_text">• Leave the game with Quit in the Quest menu, or with Stop on the Setup tab. The game saves its settings as it exits.\n\n• The first start after an update compiles shaders in the background; later starts are faster.\n\n• Your memory card is in USA/Card A (EUR/Card A for a PAL disc) and your settings in port_settings.ini, in the user folder shown above.</string>
+    <string name="primedgun_about_useful_info_text">• Leave the game with Quit in the Quest menu, or with Stop on the Setup tab. The game saves its settings as it exits.\n\n• After an install or an update, the launcher compiles the shaders by itself once a game is selected (Play waits for it, Stop cancels it); later starts are faster.\n\n• Your memory card is in USA/Card A (EUR/Card A for a PAL disc) and your settings in port_settings.ini, in the user folder shown above.</string>
     <string name="primedgun_section_links">Links</string>
     <string name="primedgun_about_github">PrimedGun 2.0 — iChris4</string>
     <string name="primedgun_about_legacy_github">PrimedGun Legacy — Nobbie</string>

@@ -1,3 +1,47 @@
+## 2026-12-21: the launchers compile the shaders by themselves
+
+Asked by the player: a new install waited on the first logo (wait_for_shaders)
+unless Compile Shaders was tapped first. Now both launchers start Compile
+Shaders by themselves when they open with a playable game selected and the
+record of the last compile does not match this install and these settings (the
+record they kept already: on the Quest the APK's lastUpdateTime, MSAA,
+multiview, foveation, per-pixel lighting and original experience; on PC
+`shaders/compiled` in primedgun_launcher.ini: the exe's size and time, graphics
+API, MSAA, VR, per-pixel lighting, original experience). Play waits for it as
+for a tapped Compile Shaders; Stop (Quest) or Cancel (PC) ends it until the
+launcher is opened again. One that ends well says nothing (the PC dialog closes
+itself; the Quest line beside the button says the shaders are compiled); a
+failure gets its message.
+
+When: on the Quest when the panel resumes, when a disc copy or a transfer ends,
+and when the game process is seen gone (a panel back in front while the game
+was still exiting); on PC once the window shows and no other dialog is open
+(looked at again every 500 ms), and when a disc is picked. Never over a running
+game, a copy or a transfer, nor for an image the game's own check refuses.
+
+A played start counts as a compile: `platform/include/port_shaders_ready.h`
+writes `shaders-ready.txt` in the user folder the first time the startup
+pipeline queue, seen non-empty, drains (ticked from `PortDebug::DrawUI`). The
+launchers read it when the game ends and at their own start, record the shaders
+as compiled for the current settings, and delete it; Play and Compile Shaders
+delete an old one first. A start that quits before the drain, or one with lazy
+pipelines (no startup queue), writes nothing. Test `port_shaders_ready_tests`.
+
+PC, flat, each case in new scratch user and cache folders (MP_USER_PATH,
+MP_CACHE_PATH): a marker at the launcher's start is recorded and deleted with
+no compile; a selected disc and no record start the compile 1 s after the
+launcher, recorded after 17 s (2542 pipelines); the game alone writes the marker
+16 s after its start. Quest 3, the player's data, the new APK installed (and
+installed again to make the record stale): a marker at the launcher's start
+recorded, no compile; then the compile started by itself (4917 pipelines in
+9.8 s), the launcher stayed, no message; reopened, no compile.
+A game start on a scratch profile with its own empty cache wrote the marker
+139 s after its start ("ready 4909").
+
+`ctest -L port`: the same four failures (vr_menu, launcher, arm_ik,
+settings_index). The player's settings and logs were unchanged. Unverified in
+the headset by the player.
+
 ## 2026-12-21: the player's run with the eye-pass skip; list 9835 rows
 
 The player played 46 minutes: the Meta Ridley fight in Artifact Temple (its

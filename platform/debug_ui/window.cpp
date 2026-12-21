@@ -8,6 +8,7 @@
 #include "port_graphics_backend.h"
 #include "port_pointer.h"
 #include "port_paths.h"
+#include "port_shaders_ready.h"
 #include "port_config_reset.h"
 #include "port_importers.h"
 #include "port_discord.h"
@@ -436,6 +437,10 @@ void PollSettingsFile(bool now) {
 void DrawUI() {
   EnsureInitialized();
   PollSettingsFile(false);
+  // PrimedGun: the startup compile's end, for the launchers (port_shaders_ready.h).
+  if (const AuroraStats* stats = aurora_get_stats(); stats != nullptr) {
+    PortShadersReady::Tick(stats->queuedPipelines, stats->createdPipelines);
+  }
 #if !defined(__ANDROID__)
   // A launcher request opens (never toggles shut) the existing F1 panel.
   static Uint64 nextOptionsRequestPoll = 0;

@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -70,11 +71,16 @@ class LauncherActivity : AppCompatActivity() {
         private const val COMPILE_PROGRESS_MS = 250L
         private const val COMPILE_PREFS = "shader_compile"
         private const val COMPILE_SIGNATURE = "signature"
+        // A played start built the whole list (platform/include/port_shaders_ready.h).
+        private const val SHADERS_READY_FILE = "shaders-ready.txt"
+        private const val STATE_AUTO_COMPILE_TRIED = "auto_compile_tried"
 
-        // Compile Shaders started the game's process, and it has been seen running. Kept by
-        // the process, so a recreated panel still reports the compile.
+        // Compile Shaders started the game's process, and it has been seen running; and it
+        // started by itself (maybeAutoCompile). Kept by the process, so a recreated panel still
+        // reports the compile.
         private var compiling = false
         private var compileSeen = false
+        private var compileAutomatic = false
 
         private var initialized = false
 
@@ -146,11 +152,22 @@ class LauncherActivity : AppCompatActivity() {
     // Play was pressed and the game's process has not shown up yet.
     private var launching = false
 
+    // This opening of the panel has started its automatic Compile Shaders (or a script drives
+    // it): it does not start another until the panel is opened again.
+    private var autoCompileTried = false
+    private var autoCompileCheck: Job? = null
+
     // A transfer step took its settings: the footer and the visible tab show them,
     // whichever tab is open (the Setup tab shows the report).
     private val transferListener: (PrimedGunTransfer.Outcome) -> Unit = {
         refreshVisibleTab()
         updateFooter()
+        maybeAutoCompile()
+    }
+
+    // A copied disc is the selected game once its copy is done.
+    private val discCopyListener: (DiscCopy.State) -> Unit = { state ->
+        if (state is DiscCopy.State.Done) maybeAutoCompile()
     }
     private var exitGrace = 0
     private var forceStopOffered = false
@@ -223,9 +240,15 @@ class LauncherActivity : AppCompatActivity() {
                 getString(R.string.primedgun_settings_unreadable, QuestStorage.settingsFile(this).path)
             )
         }
+        autoCompileTried = savedInstanceState?.getBoolean(STATE_AUTO_COMPILE_TRIED) ?: false
         if (savedInstanceState == null) {
             runScriptedShaderCacheAction(intent)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_AUTO_COMPILE_TRIED, autoCompileTried)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -237,6 +260,7 @@ class LauncherActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         PrimedGunTransfer.addListener(transferListener)
+        DiscCopy.addListener(discCopyListener)
         if (compiling) {
             handler.removeCallbacks(compileProgressPoll)
             handler.post(compileProgressPoll)
@@ -246,6 +270,7 @@ class LauncherActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         PrimedGunTransfer.removeListener(transferListener)
+        DiscCopy.removeListener(discCopyListener)
         handler.removeCallbacks(compileProgressPoll)
     }
 
@@ -269,6 +294,7 @@ class LauncherActivity : AppCompatActivity() {
         // A game that is just ending still has its process for a moment.
         exitGrace = EXIT_GRACE_POLLS
         handler.postDelayed(poll, POLL_MS)
+        maybeAutoCompile()
     }
 
     override fun onPause() {
@@ -313,6 +339,8 @@ class LauncherActivity : AppCompatActivity() {
             forceStopOffered = false
             runStatus = null
             onGameGone()
+            // A launcher that came back while the game was still exiting skipped it in onResume.
+            maybeAutoCompile()
         }
         refreshVisibleTab()
         updateFooter()
@@ -326,6 +354,13 @@ class LauncherActivity : AppCompatActivity() {
     private fun onGameGone() {
         if (!LauncherSettings.dirty) {
             LauncherNative.reload()
+        }
+        // A played start built the whole shader list (port_shaders_ready.h): compiled for these
+        // settings as after Compile Shaders, so the panel does not compile them again.
+        val shadersReady = File(QuestStorage.userFolder(this), SHADERS_READY_FILE)
+        if (shadersReady.isFile) {
+            markShadersCompiled()
+            shadersReady.delete()
         }
         refreshVisibleTab()
         updateFooter()
@@ -349,12 +384,19 @@ class LauncherActivity : AppCompatActivity() {
         shaderCompileProgress = null
         val compileResult = File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE)
         if (compileResult.isFile) {
-            runCatching { compileResult.readText().trim() }.getOrNull()?.let(::compileReport)?.let { messages += it }
+            runCatching { compileResult.readText().trim() }.getOrNull()?.let { line ->
+                val report = compileReport(line)
+                // One that started by itself says only a failure; the line beside the button
+                // already shows that the shaders are ready (or a Stop the player chose).
+                if (report != null && (!compileAutomatic || line.startsWith("failed"))) messages += report
+            }
             compileResult.delete()
             compiling = false
+            compileAutomatic = false
         } else if (compiling && compileSeen) {
             messages += getString(R.string.primedgun_shader_compile_no_result)
             compiling = false
+            compileAutomatic = false
         }
         if (messages.isNotEmpty()) {
             showMessage(R.string.primedgun_title, messages.joinToString("\n\n"))
@@ -383,6 +425,9 @@ class LauncherActivity : AppCompatActivity() {
         reapplyCannonPack()
         QuestStorage.clearLastError(this)
         compiling = false
+        compileAutomatic = false
+        // Only this start's own compile may say the shaders are built.
+        File(QuestStorage.userFolder(this), SHADERS_READY_FILE).delete()
         try {
             startActivity(Intent(this, PrimedGunVrActivity::class.java))
         } catch (e: ActivityNotFoundException) {
@@ -409,13 +454,15 @@ class LauncherActivity : AppCompatActivity() {
      * panel (CompileShadersActivity: see-through, in the game's process, so Play and the settings
      * wait for it and Stop ends it), so its next start loads them instead of building them. The
      * Setup tab's status line shows its count ([shaderCompileProgress]); onGameGone reports the
-     * result the game leaves in the user folder.
+     * result the game leaves in the user folder. [automatic]: started by [maybeAutoCompile], so
+     * only a failure gets a message; the line beside the button says the rest.
      */
-    fun compileShaders() {
+    fun compileShaders(automatic: Boolean = false) {
         if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return
         if (!saveSettings(showResult = false)) return
         File(QuestStorage.userFolder(this), COMPILE_RESULT_FILE).delete()
         File(QuestStorage.userFolder(this), COMPILE_PROGRESS_FILE).delete()
+        File(QuestStorage.userFolder(this), SHADERS_READY_FILE).delete()
         shaderCompileProgress = null
         QuestStorage.clearLastError(this)
         try {
@@ -427,6 +474,7 @@ class LauncherActivity : AppCompatActivity() {
         }
         compiling = true
         compileSeen = false
+        compileAutomatic = automatic
         launching = true
         gameRunning = true
         runStatus = runningStatus()
@@ -447,14 +495,47 @@ class LauncherActivity : AppCompatActivity() {
         return if (total > 0) built to total else null
     }
 
+    /**
+     * Compile Shaders by itself, once per opening of the panel: when the panel is in front and
+     * idle, the selected game is a valid disc, and the shaders are not compiled for this install
+     * and these settings (a new install, an app update, a change of a setting the pipelines
+     * depend on). Play and the settings wait for it as for a tapped Compile Shaders; Stop ends
+     * it, and it does not start again before the panel is opened again. Called when the panel
+     * resumes, when a disc copy ends and when a transfer ends.
+     */
+    private fun maybeAutoCompile() {
+        if (autoCompileTried || !panelResumed || autoCompileCheck?.isActive == true) return
+        if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return
+        if (shadersCompiled()) return
+        val disc = QuestStorage.discImage(this)
+        if (!disc.isFile || disc.length() == 0L) return
+        autoCompileCheck = lifecycleScope.launch {
+            // The game's own check of the image (the Setup tab's warning), off the UI thread.
+            val problem = withContext(Dispatchers.IO) { QuestStorage.checkDisc(disc) }
+            if (problem != null || autoCompileTried || !panelResumed) return@launch
+            if (gameRunning || launching || PrimedGunTransfer.isStaging || DiscCopy.isRunning) return@launch
+            autoCompileTried = true
+            Log.i(TAG, "Compile Shaders starts by itself: none are compiled for this install and these settings")
+            compileShaders(automatic = true)
+        }
+    }
+
+    // What the last finished compile (Compile Shaders, or a played start's own) was made for.
+    private fun shadersCompiled(): Boolean =
+        getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).getString(COMPILE_SIGNATURE, null) == shaderCompileSignature()
+
+    private fun markShadersCompiled() {
+        getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).edit()
+            .putString(COMPILE_SIGNATURE, shaderCompileSignature()).apply()
+    }
+
     /** The Setup tab's line beside Compile Shaders. */
     fun shaderCompileStatus(): String = shaderCompileProgress?.takeIf { compiling && gameRunning }?.let {
         getString(R.string.primedgun_shader_compile_progress, it.first, it.second)
     } ?: getString(
         when {
             compiling && gameRunning -> R.string.primedgun_shader_compile_running
-            getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).getString(COMPILE_SIGNATURE, null) ==
-                shaderCompileSignature() -> R.string.primedgun_shader_compile_current
+            shadersCompiled() -> R.string.primedgun_shader_compile_current
             else -> R.string.primedgun_shader_compile_needed
         }
     )
@@ -493,8 +574,7 @@ class LauncherActivity : AppCompatActivity() {
         val parts = line.split(' ')
         return when (parts.firstOrNull()) {
             "done" -> {
-                getSharedPreferences(COMPILE_PREFS, MODE_PRIVATE).edit()
-                    .putString(COMPILE_SIGNATURE, shaderCompileSignature()).apply()
+                markShadersCompiled()
                 val built = parts.getOrNull(1)?.toIntOrNull() ?: 0
                 val seconds = parts.getOrNull(2)?.toDoubleOrNull()?.let { Math.round(it).toInt() } ?: 0
                 getString(R.string.primedgun_shader_compile_done, built, seconds)
@@ -637,6 +717,9 @@ class LauncherActivity : AppCompatActivity() {
     private fun runScriptedShaderCacheAction(intent: Intent?) {
         val action = intent?.getStringExtra(ShaderCacheTools.EXTRA_ACTION) ?: return
         intent.removeExtra(ShaderCacheTools.EXTRA_ACTION)
+        // A script drives the shader caches of this opening: no compile of its own on top.
+        autoCompileTried = true
+        autoCompileCheck?.cancel()
         val context = applicationContext
         if (gamePid() != null) {
             ShaderCacheTools.report(context, action, "the game is running")

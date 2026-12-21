@@ -22,7 +22,12 @@ class SettingsModel;
 QString ShaderCompileSignature(const LauncherPaths& paths, const SettingsModel& model);
 
 // Runs the compile in a modal dialog. Returns true when it finished; the launcher then records
-// the signature (primedgun_launcher.ini, shaders/compiled).
-bool RunShaderCompile(QWidget* parent, const LauncherPaths& paths);
+// the signature (primedgun_launcher.ini, shaders/compiled). automatic: the launcher started it by
+// itself (LauncherWindow::MaybeAutoCompile): the dialog says so and closes once it is done.
+bool RunShaderCompile(QWidget* parent, const LauncherPaths& paths, bool automatic = false);
+
+// <user folder>/shaders-ready.txt: a start the game played built the whole shader list
+// (platform/include/port_shaders_ready.h), which counts as a finished compile.
+QString ShadersReadyMarker(const LauncherPaths& paths);
 
 } // namespace PrimedGunLauncher

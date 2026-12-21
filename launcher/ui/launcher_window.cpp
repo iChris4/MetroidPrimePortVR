@@ -20,11 +20,13 @@
 #include "port_gci.h"
 #pragma pop_macro("slots")
 
+#include <QApplication>
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
@@ -52,6 +54,8 @@ constexpr int kForceStopDelayMs = 10000;
 // While the game runs, edits are written at most this often, so a dragged
 // slider reaches the game as it moves.
 constexpr int kLiveSaveMs = 150;
+// The automatic Compile Shaders waits this long between looks while another dialog is open.
+constexpr int kAutoCompileRetryMs = 500;
 
 QString LauncherVersion() { return QStringLiteral(PRIMEDGUN_LAUNCHER_VERSION); }
 
@@ -174,6 +178,10 @@ LauncherWindow::LauncherWindow()
   // The disc kept from the last session gets its name, PAL tag and warning too
   // (SetSelectedDisc does this only for a new pick); it also sets the buttons.
   UpdateSelectedGame();
+  // A start of the game without the launcher may have built the shaders; then, once the window
+  // shows, compile them if they are needed.
+  NoteShadersReady();
+  QTimer::singleShot(0, this, [this] { MaybeAutoCompile(); });
 }
 
 void LauncherWindow::BuildSetupTab(QTabWidget* tabs) {
@@ -440,6 +448,9 @@ void LauncherWindow::SetSelectedDisc(const QString& path) {
   }
   m_ini.sync();
   UpdateSelectedGame();
+  if (!path.isEmpty()) {
+    QTimer::singleShot(0, this, [this] { MaybeAutoCompile(); });
+  }
 }
 
 void LauncherWindow::UpdateSelectedGame() {
@@ -726,6 +737,8 @@ void LauncherWindow::Play(bool optionsOnly) {
   });
   m_stopRequested = false;
   m_forceStopOffered = false;
+  // Only this start's own compile may say the shaders are built.
+  QFile::remove(ShadersReadyMarker(m_paths));
   m_game->start();
   SetRunning(true);
   if (optionsOnly) {
@@ -733,7 +746,7 @@ void LauncherWindow::Play(bool optionsOnly) {
   }
 }
 
-void LauncherWindow::CompileShaders() {
+void LauncherWindow::CompileShaders(bool automatic) {
   if (m_game != nullptr || !QFileInfo::exists(m_paths.gameExe)) {
     return;
   }
@@ -741,10 +754,55 @@ void LauncherWindow::CompileShaders() {
   if (!SaveSettings()) {
     return;
   }
-  if (RunShaderCompile(this, m_paths)) {
+  QFile::remove(ShadersReadyMarker(m_paths));
+  if (RunShaderCompile(this, m_paths, automatic)) {
     m_ini.setValue(QStringLiteral("shaders/compiled"), ShaderCompileSignature(m_paths, m_model));
     m_ini.sync();
   }
+  UpdateCompileStatus();
+}
+
+// PrimedGun: Compile Shaders by itself, once per run of the launcher: when the selected game is a
+// disc the game can play and the shaders are not compiled for this build and these settings (a new
+// install, an update, a change of graphics API, MSAA or the headset setting). Play waits for its
+// dialog; Cancel ends it, and it does not start again before the launcher is started again.
+void LauncherWindow::MaybeAutoCompile() {
+  if (m_autoCompileTried || m_game != nullptr || !QFileInfo::exists(m_paths.gameExe) || ShadersCompiled()) {
+    return;
+  }
+  const QString disc = SelectedDisc();
+  if (disc.isEmpty()) {
+    return;
+  }
+  // An image whose header is not read here (WBFS) is checked at the game's boot, as for Play.
+  const DiscCheck check = ProbeDisc(ToPath(disc)).check;
+  if (check != DiscCheck::Ok && check != DiscCheck::Unverified) {
+    return;
+  }
+  // Not over another dialog (a message, the update check), nor before the window shows: try again
+  // once they are gone.
+  if (!isVisible() || QApplication::activeModalWidget() != nullptr) {
+    QTimer::singleShot(kAutoCompileRetryMs, this, [this] { MaybeAutoCompile(); });
+    return;
+  }
+  m_autoCompileTried = true;
+  CompileShaders(true);
+}
+
+bool LauncherWindow::ShadersCompiled() const {
+  return m_ini.value(QStringLiteral("shaders/compiled")).toString() == ShaderCompileSignature(m_paths, m_model);
+}
+
+// A start the game played built the whole shader list (platform/include/port_shaders_ready.h):
+// compiled for these settings as after Compile Shaders.
+void LauncherWindow::NoteShadersReady() {
+  const QString marker = ShadersReadyMarker(m_paths);
+  if (!QFileInfo::exists(marker)) {
+    return;
+  }
+  m_ini.setValue(QStringLiteral("shaders/compiled"), ShaderCompileSignature(m_paths, m_model));
+  m_ini.sync();
+  QFile::remove(marker);
   UpdateCompileStatus();
 }
 
@@ -752,12 +810,11 @@ void LauncherWindow::UpdateCompileStatus() {
   if (m_compileStatus == nullptr) {
     return;
   }
-  const bool compiled =
-      m_ini.value(QStringLiteral("shaders/compiled")).toString() == ShaderCompileSignature(m_paths, m_model);
-  m_compileStatus->setText(compiled ? tr("Shaders are compiled for this version and these settings.")
-                                    : tr("The first start after an update, or after a change of graphics API "
-                                         "or MSAA, compiles shaders before the game begins. Compile them now "
-                                         "to skip that wait."));
+  m_compileStatus->setText(ShadersCompiled()
+                               ? tr("Shaders are compiled for this version and these settings.")
+                               : tr("Not compiled for this version and these settings yet. The launcher "
+                                    "compiles them by itself when it starts with a game selected; Compile "
+                                    "Shaders does it now."));
 }
 
 void LauncherWindow::Stop() {
@@ -792,6 +849,7 @@ void LauncherWindow::OnGameFinished(int exitCode, QProcess::ExitStatus status) {
   // The game rewrote port_settings.ini as it closed, with anything the F1
   // overlay changed.
   RefreshFromFile();
+  NoteShadersReady();
 
   if (m_closeAfterStop) {
     close();
