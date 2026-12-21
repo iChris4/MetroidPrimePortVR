@@ -164,11 +164,15 @@ void render_stereo_eye_pass_commands(const wgpu::RenderPassEncoder& pass, Render
     case CommandType::Draw: {
       auto& draw = cmd.data.draw;
       if (draw.kind == DrawKind::GX) {
+        const auto& data = inline_payload<gx::DrawData>(draw.payload.data());
         if (multiview) {
-          gx::render_multiview(inline_payload<gx::DrawData>(draw.payload.data()), pass);
-        } else {
-          gx::render_eye(inline_payload<gx::DrawData>(draw.payload.data()), pass, eye);
+          gx::render_multiview(data, pass);
+        } else if (!passInfo.stereo.multiview || data.multiviewPipeline == PipelineRef{}) {
+          gx::render_eye(data, pass, eye);
         }
+        // Else a multiview frame's pass replayed per eye because none of its draws was ready
+        // (stereo_multiview_pass_draws): its eye pipelines are multiview ones, which must not be
+        // bound in a one-view pass even if one became ready since that check.
       } else if (draw.kind == DrawKind::Clear) {
         if (multiview) {
           clear::render_multiview(inline_payload<clear::DrawData>(draw.payload.data()), pass, eyePass.size);

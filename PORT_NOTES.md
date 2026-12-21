@@ -1,3 +1,39 @@
+## 2026-12-20: VR eye passes skip a pipeline still building
+
+A pipeline the startup compile did not have made the draw thread wait for its
+compile in a multiview eye pass: the 60 to 140 ms hitches of the players'
+runs (the MultiviewClip pipeline of each mono/eye pair). Mono passes and the
+per-eye passes (EyeClipImmediate) already skipped such a draw. The wait came
+from the 10-19 crash hunt, whose root cause turned out to be a multiview pass
+with no draw at all (one "CP opcode error" each on the Adreno 740), which
+`stereo_multiview_pass_draws` (encoding.cpp) replays per eye; a pass with some
+draws skipped was never the fault.
+
+- `command_processor.cpp`: an eye pipeline still building skips its draw, as
+  the mono pass does; the object shows a few frames late the first time.
+  `AURORA_MULTIVIEW_WAIT=1` waits as before.
+- `encoding.cpp`: in a multiview frame's pass replayed per eye (no draw was
+  ready), GX draws with an eye pipeline are not drawn: that pipeline is a
+  multiview one, and one that became ready after the check would have been
+  bound in a one-view pass.
+- Quest launches over adb take `MP_PIPELINE_LAZY`, `MP_CACHE_PATH` and
+  `AURORA_MULTIVIEW_WAIT` as string extras (PrimedGunVrActivity).
+
+Quest 3 stress (scratchpad `stress_skip.py`): a scratch profile, lazy
+pipelines and an empty scratch cache (every pipeline a cold compile on first
+use), Vulkan multiview on, warps through 55 rooms of all 7 worlds in 13
+minutes, the kernel log read after each. Skipping: 0 "CP opcode error",
+0 device lost, 0 restarts, 0 waits, 40865 skipped draws. The same rooms with
+`AURORA_MULTIVIEW_WAIT=1` (30 warps): 145 waits of the draw thread, 12.7 s in
+all, up to 177 ms each, 2014 skipped draws (mono passes only). Two warps ended
+on a prompt the presses did not close (Monitor Station, Save Station Mines C);
+the next loaded. `ctest -L port`: the same four failures.
+
+The player's run on 2026-12-21 (46 minutes: the Meta Ridley fight in
+Artifact Temple, then all worlds): 0 waits, 3893 skipped draws (3403 in the
+Ridley fight), no GPU error, clean exit; nothing looked wrong in the
+headset. The 12-20 run had 10 waits (956 ms in all).
+
 ## 2026-12-20 (evening): the player's runs after the fixes; list 9716 rows
 
 The player ran Compile Shaders (11 s) and played 15 minutes (Tallon

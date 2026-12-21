@@ -229,6 +229,9 @@ open class PrimedGunVrActivity : SDLActivity() {
         private val TEST_ENVIRONMENT =
             listOf("MP_BOOT_WORLD", "MP_FAST_BOOT", "MP_VR_LOG", "MP_LOAD_STATE", "MP_FRAME_STATS", "MP_SORT_OPAQUE", "MP_MINIMAP_BATCH", "MP_MAP_SCREEN_BATCH", "MP_SURFACE_CULL", "MP_MONO_SHADOW", "MP_GEOMETRY_CACHE", "MP_FOVEATION", "MP_FDM_DEVICE", "MP_FOVEATION_LAYERS", "MP_NATIVE_VERTICES",
                 // Dawn toggles for driver debugging (aurora gpu.cpp), e.g. MP_DAWN_DISABLE=skip_validation.
-                "MP_DAWN_ENABLE", "MP_DAWN_DISABLE")
+                "MP_DAWN_ENABLE", "MP_DAWN_DISABLE",
+                // Pipeline stress runs: build on first use, from a scratch cache folder, and the
+                // eye passes' old wait for a building pipeline (aurora command_processor.cpp).
+                "MP_PIPELINE_LAZY", "MP_CACHE_PATH", "AURORA_MULTIVIEW_WAIT")
     }
 }

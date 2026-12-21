@@ -1407,11 +1407,17 @@ static void push_gx_draw(GXPrimitive prim, GXVtxFmt fmt, u32 vtxCount, gfx::Rang
     if ((cache.multiviewPipelineMask & modeBit) == 0) {
       PipelineConfig eyeConfig = cache.config;
       eyeConfig.shaderConfig.multiview = eyeMode;
-      // A multiview eye pass must not run with any of its draws skipped for a pipeline still
-      // building: on the Quest 3 (Adreno 740) such a pass faults the GPU ("CP opcode error",
-      // VK_ERROR_DEVICE_LOST). The cache builds them at startup; one it did not have is waited
-      // for here, a hitch the first time instead. Per-eye passes (EyeClipImmediate) skip safely.
-      const bool waitForBuild = eyeMode != EyeClipImmediate || blocking_pipelines();
+      // An eye pipeline still building skips its draw, as the mono pass does: the object shows a
+      // few frames late the first time instead of the draw thread waiting for the compile (60 to
+      // 140 ms on the Quest 3 for a pipeline the startup compile did not have). What faulted the
+      // Adreno 740 ("CP opcode error", VK_ERROR_DEVICE_LOST; 2026-10-19) was a multiview pass with
+      // no draw at all, which encoding.cpp replays per eye (stereo_multiview_pass_draws), not one
+      // with some draws skipped. AURORA_MULTIVIEW_WAIT=1 waits for multiview pipelines as before.
+      static const bool multiviewWaits = [] {
+        const char* env = std::getenv("AURORA_MULTIVIEW_WAIT");
+        return env != nullptr && env[0] == '1';
+      }();
+      const bool waitForBuild = blocking_pipelines() || (multiviewWaits && eyeMode != EyeClipImmediate);
       cache.multiviewPipelineRefs[eyeMode] = gfx::pipeline_ref(eyeConfig, waitForBuild);
       cache.multiviewPipelineMask |= modeBit;
     }
