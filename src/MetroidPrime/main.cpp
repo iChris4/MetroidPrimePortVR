@@ -9,6 +9,7 @@
 // and driven by platform/main.cpp.
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <aurora/aurora.h>
 #include <aurora/event.h>
 #include <aurora/phase.hpp>
@@ -1207,6 +1208,24 @@ int CMain::RsMain(int argc, const char* const* argv) {
           }
         }
       }
+      // PortVr: an elevator's world change draws no world: CMFGameLoader draws the ride while
+      // the next world loads, so its frames read as the front end above and went on the virtual
+      // screen. They are a cinematic, as the elevator's scenes on either side, so the
+      // cinematic-screen setting decides where they play. The new world's first frame ends the
+      // transition and draws the world after a frame that did not: it keeps the ride's mode, as
+      // do a few frames at most should the world take longer to come.
+      static int sVrRideHoldFrames = 0;
+      const bool vrRide = gpGameState != nullptr &&
+                          !gpGameState->WorldTransitionManager().IsNull() &&
+                          gpGameState->WorldTransitionManager()->PortVrWorldTeleport();
+      if (vrRide || (sVrRideHoldFrames > 0 && !sVrLastGameFrameDrawn)) {
+        sVrRideHoldFrames = vrRide ? 8 : sVrRideHoldFrames - 1;
+        if (vrGameMode == PortVr::VRGameMode::FrontEnd) {
+          vrGameMode = PortVr::VRGameMode::Cinematic;
+        }
+      } else {
+        sVrRideHoldFrames = 0;
+      }
       // PortVr: a message box or the save prompt reports itself whether or not
       // the world was drawn: shown on the virtual screen, the world stops being
       // drawn after the pause blur's first copy (CPauseScreenBlur). Its mode is
@@ -1243,6 +1262,19 @@ int CMain::RsMain(int argc, const char* const* argv) {
       // The setting or the session may have changed since the last game tick.
       if (const CInGameGuiManager* vrGui = CInGameGuiManager::PortCurrent()) {
         vrGui->PortVrRefreshPausedScreens();
+      }
+      // PortVr diagnostic (MP_DEBUG_VR_MODE=1): each change of the mode reported, before the
+      // policy's debounce (vr/prime_vr_policy.h VRGameMode numbers).
+      {
+        static const bool sVrLogMode = std::getenv("MP_DEBUG_VR_MODE") != nullptr;
+        static int sVrLoggedMode = -1;
+        if (sVrLogMode && static_cast< int >(vrGameMode) != sVrLoggedMode) {
+          sVrLoggedMode = static_cast< int >(vrGameMode);
+          PortLog::Write("[vr] game mode %d (frame %llu, world drawn %d, elevator %d)\n",
+                         sVrLoggedMode,
+                         static_cast< unsigned long long >(archSupport->GetFramesDrawn()),
+                         sVrLastGameFrameDrawn ? 1 : 0, vrRide ? 1 : 0);
+        }
       }
       PortVr::PrimeVRPolicyPublishGameMode(vrGameMode,
                                            static_cast< uint64_t >(archSupport->GetFramesDrawn()));

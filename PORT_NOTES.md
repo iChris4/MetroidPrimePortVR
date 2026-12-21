@@ -1,3 +1,30 @@
+## 2026-12-21: the elevator ride follows the cinematic-screen setting in the headset
+
+Reported by the player: with Cinematic cutscene on the VR screen off, an elevator's ride between
+worlds still played in 2D on the virtual screen (both games; Echoes' portal ride had the same
+cause, fixed there the same day). An elevator's world change draws no world: the game flow quits,
+and `CMFGameLoader` draws `CWorldTransManager`'s ride (Samus on the platform) while the next world
+loads. `main.cpp` takes the world drawn by the last frame for "in game", so those frames read as
+the front end, which the policy puts on the virtual screen.
+
+`CWorldTransManager::PortVrWorldTeleport` says that an elevator's world change is under way: its
+ride (`kTT_Enabled`), or under Elevator Ride > Skip the black that replaces it. It holds until the
+new world's game flow ends the transition on its first tick. While it does, `main.cpp` reports a
+frame that would be the front end as a cinematic, as the elevator's scenes on either side are, so
+the cinematic-screen setting decides where the ride plays: off, both eyes see it from the ride's
+camera (its cinema bars are already dropped in the headset, `CCameraFilter`). The new world's first
+frame draws the world after a frame that did not; it keeps the ride's mode, as do 8 frames at most
+should the world take longer to come. Text transitions (the world's name on black, a load from
+the title) stay on the virtual screen.
+
+`MP_DEBUG_VR_MODE=1` prints each change of the mode reported (`[vr] game mode N`, with whether the
+last frame drew the world and the elevator flag). On the PC desk game, Tallon's Transport to Chozo
+Ruins West (`MP_BOOT_WORLD=39F2DE28:11A02448`, `send u22 SetToZero`) and back: 2 (in game), 4
+(cinematic) from the first frame the world was not drawn, with the elevator flag, then 2 in the
+other world, and no 1 (front end), with the ride and with Skip. The boot's own 4 is the room's
+arrival cutscene (world drawn, flag 0). `ctest -L port`: only the four known failures. The player
+confirmed it in the headset.
+
 ## 2026-12-21: the Morph Ball jump on the VR controllers (flick, jump button, both)
 
 Asked by the player after their 12-21 run: Echoes in VR had no Morph Ball jump, and the jump should

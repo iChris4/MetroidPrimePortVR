@@ -38,6 +38,12 @@ public:
   bool IsTransitionFinished() const { return x44_24_transitionFinished; }
 
   ETransType GetTransType() const { return x30_transType; }
+#ifdef TARGET_PC
+  // PortVr: an elevator's world change is under way: its ride, or the black that replaces it
+  // under Elevator Ride > Skip. CMFGameLoader draws it while the next world loads, and no world is
+  // drawn, so the headset would take it for the front end (main.cpp's VR game mode).
+  bool PortVrWorldTeleport() const;
+#endif
 
 private:
   struct SModelDatas;

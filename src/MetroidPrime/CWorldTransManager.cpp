@@ -227,6 +227,13 @@ void CWorldTransManager::StartTransition() {
 
 void CWorldTransManager::EndTransition() { DisableTransition(); }
 
+#ifdef TARGET_PC
+bool CWorldTransManager::PortVrWorldTeleport() const {
+  // PortVr: until the new world's game flow ends the transition (CMFGame's first tick).
+  return x30_transType == kTT_Enabled || sRideSkipped;
+}
+#endif
+
 void CWorldTransManager::Update(float dt) {
   if (x30_transType == kTT_Enabled && !x4_modelData.null() && x4_modelData->x1dc_dissolveStarted &&
       PortDebug::ElevatorRide() == PortDebug::kElevatorRide_Fast) {
