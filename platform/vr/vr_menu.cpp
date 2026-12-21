@@ -12,6 +12,7 @@
 
 #if defined(MP_ENABLE_OPENXR)
 #include "cannon_textures.h"
+#include "port_boss_fight.h"
 #include "port_debug.h"
 #include "port_discord.h"
 #include "port_log_file.h"
@@ -223,6 +224,7 @@ public:
         }
     }
     void GoToWorld(uint32_t world) override { PortDebug::RequestWorldTeleport(world, 0u); }
+    void StartBossFight(uint32_t fight) override { PortBossFight::Start(static_cast< int >(fight)); }
 
     // After the click's settings are stored: the requested save, then the exit
     // the way closing the window exits (the F1 overlay's Exit game).
@@ -395,6 +397,9 @@ void AddTeleportPlaces(VrMenu::View& view) {
                 view.worlds.push_back({static_cast< uint32_t >(worlds[i].first), std::move(name)});
             }
         }
+    }
+    for (int i = 0; i < PortBossFight::Count(); ++i) {
+        view.bosses.push_back({static_cast< uint32_t >(i), PortBossFight::Name(i)});
     }
 }
 

@@ -18,6 +18,7 @@
 
 #ifdef TARGET_PC
 #include "port_beam_doors.h"
+#include "port_boss_fight.h"
 #include "port_debug.h"
 
 #include <cstring>
@@ -323,6 +324,8 @@ CGameState::CGameState() : x0_(static_cast< uchar >(0))
 , x228_24_hardMode(false)
 , x228_25_initPowerupsAtFirstSpawn(true) {
 #ifdef TARGET_PC
+  // Port: a boss fight from the debug menu ends with the game state it ran in.
+  PortBossFight::GameStateReplaced();
   // A new game holds no received items, whichever session it ends up in.
   xpc_apProgress.recorded = true;
   xpc_apProgress.identity = 0;
@@ -353,6 +356,10 @@ CGameState::CGameState(CInputStream& in, int saveIdx) : x0_(static_cast< uchar >
 , x210_cardSerial(0)
 , x228_24_hardMode(false)
 , x228_25_initPowerupsAtFirstSpawn(false) {
+#ifdef TARGET_PC
+  // Port: a boss fight from the debug menu ends with the game state it ran in.
+  PortBossFight::GameStateReplaced();
+#endif
   for (int i = 0; i < x0_.size(); ++i)
     x0_[i] = in.ReadBits(8);
   in.ReadBits(32);
@@ -481,6 +488,10 @@ CGameState::GameFileStateInfo CGameState::LoadGameFileState(const void* data) {
 }
 
 void CGameState::PutTo(COutputStream& out) {
+#ifdef TARGET_PC
+  // Port: a boss fight's rooms are written with the save's layers (port_boss_fight.h).
+  const PortBossFight::SaveScope bossFightLayers(*this);
+#endif
   for (int i = 0; i < x0_.size(); ++i)
     out.WriteBits(x0_[i], 8);
   out.WriteBits(OSTicksToSeconds(OSGetTime()), 32);

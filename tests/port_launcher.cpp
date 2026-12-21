@@ -220,6 +220,7 @@ void TestDefaultsMatchGame() {
       {"vr_vr_menu_hold_left_stick", FormatBool(s.vr_menu_hold_left_stick)},
       {"vr_vr_menu_requires_head_zone", FormatBool(s.vr_menu_requires_head_zone)},
       {"vr_combat_jump_use_primary_button", FormatBool(s.combat_jump_use_primary_button)},
+      {"vr_ball_jump", PortVr::BallJump::SettingName(s.ball_jump)},
       {"vr_joycon_hand_tracking", FormatBool(s.joycon_hand_tracking)},
       {"vr_beam_wheel_hud_highlight", FormatBool(s.beam_wheel_hud_highlight)},
       {"vr_rumble_enabled", FormatBool(s.rumble_enabled)},
@@ -363,6 +364,28 @@ void TestGraphicsBackendChoices() {
     PortDebug::EGraphicsBackend parsed = PortDebug::kGraphicsBackend_Auto;
     Check(PortDebug::ParseGraphicsBackend(name, parsed) && PortDebug::GraphicsBackendConfigName(parsed) == name,
           "every launcher graphics API is a name the game reads back unchanged");
+  }
+}
+
+// The Morph Ball jump's choices are the game's names (vr/vr_ball_jump.h), every mode listed.
+void TestBallJumpChoices() {
+  const KeyInfo* info = FindKey("vr_ball_jump");
+  Check(info != nullptr && info->kind == KeyKind::Choice, "vr_ball_jump is a launcher choice");
+  if (info == nullptr) {
+    return;
+  }
+  using PortVr::BallJump::Mode;
+  for (const Mode mode : {Mode::None, Mode::Flick, Mode::Button, Mode::Both}) {
+    const std::string name = PortVr::BallJump::SettingName(mode);
+    Check(Canonical(*info, name) == name, "the launcher offers every Morph Ball jump mode");
+  }
+  for (std::string_view rest = info->choices; !rest.empty();) {
+    const size_t comma = rest.find(',');
+    const std::string name(rest.substr(0, comma));
+    rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+    Mode parsed = Mode::Flick;
+    Check(PortVr::BallJump::Parse(name, parsed) && name == PortVr::BallJump::SettingName(parsed),
+          "every launcher Morph Ball jump name is one the game reads back unchanged");
   }
 }
 
@@ -720,6 +743,7 @@ int main(int argc, char** argv) {
   TestModel();
   TestDefaultsMatchGame();
   TestGraphicsBackendChoices();
+  TestBallJumpChoices();
   TestRangesInsideGameClamps();
   TestDiscProbe(root);
   TestImport(root / "import");

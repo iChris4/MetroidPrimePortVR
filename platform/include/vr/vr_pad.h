@@ -99,6 +99,10 @@ VrPadState GetVrPadState() noexcept;
 // ordinary SDL pad and never set it.
 bool VrPadOwnsPort0() noexcept;
 bool VrCustomLayoutActive() noexcept;
+// Whether the Morph Ball's jump (the port's Spring Ball) is on: while the controllers have the
+// pad, the VR menu's MORPH BALL JUMP decides (NONE is off); otherwise the flat game's setting,
+// `flatSetting`, does. CMorphBall's and the ball camera's checks.
+bool VrSpringBallEnabled(bool flatSetting) noexcept;
 // Called only when CPlayer can accept a visor change, on an actual simulation tick.
 int VrTakeWristVisorRequest() noexcept;
 

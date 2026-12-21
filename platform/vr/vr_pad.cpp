@@ -2,11 +2,13 @@
 
 #include "vr/vr_pad.h"
 #include "port_console.h"
+#include "port_debug.h"
 #include "port_log.h"
 
 #include "vr/openxr_controller_snapshot.h"
 #include "vr/openxr_integration.h"
 #include "vr/openxr_screen_math.h"
+#include "vr/vr_ball_jump.h"
 #include "vr/vr_beam_wheel.h"
 #include "vr/vr_directional_move.h"
 #include "vr/vr_rumble.h"
@@ -97,6 +99,9 @@ bool g_in_game_menu = false; // VrNoteInGameMenu, from the game thread like VrPa
 uint32_t g_gameplay_samples = 0;
 std::atomic<bool> g_custom_layout{false};
 std::atomic<bool> g_owns_motor{false}; // port 0's rumble goes to the headset controllers
+// The Morph Ball jump (vr_ball_jump.h): the mode, for VrSpringBallEnabled, and the flick.
+std::atomic<uint8_t> g_ball_jump{static_cast<uint8_t>(BallJump::Mode::Flick)};
+BallJump::FlickDetector g_flick;
 
 // PADControlMotor's hook. While the headset controllers own port 0, its motor
 // drives their haptics, on or off as PrimedGun's GCPad::SetOutput fed them,
@@ -248,7 +253,7 @@ void ApplyClassic(const OpenXRControllerState& left, const OpenXRControllerState
             if (bound(settings.custom_spider)) { pad.button |= PAD_TRIGGER_R; pad.triggerRight = 255; }
             if (bound(settings.custom_ball_camera)) { pad.button |= PAD_TRIGGER_L; pad.triggerLeft = 255; }
             pad.substickY = std::min<int8_t>(pad.substickY, 0);
-            if (bound(settings.custom_spring)) pad.substickY = kStickFull;
+            if (BallJump::UsesButton(settings.ball_jump) && bound(settings.custom_spring)) pad.substickY = kStickFull;
         } else {
             if (bound(settings.custom_confirm)) pad.button |= PAD_BUTTON_A;
             if (bound(settings.custom_back)) pad.button |= PAD_BUTTON_B;
@@ -263,6 +268,12 @@ void ApplyClassic(const OpenXRControllerState& left, const OpenXRControllerState
         pad.analogA = (pad.button & PAD_BUTTON_A) ? 255 : 0;
         pad.analogB = (pad.button & PAD_BUTTON_B) ? 255 : 0;
         return;
+    }
+    // The right stick's up (the C-stick's) is the Morph Ball jump's JUMP BUTTON (vr_ball_jump.h).
+    // With FLICK alone it does nothing there; with NONE the Spring Ball is off and the stick's up
+    // is the game's again (Echoes raises the ball camera with it).
+    if (morph_ball && settings.ball_jump == BallJump::Mode::Flick) {
+        pad.substickY = std::min<int8_t>(pad.substickY, 0);
     }
     // In Morph Ball, the weapon hand drops bombs and the off hand unmorphs.
     // This is independent of primary-button jump; menu bindings stay fixed.
@@ -418,6 +429,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         g_snap.Reset();
         g_snap_pending = 0.0f;
         g_move = {};
+        g_flick.Reset();
         g_gameplay_samples = 0;
         return;
     }
@@ -526,6 +538,24 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     OpenXRControllerState left = snapshot.controllers[0];
     OpenXRControllerState right = snapshot.controllers[1];
     const OpenXRControllerState& weapon = snapshot.controllers[weapon_hand];
+    g_ball_jump.store(static_cast<uint8_t>(settings.ball_jump), std::memory_order_relaxed);
+    // The Morph Ball jump's flick (vr_ball_jump.h): the weapon hand's controller snapped up, in
+    // Morph Ball only, and not while the VR menu has the controllers. It asks the game for one
+    // Spring Ball, the request the port's own gyro flick makes.
+    {
+        BallJump::Sample sample;
+        sample.armed = BallJump::UsesFlick(settings.ball_jump) && morph_ball && !snapshot.withheld;
+        sample.valid = weapon.connected && weapon.velocity_valid && (weapon.aim_pose.valid || weapon.grip_pose.valid);
+        sample.orientation = weapon.aim_pose.valid ? weapon.aim_pose.orientation : weapon.grip_pose.orientation;
+        sample.linear_velocity = weapon.linear_velocity;
+        sample.angular_velocity = weapon.angular_velocity;
+        if (g_flick.Update(sample)) {
+            PortDebug::RequestSpringBall(); // stands BallJump::kRequestSeconds
+            PortLog::Write("[vr] morph ball flick: pitch %.1f rad/s, rise %.2f m/s\n",
+                           BallJump::PitchUpRate(sample.orientation, sample.angular_velocity),
+                           sample.linear_velocity[1]);
+        }
+    }
 
     // The visor gesture, in gameplay only (PrimedGun: first person, unmorphed).
     VisorDpad::Output visor;
@@ -716,5 +746,12 @@ VrPadState GetVrPadState() noexcept {
 bool VrCustomLayoutActive() noexcept { return g_custom_layout.load(std::memory_order_relaxed); }
 
 bool VrPadOwnsPort0() noexcept { return g_owns_motor.load(std::memory_order_relaxed); }
+
+bool VrSpringBallEnabled(bool flatSetting) noexcept {
+    if (!VrPadOwnsPort0()) {
+        return flatSetting;
+    }
+    return static_cast<BallJump::Mode>(g_ball_jump.load(std::memory_order_relaxed)) != BallJump::Mode::None;
+}
 
 } // namespace PortVr

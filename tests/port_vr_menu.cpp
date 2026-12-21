@@ -72,6 +72,7 @@ public:
   void ReloadRoom() override { ++reloaded; }
   void GoToRoom(uint32_t area) override { room = static_cast<int>(area); }
   void GoToWorld(uint32_t id) override { world = id; }
+  void StartBossFight(uint32_t fight) override { boss = static_cast<int>(fight); }
 
   int saves = 0;
   int exits = 0;
@@ -95,6 +96,7 @@ public:
   int reloaded = 0;
   int room = -1;
   uint32_t world = 0;
+  int boss = -1;
 };
 
 // The middle of row `index`'s hit band, and of its value box's halves.
@@ -227,7 +229,7 @@ void TestRows() {
   s.calibration_page = 1;
   Check(ItemCount(s, View{}) == 12, "calibration page 2");
   s.tab = kControlTab;
-  Check(ItemCount(s, View{}) == 8, "control page 1");
+  Check(ItemCount(s, View{}) == 9, "control page 1 (with MORPH BALL JUMP)");
   s.control_page = 1;
   Check(ItemCount(s, View{}) == 8, "control page 2");
   s.tab = kMovementTab;
@@ -336,6 +338,37 @@ void TestClicks() {
   Click(s, v, view, kLabelX, RowY(kControlTab, 2), now, actions);
   Check(v.rumble_hand == RumbleHand::Split, "rumble cycles back to split");
   v.rumble_hand = RumbleHand::Both;
+  // Control: MORPH BALL JUMP, shown after A BUTTON JUMP and numbered after PrimedGun's rows,
+  // cycles NONE -> FLICK -> JUMP BUTTON -> BOTH; FLICK is the default.
+  {
+    Check(v.ball_jump == BallJump::Mode::Flick, "morph ball jump defaults to flick");
+    const auto controls = BuildRows(s, v, view);
+    Check(controls.size() == 9 && controls[5].label == "A BUTTON JUMP" &&
+              controls[6].label == "MORPH BALL JUMP" && controls[6].value == "FLICK" &&
+              controls[7].label == "LONGER HELD PRESS FOR VR MENU" &&
+              controls[8].label == "MENU REQUIRES HAND NEAR HEAD",
+          "morph ball jump row");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
+    Check(v.ball_jump == BallJump::Mode::Button && BuildRows(s, v, view)[6].value == "JUMP BUTTON",
+          "flick -> jump button");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
+    Check(v.ball_jump == BallJump::Mode::Both, "-> both");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
+    Check(v.ball_jump == BallJump::Mode::None, "-> none");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
+    Check(v.ball_jump == BallJump::Mode::Flick, "-> flick again");
+    // The rows below it keep their own settings.
+    const bool hold = v.vr_menu_hold_left_stick;
+    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
+    Check(v.vr_menu_hold_left_stick != hold && v.ball_jump == BallJump::Mode::Flick,
+          "LONGER HELD PRESS is the next row");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
+    Check(v.vr_menu_hold_left_stick == hold, "and back");
+    PortVrSettings reset = v;
+    reset.ball_jump = BallJump::Mode::None;
+    ResetController(reset);
+    Check(reset.ball_jump == BallJump::Mode::Flick, "RESET CONTROLLER restores flick");
+  }
   Check(!v.xr_dpad_enabled, "near-head visor selection defaults off");
   // The control tab's second page: optional near-head gesture, then back.
   Click(s, v, view, kNextX, kPageY, now, actions);
@@ -670,7 +703,7 @@ void TestTeleport() {
   s.tab = kDebugTab;
   // NEXT turns to TELEPORT; without a game its rows say so and do nothing.
   Click(s, v, view, kNextX, kPageY, now, actions);
-  Check(Page(s, view) == 1 && ItemCount(s, view) == 7, "teleport page, no dimension rows");
+  Check(Page(s, view) == 1 && ItemCount(s, view) == 8, "teleport page, no dimension rows");
   Check(BuildRows(s, v, view)[0].label == "PREVIOUS AREA" && BuildRows(s, v, view)[0].value == "NO GAME" &&
             BuildRows(s, v, view)[6].value == "NO GAME",
         "no game");
@@ -745,7 +778,7 @@ void TestTeleport() {
   State e{};
   e.tab = kDebugTab;
   e.debug_page = 1;
-  Check(ItemCount(e, echoes) == 9 && BuildRows(e, v, echoes)[4].label == "LIGHT / DARK WORLD" &&
+  Check(ItemCount(e, echoes) == 10 && BuildRows(e, v, echoes)[4].label == "LIGHT / DARK WORLD" &&
             BuildRows(e, v, echoes)[7].label == "LIGHT ROOMS" && BuildRows(e, v, echoes)[8].label == "DARK ROOMS",
         "dimension rows");
   Click(e, v, echoes, kLabelX, RowY(kDebugTab, 4), now, actions);
@@ -759,6 +792,33 @@ void TestTeleport() {
         "dark rooms last");
   Click(e, v, echoes, kLabelX, RowY(kDebugTab, 0), now, actions);
   Check(actions.room == 40, "go to a dark room");
+
+  // BOSS FIGHTS: TELEPORT's last row opens the last list, whose rows start a fight, again too.
+  View fights = view;
+  fights.bosses = {{0u, "Parasite Queen - Reactor Core"}, {1u, "Hive Totem - Hive Totem"}};
+  State b{};
+  b.tab = kDebugTab;
+  b.debug_page = 1;
+  Check(ItemCount(b, fights) == 8 && BuildRows(b, v, fights)[7].label == "BOSS FIGHTS" &&
+            BuildRows(b, v, fights)[7].value == "LIST" && BuildRows(b, v, view)[7].value == "NONE",
+        "boss fights row");
+  Check(BuildRows(b, v, echoes)[9].label == "BOSS FIGHTS", "boss fights after the dark rooms");
+  Click(b, v, fights, kLabelX, RowY(kDebugTab, 7), now, actions);
+  const DebugPage bossPage = DebugPageAt(fights, Page(b, fights));
+  Check(bossPage.kind == DebugPageKind::Bosses && Page(b, fights) == PageCount(kDebugTab, fights) - 1 &&
+            DebugHeadline(fights, bossPage) == "BOSS FIGHTS",
+        "boss fights last");
+  Check(BuildRows(b, v, fights)[1].label == "HIVE TOTEM - HIVE TOTEM" && BuildRows(b, v, fights)[1].value == "START",
+        "fight rows");
+  Click(b, v, fights, kLabelX, RowY(kDebugTab, 1), now, actions);
+  Check(actions.boss == 1, "start a fight");
+  actions.boss = -1;
+  Click(b, v, fights, kLabelX, RowY(kDebugTab, 1), now, actions);
+  Check(actions.boss == 1, "a fight starts again");
+  fights.in_game = false;
+  actions.boss = -1;
+  Click(b, v, fights, kLabelX, RowY(kDebugTab, 0), now, actions);
+  Check(actions.boss == -1, "no fight without a game");
 
   // GRANT EVERYTHING's confirmation is the first page's alone.
   State grant{};

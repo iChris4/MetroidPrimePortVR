@@ -1114,6 +1114,7 @@ void OpenXRInput::PublishSnapshot(XrTime input_time, const std::array<HandInputs
                                   const std::array<bool, kHands>& connected, bool withheld) {
     OpenXRInputSnapshot snapshot{};
     snapshot.runtime_active = true;
+    snapshot.withheld = withheld;
     snapshot.frame_serial = ++m_frame_serial;
     snapshot.sample_time_xr = input_time;
     snapshot.interaction_profiles = m_profile_names;

@@ -14,6 +14,8 @@
 #include <iosfwd>
 #include <string>
 
+#include "vr/vr_ball_jump.h"
+
 namespace PortVr {
 
 enum class MirrorView : uint8_t { Normal, Both, Left, Right, None };
@@ -149,6 +151,9 @@ struct PortVrSettings {
     float trackpad_press_threshold = 0.5f;
     float index_grip_press_threshold = 0.5f;
     bool combat_jump_use_primary_button = false;
+    // PrimedGun: the Morph Ball's jump on the controllers (vr/vr_ball_jump.h), the VR menu's
+    // MORPH BALL JUMP. While the controllers have the pad it also replaces the Spring Ball setting.
+    BallJump::Mode ball_jump = BallJump::Mode::Flick;
     // Apple Vision Pro: a combined Joy-Con pair plays as two tracked controllers, each half posed by
     // the hand holding it (platform/vr/visionos/xr_visionos_hand_controllers.mm). Off, it is a gamepad.
     bool joycon_hand_tracking = true;

@@ -23,6 +23,7 @@
 #include "WorldFormat/CPVSAreaSet.hpp"
 
 #ifdef TARGET_PC
+#include "port_boss_fight.h"
 #include "port_pipeline_context.h"
 #include "port_randomizer.h"
 #include "port_room_effects.h"
@@ -221,6 +222,10 @@ void CGameArea::ClearTokenList() {
 }
 
 void CGameArea::VerifyTokenList(CStateManager& mgr) {
+#ifdef TARGET_PC
+  // Port: a boss fight's room loads with the new-game layers (port_boss_fight.h).
+  PortBossFight::AreaReadsLayers(mgr, x4_selfIdx.Value());
+#endif
   if (xdc_tokens.empty()) {
     ClearTokenList();
     const CScriptLayerManager& layers = *mgr.WorldLayerState();
@@ -652,6 +657,8 @@ static void PortDumpInactivePickups(const CGameArea& area, CStateManager& mgr, T
 
 void CGameArea::LoadScriptObjects(CStateManager& mgr) {
 #ifdef TARGET_PC
+  // Port: a boss fight's room loads with the new-game layers (port_boss_fight.h).
+  PortBossFight::AreaReadsLayers(mgr, x4_selfIdx.Value());
   // PORT: a save state records the layer bits this area spawns with and rebuilds with them (#161).
   PortSaveState::NoteAreaSpawnBegin(mgr, x4_selfIdx.Value());
   // PORT: a mod's Remastered effect actors (port_room_effects.h): the retail objects they

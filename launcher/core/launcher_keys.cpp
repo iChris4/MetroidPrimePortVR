@@ -85,6 +85,7 @@ constexpr KeyInfo kKeys[] = {
     {"vr_vr_menu_hold_left_stick", K::Bool, "0"},
     {"vr_vr_menu_requires_head_zone", K::Bool, "0"},
     {"vr_combat_jump_use_primary_button", K::Bool, "0"},
+    {"vr_ball_jump", K::Choice, "flick", 0, 0, 0, true, true, "none,flick,button,both"},
     {"vr_joycon_hand_tracking", K::Bool, "1"},
     {"vr_beam_wheel_hud_highlight", K::Bool, "1"},
     {"vr_rumble_enabled", K::Bool, "1"},

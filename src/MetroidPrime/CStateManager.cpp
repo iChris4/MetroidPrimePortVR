@@ -4,6 +4,7 @@
 #include "port_apclient.h"
 #include "port_beam_colours.h"
 #include "port_beam_doors.h"
+#include "port_boss_fight.h"
 #include "port_collision_view.h"
 #include "port_debug.h"
 #include "port_env.h"
@@ -1028,13 +1029,21 @@ void CStateManager::BuildNearList(TEntityList& nearList, const CVector3f& pos, c
 void CStateManager::AreaLoaded(TAreaId aid) {
 #ifdef TARGET_PC
   // PORT: a save state's room state carries what the mailbox's messages did (see RoomRestoreOwnsArea).
-  if (!PortSaveState::RoomRestoreOwnsArea(*this, aid.Value()))
+  // Port: a boss fight's room loads as a new game has it, without them (port_boss_fight.h).
+  if (!PortSaveState::RoomRestoreOwnsArea(*this, aid.Value()) && !PortBossFight::SkipsMailbox(*this, aid.Value()))
 #endif
     x8bc_mailbox->SendMsgs(aid, *this);
   x880_envFxManager->AreaLoaded();
+#ifdef TARGET_PC
+  PortBossFight::AreaLoaded(*this, aid.Value());
+#endif
 }
 
 void CStateManager::PrepareAreaUnload(TAreaId aid) {
+#ifdef TARGET_PC
+  // Port: a boss fight's room gets the save's layers back as the player leaves it.
+  PortBossFight::AreaUnloads(*this, aid.Value());
+#endif
   CObjectList* allList = x808_objectLists[0].get();
   for (int i = allList->GetFirstObjectIndex(); i != -1; i = allList->GetNextObjectIndex(i)) {
     if (CScriptDoor* const door = TCastToPtr< CScriptDoor >((*allList)[i])) {
@@ -1668,6 +1677,8 @@ void CStateManager::Update(float dt) {
   PortBeamDoors::Tick(*this);
   PortPreScanElevators(*this);
   PortArtifactTemple(*this);
+  // Port: a boss fight's start steps (DEBUG > TELEPORT > BOSS FIGHTS).
+  PortBossFight::Tick(*this, dt);
   int debugTeleportArea = -1;
   if (PortDebug::ConsumeTeleportRequest(debugTeleportArea)) {
     const TAreaId aid(debugTeleportArea);

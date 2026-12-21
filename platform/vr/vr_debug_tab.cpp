@@ -310,6 +310,14 @@ void DrawVrDebugTab() {
   changed |= ImGui::SliderFloat("Rumble intensity", &s.rumble_intensity, 0.f, 1.f, "%.2f");
   changed |= ImGui::Checkbox("Grip inputs", &s.grip_inputs_enabled);
   changed |= ImGui::Checkbox("Jump with the primary button", &s.combat_jump_use_primary_button);
+  int ballJump = static_cast< int >(s.ball_jump);
+  if (ImGui::Combo("Morph Ball jump", &ballJump, "None\0Flick\0Jump button\0Both\0")) {
+    s.ball_jump = static_cast< BallJump::Mode >(ballJump);
+    changed = true;
+  }
+  ImGui::TextWrapped("The Spring Ball on the controllers: a flick of the gun hand's controller (Metroid "
+                     "Prime Trilogy's Wii Remote flick), the right stick pushed up, or both. None turns "
+                     "it off. While the controllers play, this replaces the Spring Ball setting.");
 #if defined(MP_PLATFORM_VISIONOS)
   changed |= ImGui::Checkbox("Joy-Cons aim with the hands", &s.joycon_hand_tracking);
   ImGui::TextWrapped("A combined Joy-Con pair plays as two tracked controllers, each half posed by the hand "

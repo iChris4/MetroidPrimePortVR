@@ -1,3 +1,90 @@
+## 2026-12-21: the Morph Ball jump on the VR controllers (flick, jump button, both)
+
+Asked by the player after their 12-21 run: Echoes in VR had no Morph Ball jump, and the jump should
+be a flick of the right controller, as Metroid Prime Trilogy's Wii Remote flick. The VR menu's
+CONTROLS page 1 gets MORPH BALL JUMP after A BUTTON JUMP: NONE, FLICK (the default), JUMP BUTTON or
+BOTH; the F1 VR tab has the same as a combo, saved as `vr_ball_jump` (none, flick, button, both).
+The jump is the port's Spring Ball (a bomb jump without a bomb, keeping the roll), so Morph Ball
+Bombs are still needed for it (a connected Archipelago seed's rule decides that, as before).
+
+- FLICK: the weapon hand's controller (the right one unless the cannon is in the left hand) snapped
+  up: its nose pitching up faster than 6 rad/s about its own right axis (the gyro flick's default
+  rate), or the controller jerked up faster than 1.6 m/s, both from the runtime's own velocities of
+  the grip (XrSpaceVelocity). One flick springs once: the hand has to settle under 2 rad/s and
+  0.6 m/s before the next one counts, and a motion already under way when the ball forms does not
+  count. Morph Ball only, and not while the VR menu has the controllers (the OpenXR snapshot's new
+  `withheld`). A flick asks the game for one Spring Ball through the request the gyro flick and the
+  Spring Ball action make (`PortDebug::RequestSpringBall`, 0.12 s), so a flick just before the ball
+  lands still springs. A first version held the C-stick up for 0.15 s instead; the request does not
+  depend on how the ball scales its stick. Each flick logs `[vr] morph ball flick: pitch <rad/s>,
+  rise <m/s>`, to tune the two rates from a headset log.
+- JUMP BUTTON: the right stick pushed up in Morph Ball (the Morph Ball layout's C-stick, as
+  before), or a custom layout's Spring Ball control. Under FLICK alone the right stick's up is cut
+  in Morph Ball, so the stick does not spring by itself.
+- In VR the mode replaces the flat Spring Ball setting (`spring_ball`): NONE turns the Spring Ball
+  off, the three others on (`PortVr::VrSpringBallEnabled`, in `SpringBallUnlocked`, also under the
+  Archipelago rule). Off VR, or with the VR pad not on the first port, the flat setting decides as
+  before. Echoes had none because the player's Quest Echoes settings have `spring_ball=0`.
+
+Code: `platform/include/vr/vr_ball_jump.h` (modes, settings value, the flick detector; the same code
+as Echoes', test `port_vr_ball_jump_tests`), `platform/vr/vr_pad.cpp`, `vr_settings`, the menu row
+in `platform/include/vr/vr_menu.h` (shown at row 6, item 16 after PrimedGun's rows; checked in
+`port_vr_menu_tests`, which still stops at its older calibration-page check), `vr_debug_tab.cpp`,
+`CMorphBall.cpp`. The launchers' Controller tabs (PC and Quest) offer it too, after Beam wheel
+lights the HUD beam box, and their Reset Controller resets it (key `vr_ball_jump` in
+`launcher/core/launcher_keys.cpp`; `port_launcher_tests` checks its default and names against the
+game's). The player confirmed it in the headset on 12-21 with these rates.
+
+## 2026-12-21: boss fights from the debug menu, also on a save that beat them
+
+Asked by the player: their save has beaten most bosses, so a boss room no longer starts its fight,
+and testing a fight in the headset needed an old save. The VR menu's DEBUG > TELEPORT gets a BOSS
+FIGHTS list (its last row; each fight's row says START): one click warps to the boss's room and
+starts the fight there, on any save, with the player's own items. The console has the same as
+`bossfight [n|key]` (no argument lists the fights and the one under way). Nine fights: Parasite
+Queen, Hive Totem, Incinerator Drone, Flaahgra, Thardus, Omega Pirate, Meta Ridley, Metroid Prime
+(its six exoskeleton rooms) and its essence.
+
+A beaten boss stays beaten through two things the world state keeps: its room's script layers and
+the mailbox's stored messages, which the room's objects get as it loads. For the visit, the fight's
+rooms load with the new-game layers (the card's world defaults) and their load skips the mailbox
+(`CStateManager::AreaLoaded`), while every other room stays the save's. Then the start lines of the
+shader tour's boss steps run (`tools/quest_shader_tour.py`: a trigger's Entered fired, or Ridley's
+relay's Zero), once the room is loaded, the player in it and the world running, after a settle of
+1 s; the arrival gives up after 90 s, a step after 60 s.
+
+The save comes back exactly as it was: when a fight's room unloads (`PrepareAreaUnload`), when the
+player leaves for another world, and in every write of the game state (memory card, backup buffer,
+save state: a scope at the top of `CGameState::PutTo`), the room's layers and the area's memory
+relays (the world's SAVW relays of that area) are the save's. Nothing the fight switches in its
+rooms is kept. A first version kept the fight's own layer changes (so a first win would count); the
+Echoes Alpha Splinter test left the intro's "Boss Snatch Cinematic" layer on in the save after
+leaving mid-fight, so the give-back is exact now. A new game state (a death's continue, a loaded
+state, another file) ends the fight with nothing to give back (hook at the top of both `CGameState`
+constructors). The session is keyed by world and MREA. The game-free part,
+`platform/include/port_boss_fight_core.h`, is the same file as Echoes' (test
+`port_boss_fight_tests`); the fights and hooks are in `platform/port_boss_fight.cpp`
+(`CGameArea::VerifyTokenList` and `LoadScriptObjects`, `CStateManager`, `CGameState`); the menu in
+`platform/include/vr/vr_menu.h` (`TeleportItem::Bosses`, `DebugPageKind::Bosses`;
+`port_vr_menu_tests` checks them, but here it stops earlier, at its known calibration page
+failure; Echoes' copy passes them).
+
+Limits: a reward in the fight's room can be collected again (and shows again afterwards, since its
+message goes back to the save's); what the fight changes outside its rooms stays (the player's
+items, another room's layers switched by its scripts); a fight won on a save that had not beaten the
+boss does not count. Some starts play their long intro: Meta Ridley's artifact cutscene, the
+Parasite Queen's, the essence's fall. A save state taken mid-fight holds the save's layers with the
+fight's objects.
+
+PC, flat, a scratch copy of the exe with a copy of the player's Quest card (Samus A, 94 %): a plain
+warp to the Sunchamber had no Flaahgra (layers 1001000); `bossfight flaahgra` loaded the new-game
+layers, skipped the room's 7 stored messages and started the fight (intro, music, Flaahgra and
+tentacles active); leaving for Tallon Overworld gave the save's layers back (0 messages changed) and
+a plain warp back showed 1001000 and no Flaahgra. A state saved mid-fight and loaded had the save's
+layers and ended the fight. The eight others started with every start object found; screenshots of
+each intro. `ctest -L port`: the boss fight and console docs tests pass (4 failures known before:
+launcher, settings index, arm IK, VR menu's calibration page). Unverified in the headset.
+
 ## 2026-12-21: the launchers compile the shaders by themselves
 
 Asked by the player: a new install waited on the first logo (wait_for_shaders)

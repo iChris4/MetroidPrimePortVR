@@ -194,6 +194,10 @@ inline constexpr uint32_t kCalibrationFirstPageItems = 12;
 inline constexpr uint32_t kCalibrationTotalItems = 35;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
+// PrimedGun: MORPH BALL JUMP, shown after A BUTTON JUMP on the first page, numbered after
+// PrimedGun's sixteen.
+inline constexpr uint32_t kControlBallJumpShownAt = 6;
+inline constexpr uint32_t kControlBallJumpIndex = 16;
 // The most rows a page of the port's tabs holds, as PrimedGun's longest page.
 inline constexpr uint32_t kRowsPerPage = 12;
 // PREVIOUS (left) and NEXT (right), under the longest list and clear of the
@@ -318,6 +322,7 @@ struct View {
     std::vector<TeleportPlace> rooms;      // the current world's (Light Aether's on Echoes)
     std::vector<TeleportPlace> dark_rooms; // Echoes: Dark Aether's
     std::vector<TeleportPlace> worlds;     // the game's worlds that have a name
+    std::vector<TeleportPlace> bosses;     // BOSS FIGHTS: `id` is the fight's index (PortBossFight)
     int area = -1;                         // where the player is
     uint32_t world = 0;
     bool dimensions = false;   // Echoes: LIGHT / DARK WORLD and a list per dimension
@@ -361,6 +366,8 @@ public:
     virtual void ReloadRoom() = 0;
     virtual void GoToRoom(uint32_t area) = 0;
     virtual void GoToWorld(uint32_t world) = 0;
+    // Warps to a boss's room and starts its fight, also on a save that has beaten it.
+    virtual void StartBossFight(uint32_t fight) = 0;
 };
 
 // --- The port's tabs ---
@@ -491,7 +498,8 @@ inline constexpr uint32_t kDebugItems = 14;
 
 // DEBUG's second page, TELEPORT: the overlay's Teleport block. Its room and
 // world pickers are lists here, on the pages after it, which the last rows
-// open where the player is: the headset has no keyboard for the filter.
+// open where the player is: the headset has no keyboard for the filter. The
+// last, BOSS FIGHTS, lists the bosses whose fight a row warps to and starts.
 enum class TeleportItem : uint8_t {
     PreviousArea,
     NextArea,
@@ -502,10 +510,11 @@ enum class TeleportItem : uint8_t {
     Worlds,
     Rooms,
     DarkRooms, // Echoes
+    Bosses,
 };
 
 struct TeleportList {
-    std::array<TeleportItem, 9> items{};
+    std::array<TeleportItem, 10> items{};
     uint32_t count = 0;
 };
 
@@ -525,14 +534,15 @@ inline TeleportList TeleportItems(const View& view) {
     if (view.dimensions) {
         add(TeleportItem::DarkRooms);
     }
+    add(TeleportItem::Bosses);
     return list;
 }
 
 // DEBUG's pages: its own rows, TELEPORT, then the worlds and the rooms, each
 // list kRowsPerPage to a page and from a page of its own.
-enum class DebugPageKind : uint8_t { Switches, Teleport, Worlds, Rooms, DarkRooms };
-inline constexpr std::array<DebugPageKind, 3> kTeleportLists = {DebugPageKind::Worlds, DebugPageKind::Rooms,
-                                                                DebugPageKind::DarkRooms};
+enum class DebugPageKind : uint8_t { Switches, Teleport, Worlds, Rooms, DarkRooms, Bosses };
+inline constexpr std::array<DebugPageKind, 4> kTeleportLists = {DebugPageKind::Worlds, DebugPageKind::Rooms,
+                                                                DebugPageKind::DarkRooms, DebugPageKind::Bosses};
 
 struct DebugPage {
     DebugPageKind kind = DebugPageKind::Switches;
@@ -543,7 +553,10 @@ struct DebugPage {
 };
 
 inline const std::vector<TeleportPlace>& TeleportPlaces(const View& view, DebugPageKind list) {
-    return list == DebugPageKind::Worlds ? view.worlds : list == DebugPageKind::DarkRooms ? view.dark_rooms : view.rooms;
+    return list == DebugPageKind::Worlds      ? view.worlds
+           : list == DebugPageKind::DarkRooms ? view.dark_rooms
+           : list == DebugPageKind::Bosses    ? view.bosses
+                                              : view.rooms;
 }
 
 inline uint32_t ListPages(size_t entries) {
@@ -584,8 +597,11 @@ inline DebugPage DebugPageAt(const View& view, uint32_t page) {
     return at;
 }
 
-// Whether a list's entry is where the player is.
+// Whether a list's entry is where the player is (a boss fight never is: it starts again).
 inline bool IsHere(const View& view, DebugPageKind list, const TeleportPlace& place) {
+    if (list == DebugPageKind::Bosses) {
+        return false;
+    }
     return list == DebugPageKind::Worlds ? place.id == view.world
                                          : view.area >= 0 && place.id == static_cast<uint32_t>(view.area);
 }
@@ -642,7 +658,12 @@ inline int CalibrationActualIndex(const State& s, uint32_t local) {
 }
 
 inline int ControlActualIndex(const State& s, uint32_t local) {
-    return static_cast<int>(s.control_page == 0 ? local : kControlFirstPageItems + local);
+    if (s.control_page != 0) {
+        return static_cast<int>(kControlFirstPageItems + local);
+    }
+    return static_cast<int>(local < kControlBallJumpShownAt    ? local
+                            : local == kControlBallJumpShownAt ? kControlBallJumpIndex
+                                                               : local - 1);
 }
 
 inline uint32_t PageCount(uint32_t tab, const View& view) {
@@ -688,7 +709,7 @@ inline uint32_t ItemCount(const State& s, const View& view) {
     case kCalibrationTab:
         return std::min(kCalibrationFirstPageItems, kCalibrationTotalItems - s.calibration_page * kCalibrationFirstPageItems);
     case kControlTab:
-        return s.control_page == 0 ? kControlFirstPageItems : kControlTotalItems - kControlFirstPageItems;
+        return s.control_page == 0 ? kControlFirstPageItems + 1 : kControlTotalItems - kControlFirstPageItems;
     case kMovementTab:
         return kMovementItems;
     case kTexturesTab:
@@ -992,6 +1013,8 @@ inline Row TeleportRow(const View& view, TeleportItem item) {
         return {view.dimensions ? "LIGHT ROOMS" : "ROOMS", list(DebugPageKind::Rooms)};
     case TeleportItem::DarkRooms:
         return {"DARK ROOMS", list(DebugPageKind::DarkRooms)};
+    case TeleportItem::Bosses:
+        return {"BOSS FIGHTS", list(DebugPageKind::Bosses)};
     }
     return {};
 }
@@ -1031,6 +1054,8 @@ inline std::string DebugHeadline(const View& view, const DebugPage& page) {
         return numbered(view.dimensions ? "LIGHT ROOMS" : "ROOMS");
     case DebugPageKind::DarkRooms:
         return numbered("DARK ROOMS");
+    case DebugPageKind::Bosses:
+        return numbered("BOSS FIGHTS");
     }
     return {};
 }
@@ -1054,7 +1079,9 @@ inline void AddDebugRows(std::vector<Row>& rows, const State& s, const PortVrSet
         const std::vector<TeleportPlace>& places = TeleportPlaces(view, page.kind);
         for (uint32_t i = 0; i < page.count; ++i) {
             const TeleportPlace& place = places[page.first + i];
-            rows.push_back({PlaceText(place.name), IsHere(view, page.kind, place) ? "HERE" : "GO"});
+            rows.push_back({PlaceText(place.name), page.kind == DebugPageKind::Bosses ? "START"
+                                                   : IsHere(view, page.kind, place)    ? "HERE"
+                                                                                        : "GO"});
         }
         return;
     }
@@ -1115,6 +1142,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"RUMBLE INTENSITY", FloatText(v.rumble_intensity, 2)});
             rows.push_back({"GRIP INPUT", OnOff(v.grip_inputs_enabled)});
             rows.push_back({"A BUTTON JUMP", OnOff(v.combat_jump_use_primary_button)});
+            rows.push_back({"MORPH BALL JUMP", BallJump::MenuText(v.ball_jump)});
             rows.push_back({"LONGER HELD PRESS FOR VR MENU", OnOff(v.vr_menu_hold_left_stick)});
             rows.push_back({"MENU REQUIRES HAND NEAR HEAD", OnOff(v.vr_menu_requires_head_zone)});
         } else {
@@ -1551,6 +1579,7 @@ inline void ResetController(PortVrSettings& v) {
     v.trackpad_press_threshold = 0.5f;
     v.index_grip_press_threshold = 0.5f;
     v.combat_jump_use_primary_button = false;
+    v.ball_jump = PortVrSettings{}.ball_jump;
     v.vr_menu_hold_left_stick = false;
     v.vr_menu_requires_head_zone = false;
     v.vr_menu_floating = false;
@@ -1603,6 +1632,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.trackpad_press_threshold = d.trackpad_press_threshold;
     v.index_grip_press_threshold = d.index_grip_press_threshold;
     v.combat_jump_use_primary_button = d.combat_jump_use_primary_button;
+    v.ball_jump = d.ball_jump;
     v.gun_targeting_enabled = d.gun_targeting_enabled;
     v.cannon_targeting = d.cannon_targeting;
     v.gun_targeting_distance = d.gun_targeting_distance;
@@ -2018,6 +2048,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
         case 5:
             v.combat_jump_use_primary_button = !v.combat_jump_use_primary_button;
             break;
+        case kControlBallJumpIndex: // NONE -> FLICK -> JUMP BUTTON -> BOTH
+            v.ball_jump = BallJump::Next(v.ball_jump);
+            break;
         case 6:
             v.vr_menu_hold_left_stick = !v.vr_menu_hold_left_stick;
             break;
@@ -2216,9 +2249,10 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
                 actions.ReloadRoom();
                 break;
             default: {
-                const DebugPageKind list = item == TeleportItem::Worlds ? DebugPageKind::Worlds
-                                           : item == TeleportItem::Rooms ? DebugPageKind::Rooms
-                                                                         : DebugPageKind::DarkRooms;
+                const DebugPageKind list = item == TeleportItem::Worlds   ? DebugPageKind::Worlds
+                                           : item == TeleportItem::Rooms  ? DebugPageKind::Rooms
+                                           : item == TeleportItem::Bosses ? DebugPageKind::Bosses
+                                                                          : DebugPageKind::DarkRooms;
                 if (!TeleportPlaces(view, list).empty()) {
                     SetPage(s, view, DebugListPage(view, list));
                 }
@@ -2234,7 +2268,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
                 if (IsHere(view, page.kind, place)) {
                     return;
                 }
-                if (page.kind == DebugPageKind::Worlds) {
+                if (page.kind == DebugPageKind::Bosses) {
+                    actions.StartBossFight(place.id);
+                } else if (page.kind == DebugPageKind::Worlds) {
                     actions.GoToWorld(place.id);
                 } else {
                     actions.GoToRoom(place.id);

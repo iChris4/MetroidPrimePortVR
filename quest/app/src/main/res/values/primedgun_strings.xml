@@ -140,6 +140,12 @@
     <string name="primedgun_combat_jump_use_primary_button">Use A button for jump</string>
     <string name="primedgun_beam_wheel_hud_highlight">Beam wheel lights the HUD beam box</string>
     <string name="primedgun_beam_wheel_hud_highlight_note">While B holds the beam wheel open, the beam the cannon points at has its box on the HUD lit.</string>
+    <string name="primedgun_ball_jump">Morph Ball jump</string>
+    <string name="primedgun_ball_jump_none">None</string>
+    <string name="primedgun_ball_jump_flick">Flick (default)</string>
+    <string name="primedgun_ball_jump_button">Jump button</string>
+    <string name="primedgun_ball_jump_both">Both</string>
+    <string name="primedgun_ball_jump_note">In Morph Ball: a flick of the gun hand\'s controller springs the ball (Metroid Prime Trilogy\'s Wii Remote flick), or the right stick pushed up, or both. Needs the Morph Ball Bombs. None turns it off.</string>
 
     <string name="primedgun_section_rumble_grip">Rumble / Grip Inputs</string>
     <string name="primedgun_rumble">Rumble</string>

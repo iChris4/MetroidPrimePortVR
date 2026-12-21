@@ -7,6 +7,7 @@
 #include "port_ap_world.h"
 #include "port_apclient.h"
 #include "port_beam_doors.h"
+#include "port_boss_fight.h"
 #include "port_radial.h"
 #include "port_disc_replace.h"
 #include "port_disc_verify.h"
@@ -1119,6 +1120,28 @@ void CmdFire(CStateManager& mgr) {
   ent->SendScriptMsgs(static_cast< EScriptObjectState >(state), mgr, kSM_None);
   Out("fired %s of u%u %08X: %d connections", kStateNames[state], ent->GetUniqueId().Value(),
       ent->GetEditorId().Value(), count);
+  Finish();
+}
+
+// bossfight [n|key]: DEBUG > TELEPORT > BOSS FIGHTS. Without an argument it lists the fights
+// and the one under way; with one it warps to that fight's room and starts it there, also on a
+// save that has beaten the boss (port_boss_fight.h). It answers at once: the warp follows.
+void CmdBossFight(CStateManager&) {
+  if (sCmd.args.size() < 2) {
+    for (int i = 0; i < PortBossFight::Count(); ++i) {
+      Out("%2d  %-14s %s", i + 1, PortBossFight::Key(i), PortBossFight::Name(i));
+    }
+    Out("%s", PortBossFight::Status().c_str());
+    return Finish();
+  }
+  const int index = PortBossFight::Find(Lower(sCmd.args[1]));
+  if (index < 0) {
+    return Finish("no such boss fight (bossfight lists them)");
+  }
+  if (!PortBossFight::Start(index)) {
+    return Finish("no game");
+  }
+  Out("starting %s: warping there", PortBossFight::Name(index));
   Finish();
 }
 
@@ -5006,6 +5029,9 @@ const CommandSpec kCommands[] = {
      "send <id> <msg>            deliver a script message (name or number; relays fire on SetToZero)"},
     {"fire", nullptr, CmdFire,
      "fire <id> <state>          the object sends that state's connections, as when it reaches it (active or not)"},
+    {"bossfight", nullptr, CmdBossFight,
+     "bossfight [n|key]          list the boss fights (DEBUG > TELEPORT > BOSS FIGHTS), or warp to one and start it,\n"
+     "                           also on a save that beat it: its rooms load as a new game has them, the save keeps its own"},
     {"cinespeed", CmdCineSpeed, nullptr,
      "cinespeed [n]              cinematics run n times faster and are never skipped (0 = off; the shader tour)"},
     {"vrset", CmdVrSet, nullptr,

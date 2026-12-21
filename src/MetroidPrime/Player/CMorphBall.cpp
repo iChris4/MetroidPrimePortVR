@@ -41,6 +41,7 @@
 #include "port_apclient.h"
 #include "port_debug.h"
 #include "port_model_variant.h"
+#include "vr/vr_pad.h"
 #include "port_ball_looks.h"
 #include "port_dread_samus_mod.h"
 #include "port_remastered_ball_light.h"
@@ -492,9 +493,12 @@ bool SpringBallUnlocked(const CStateManager& mgr) {
   const bool bombs = mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_MorphBallBombs);
   const int rule = PortAp::SpringBallRule();
   if (rule >= 0) {
-    return rule == 2 || (rule == 1 && bombs);
+    // PortVr: the VR menu's MORPH BALL JUMP set to NONE turns it off on the controllers.
+    return PortVr::VrSpringBallEnabled(true) && (rule == 2 || (rule == 1 && bombs));
   }
-  return PortDebug::SpringBall() && bombs;
+  // PortVr: with the VR controllers on the pad, the VR menu's MORPH BALL JUMP decides in place of
+  // the Spring Ball setting.
+  return PortVr::VrSpringBallEnabled(PortDebug::SpringBall()) && bombs;
 }
 } // namespace
 #endif

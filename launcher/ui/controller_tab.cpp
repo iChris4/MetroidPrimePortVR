@@ -33,6 +33,18 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
             "vr_beam_wheel_hud_highlight",
             QObject::tr("While the beam selector is held, the beam the cannon points at has its "
                         "box on the HUD lit."));
+  ctx.Combo(layout, QObject::tr("Morph Ball jump"), "vr_ball_jump",
+            {{QObject::tr("None"), QStringLiteral("none")},
+             {QObject::tr("Flick (default)"), QStringLiteral("flick")},
+             {QObject::tr("Jump button"), QStringLiteral("button")},
+             {QObject::tr("Both"), QStringLiteral("both")}});
+  auto* ballJumpNote =
+      new QLabel(QObject::tr("In Morph Ball: a flick of the gun hand's controller springs the ball "
+                             "(Metroid Prime Trilogy's Wii Remote flick), or the right stick pushed "
+                             "up, or both. Needs the Morph Ball Bombs. None turns it off."));
+  ballJumpNote->setWordWrap(true);
+  ballJumpNote->setObjectName(QStringLiteral("PrimedGunMuted"));
+  layout->addWidget(ballJumpNote);
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Rumble")));
@@ -107,7 +119,7 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
           "vr_rumble_enabled",
           "vr_rumble_intensity",
           "vr_rumble_hand", "vr_xr_dpad_enabled", "vr_combat_jump_use_primary_button",
-          "vr_beam_wheel_hud_highlight",
+          "vr_ball_jump", "vr_beam_wheel_hud_highlight",
           "vr_grip_inputs_enabled", "vr_grip_inputs_use_trackpad", "vr_trackpad_press_threshold",
           "vr_index_grip_press_threshold", "vr_directional_movement_enabled",
           "vr_directional_movement_use_right_stick", "vr_directional_movement_use_hmd_direction",

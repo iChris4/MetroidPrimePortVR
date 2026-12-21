@@ -405,6 +405,7 @@ set(MP_PORT_SOURCES
     platform/port_tracker.cpp
     platform/port_beam_doors.cpp
     platform/port_beam_doors_side.cpp
+    platform/port_boss_fight.cpp
     platform/port_map_pickups.cpp
     platform/port_map_batch.cpp
     platform/port_surface_culling.cpp
@@ -1046,6 +1047,7 @@ if(MP_BUILD_TESTS)
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
     mp_port_test(port_vr_visor_dpad_tests SOURCES tests/port_vr_visor_dpad.cpp
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
+    mp_port_test(port_vr_ball_jump_tests SOURCES tests/port_vr_ball_jump.cpp INCLUDES platform/include)
     mp_port_test(port_vr_beam_wheel_tests SOURCES tests/port_vr_beam_wheel.cpp
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
     mp_port_test(port_vr_menu_tests SOURCES tests/port_vr_menu.cpp
@@ -1654,6 +1656,7 @@ if(MP_BUILD_TESTS)
     mp_port_test(port_env_tests SOURCES tests/port_env.cpp INCLUDES platform/include)
     mp_port_test(port_shader_hold_tests SOURCES tests/port_shader_hold.cpp INCLUDES platform/include)
     mp_port_test(port_shaders_ready_tests SOURCES tests/port_shaders_ready.cpp INCLUDES platform/include)
+    mp_port_test(port_boss_fight_tests SOURCES tests/port_boss_fight.cpp INCLUDES platform/include)
     mp_port_test(port_bytes_hash_tests SOURCES tests/port_bytes_hash.cpp INCLUDES platform/include)
     mp_port_test(port_air_mover_contact_tests
         SOURCES tests/port_air_mover_contact.cpp

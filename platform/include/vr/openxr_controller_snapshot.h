@@ -55,6 +55,7 @@ struct OpenXRControllerState {
 
 struct OpenXRInputSnapshot {
     bool runtime_active = false;    // a session is running and focused
+    bool withheld = false;          // the VR menu has the controllers: the game sees them idle
     uint64_t frame_serial = 0;
     int64_t sample_time_xr = 0;     // XrTime the poses were located at
     OpenXRPoseState head_pose;      // centre eye, same space as the controllers
