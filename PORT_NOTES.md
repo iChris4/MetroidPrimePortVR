@@ -1,3 +1,25 @@
+## 2026-12-21: the player's run with the eye-pass skip; list 9835 rows
+
+The player played 46 minutes: the Meta Ridley fight in Artifact Temple (its
+ending cutscene included), then Tallon Overworld, Chozo Ruins, Magmoor
+Caverns, Phendrana Drifts, Phazon Mines and the Frigate. Start: 4837
+pipelines ready 10.5 s after startup, 0 Dawn misses, nothing pruned. In play:
+64 new pipelines, 46 of them in the Ridley fight (the tour's boss step covers
+its start only), 8 Pit Tunnel, 6 Tower of Light, 4 Temple Lobby; 0 waits,
+3893 skipped draws (3403 in the fight). Each differs from a list row in one to
+six bytes: alphaUpdate on (2786), dstAlpha 255 where the list has none
+(2764-2767), depthUpdate (2785), blend factors (2752, 2756), colour channel 0
+lit or unlit (2420-2428), TEV stage bytes, or the vertex format.
+
+List: the 9716-row list and the player's export (`build/usertest1221-export`),
+9835 rows (82 new, 37 EyeClipImmediate twins); all 64 are in it; `check`
+clean. The export went through the launcher (the APK is a release build:
+`run-as` is refused).
+
+Quest 3, the new APK, data kept: Compile Shaders 4917 pipelines (4837 before)
+in 10.1 s, 0 failed. `ctest -L port`: the same four failures (vr_menu,
+launcher, arm_ik, settings_index).
+
 ## 2026-12-20: VR eye passes skip a pipeline still building
 
 A pipeline the startup compile did not have made the draw thread wait for its
