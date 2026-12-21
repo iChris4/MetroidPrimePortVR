@@ -1,3 +1,20 @@
+## 2026-12-21: the player's boss fights from the debug menu; list 9886 rows
+
+The player started fights from DEBUG > TELEPORT > BOSS FIGHTS in two sessions: the Incinerator
+Drone (Burn Dome), then Hive Totem, Flaahgra and Thardus. Starts: 4917 and 4921 pipelines ready
+9.8 s and 10.3 s after startup, 0 Dawn misses. In play: 30 new pipelines (15 draws, each mono and
+MultiviewClip): 24 in the Thardus fight (Quarantine Cave), 4 Incinerator Drone, 2 Flaahgra, none
+in the Hive Totem fight; 0 late misses, 317 skipped draws. The tour's boss steps cover each
+fight's start only (`tools/quest_shader_tour.py`); these draws come later in the fight. Each differs
+from a list row in one to nine bytes: alphaUpdate on with dstAlpha 255 (2764-2767, 2786),
+depthUpdate (2785), blend factors (2752, 2756), colour channel 0 lit or unlit (2420-2428), TEV
+stage bytes, byte 2524, or the vertex format (Burn Dome).
+
+List: the 9835-row list and the player's export (`build/usertest1221b-export`, with both logs),
+9886 rows (33 new, 16 EyeClipImmediate twins, 2 eye rows of screen-only mono rows); all 30 are in
+it; `check` clean. `ctest -L port`: the same four failures (vr_menu,
+launcher, arm_ik, settings_index).
+
 ## 2026-12-21: the elevator ride follows the cinematic-screen setting in the headset
 
 Reported by the player: with Cinematic cutscene on the VR screen off, an elevator's ride between
