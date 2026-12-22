@@ -547,6 +547,7 @@ set(MP_PORT_SOURCES
     platform/port_suit_colours.cpp
     platform/port_suit_colours_disc.cpp
     platform/port_hints.cpp
+    platform/port_skip_prompt.cpp
     platform/port_ws.cpp
     platform/port_disc_verify.cpp
     platform/port_disc_replace.cpp
@@ -1740,6 +1741,7 @@ if(MP_BUILD_TESTS)
             platform/input/port_input_bindings.cpp platform/input/port_input_engine.cpp
         INCLUDES platform/include)
     mp_port_test(port_tick_pair_tests SOURCES tests/port_tick_pair.cpp INCLUDES platform/include)
+    mp_port_test(port_skip_prompt_tests SOURCES tests/port_skip_prompt.cpp INCLUDES platform/include)
     mp_port_test(port_dynamic_res_tests
         SOURCES tests/port_dynamic_res.cpp platform/port_dynamic_res.cpp
         INCLUDES platform/include)

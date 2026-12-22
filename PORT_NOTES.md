@@ -1,3 +1,25 @@
+## 2026-12-22: skipping a cutscene asks "Skip cutscene?" first
+
+Asked by the player, who knows the box from the Echoes port. While a cutscene that can be skipped
+plays, A or Start (A or Y on the headset's controllers) now puts up "Skip cutscene?" and a second
+press within 3 s skips; before, one press skipped at once. The box goes away on its own and with the
+cutscene. One that can't be skipped (not yet seen, with `skippable_cutscenes` off) shows nothing.
+On the TV as well as in the headset.
+
+- `platform/port_skip_prompt.cpp`: the box is the scan visor's message frame (`FRME_ScanHudFlat`),
+  in a copy of its own, with only its text, bracket and A button, the bracket resized to the text
+  (`port_skip_prompt_math.h`, from Echoes' port_game_ui). Its resources come through
+  `CResFactory::PortBuildNow`, not the factory's load list, which is keyed by id alone: the game
+  loading the same one would end up sharing it. No frame, no question: one press skips.
+- `CMFGame.cpp` asks or skips on the press; `CInGameGuiManager.cpp` loads and draws the box. In the
+  immersive view it stands on the message boxes' held (or floating) screen.
+- `MP_SKIP_CUTSCENES` and the test runs' fast cutscenes don't ask.
+
+PC (flat): the Parasite Queen's intro asked on A and skipped on the second; Thardus' asked on Start,
+the box left after 3 s with the cutscene still playing, and A asked again. Neither run needed a
+pipeline the shipped lists lack. The player reported it working in the headset.
+`ctest -L port`: 212 of 216, the four known failures (VR menu, launcher, arm IK, settings index).
+
 ## 2026-12-22: the headset menu's DEBUG tab gets a CHEATS page
 
 Asked by the player in Echoes: cheats were mostly on the desktop's F1 overlay only. DEBUG's second

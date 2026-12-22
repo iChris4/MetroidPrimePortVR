@@ -72,6 +72,11 @@ public:
   void PortLoadListCounts(int& total, int& pending);
   // Finishes the loads in flight, then CResLoader::PortReopenPaks.
   void PortReopenPaks(void (*between)());
+  // Builds a resource from its own read, whether or not one of the same id is in the load list
+  // (Build would hand over that load's object).
+  rstl::auto_ptr< IObj > PortBuildNow(const SObjectTag& tag, const CVParamTransfer& params) {
+    return BuildSync(tag, params);
+  }
   // Reads a load again when its read ended without filling the buffer.
   bool PortRetryFailedRead(SLoadingData& data);
 #endif

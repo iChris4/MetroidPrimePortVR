@@ -1060,8 +1060,9 @@
   `mark`.
 - Skippable cutscenes (F1 > Game > Cutscenes, pause Options > Visor,
   `skippable_cutscenes`, off by default; always on in randomizer and
-  Archipelago games) lets Start skip every cutscene, including the ones retail
-  never lets you skip and ones not yet watched. It applies randomprime's
+  Archipelago games) lets you skip every cutscene, including the ones retail
+  never lets you skip and ones not yet watched. A or Start asks "Skip
+  cutscene?", and a second press within 3 seconds skips. It applies randomprime's
   "skippable" room-script patches (`tools/gen_skippable_cutscenes.py`
   generates them from two randomprime ISOs) plus its engine tweaks (rotations
   finish at once, a Reset ends a beetle's emergence, no skip without a

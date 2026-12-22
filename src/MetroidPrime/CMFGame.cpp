@@ -40,6 +40,7 @@
 #include "MetroidPrime/CScriptLayerManager.hpp"
 #include "port_room_env.h"
 #include "port_savestate.h"
+#include "port_skip_prompt.h"
 #include "MetroidPrime/HUD/CSamusHud.hpp"
 #include <dolphin/gx/GXExtra.h>
 
@@ -138,6 +139,14 @@ CIOWin::EMessageReturn CMFGame::OnMessage(const CArchitectureMessage& message,
         }
       }
     }
+#ifdef TARGET_PC
+    // Port: the "Skip cutscene?" question goes with the cutscene it asks about.
+    if (PortSkipPrompt::Shown() &&
+        (mFlowState != kGFS_InGame || mStateManager->GetCinematicSkipObject() == kInvalidUniqueId ||
+         !mStateManager->GetCameraManager()->IsInCinematicCamera())) {
+      PortSkipPrompt::Dismiss();
+    }
+#endif
     switch (mFlowState) {
     case kGFS_CinematicSkip: {
       mCineSkipTime += dt;
@@ -243,6 +252,12 @@ CIOWin::EMessageReturn CMFGame::OnMessage(const CArchitectureMessage& message,
 #endif
         if (skipPress) {
           if (cineCam && mStateManager->GetCinematicSkipObject() != kInvalidUniqueId) {
+#ifdef TARGET_PC
+            // Port: the first press asks "Skip cutscene?", a second one while it shows skips.
+            if (!PortSkipPrompt::Press()) {
+              break;
+            }
+#endif
             CMidiManager::StopAll();
             mSkippedCineCam = cineCam->GetUniqueId();
             mFlowState = kGFS_CinematicSkip;

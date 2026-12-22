@@ -4,6 +4,7 @@
 #include "port_mods.h"
 #include "port_pause_lighting.h"
 #include "port_room_env.h"
+#include "port_skip_prompt.h"
 #include <dolphin/gx/GXExtra.h>
 #endif
 
@@ -287,6 +288,9 @@ bool CInGameGuiManager::CheckLoadComplete(const CStateManager& mgr) {
       x18c_mapCamXf = CTransform4f(x170_camRotate.BuildTransform(), x180_camOffset);
       BeginStateTransition(kIGGS_InGame, mgr);
       x18_loadPhase = kLP_Done;
+#ifdef TARGET_PC
+      PortSkipPrompt::Load();
+#endif
     } else {
       return false;
     }
@@ -801,6 +805,8 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
     CGraphics::SetDepthRange(vrDepthNear, vrDepthFar);
     AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_WORLD);
   }
+  // Port: the "Skip cutscene?" question over a playing cutscene (port_skip_prompt.h).
+  PortSkipPrompt::Draw();
 #endif
 #ifdef TARGET_PC
   // PortVr: in the headset's immersive view the pause menu and logbook go on
@@ -1148,12 +1154,14 @@ void CInGameGuiManager::PortVrRefreshPausedScreens() const {
   // or the morph ball's HUD comes up, and held while either stays (read at the
   // next frame's begin). A box opened in the morph ball shares the ball HUD's
   // screen. Switching to fixed mid-box, the screen is placed when it comes back.
+  // The "Skip cutscene?" question stands on it too.
   const bool ballHud = !x34_samusHud.null() && x34_samusHud->PortVrBallHudShown();
   // The 3D map is held still even with vr_floating_hud, so the head can look
   // around it.
   const bool live = x3c_pauseScreenBlur->PortVrLiveWorld();
   aurora_set_stereo_screen_anchor(PortVrMapInView() ||
-                                  (!PortVr::VrFloatingHud() && (live || ballHud)));
+                                  (!PortVr::VrFloatingHud() &&
+                                   (live || ballHud || PortSkipPrompt::Shown())));
 }
 
 bool CInGameGuiManager::PortVrMapInView() const {
