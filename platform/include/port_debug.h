@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <span>
 #include <string>
 
 // Runtime debug settings shared between the platform layer and the game.
@@ -752,6 +753,17 @@ bool CheatFullHealth();
 int CheatSuitChoice();
 bool CheatWearSuit(int choice);
 bool CheatGrantEverything();
+// The upgrades and the artifacts the cheats give or take one by one (F1 > Debug > Cheats, the
+// headset's VR menu); `type` is a CPlayerState::EItemType. An artifact lights its Artifact Temple
+// totem too. False, doing nothing, with no game running. Main thread.
+struct CheatItem {
+  const char* name;
+  int type;
+};
+std::span< const CheatItem > CheatUpgrades();
+std::span< const CheatItem > CheatArtifacts();
+bool CheatHasItem(int type);
+bool CheatSetItem(int type, bool owned);
 // Cheat: the Phazon Beam takes the Power Beam's place, anywhere (F1 > Debug > Cheats).
 bool PhazonBeamCheat();
 void SetPhazonBeamCheat(bool enabled);

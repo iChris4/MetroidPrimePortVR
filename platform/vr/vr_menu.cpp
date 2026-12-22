@@ -12,6 +12,7 @@
 
 #if defined(MP_ENABLE_OPENXR)
 #include "cannon_textures.h"
+#include "port_apclient.h"
 #include "port_boss_fight.h"
 #include "port_debug.h"
 #include "port_discord.h"
@@ -39,7 +40,10 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
+#include <span>
 #include <string>
+#include <vector>
 #endif
 
 namespace PortVr {
@@ -69,6 +73,50 @@ void GoToArea(CWorld& world, int area) {
         PortDebug::RequestWorldTeleport(static_cast< uint32_t >(gpGameState->CurrentWorldAssetId()),
                                         static_cast< uint32_t >(world.IGetAreaAlways(TAreaId(area))->IGetAreaAssetId()));
     }
+}
+
+// DEBUG's CHEATS rows, their ids the places in this list: the F1 overlay's Cheats page
+// without what the first page has. `held`: off in the Original experience and with
+// Archipelago connected, whatever is set.
+struct CheatRow {
+    const char* name;
+    bool (*get)();
+    void (*set)(bool);
+    bool held;
+};
+template < unsigned Kind >
+constexpr CheatRow InfiniteAmmoRow(const char* name) {
+    return {name, [] { return (PortDebug::InfiniteAmmoSet() & Kind) != 0; },
+            [](bool on) { PortDebug::SetInfiniteAmmo(Kind, on); }, true};
+}
+constexpr CheatRow kCheatRows[] = {
+    InfiniteAmmoRow< PortDebug::kInfAmmoMissile >("Infinite Missiles"),
+    InfiniteAmmoRow< PortDebug::kInfAmmoPowerBomb >("Infinite Power Bombs"),
+    {"Phazon Beam", PortDebug::PhazonBeamCheat, PortDebug::SetPhazonBeamCheat, false},
+    {"Moon jump", PortDebug::MoonJumpSet, PortDebug::SetMoonJump, true},
+    {"Boost anywhere", PortDebug::BoostAnywhereSet, PortDebug::SetBoostAnywhere, true},
+    {"Steer while boosting", PortDebug::BoostSteerSet, PortDebug::SetBoostSteer, true},
+};
+
+void AddCheats(VrMenu::View& view) {
+    const char* held = PortDebug::OriginalExperience() ? "ORIGINAL EXPERIENCE"
+                       : PortAp::Connected()           ? "ARCHIPELAGO"
+                                                       : nullptr;
+    for (uint32_t i = 0; i < std::size(kCheatRows); ++i) {
+        const CheatRow& row = kCheatRows[i];
+        const char* row_held = row.held ? held : nullptr;
+        view.cheats.push_back({i, row.name, row_held == nullptr && row.get(), row_held});
+    }
+    if (PortDebug::StateManager() == nullptr) {
+        return;
+    }
+    const auto add = [](std::vector< VrMenu::CheatEntry >& list, std::span< const PortDebug::CheatItem > items) {
+        for (const PortDebug::CheatItem& item : items) {
+            list.push_back({static_cast< uint32_t >(item.type), item.name, PortDebug::CheatHasItem(item.type)});
+        }
+    };
+    add(view.upgrades, PortDebug::CheatUpgrades());
+    add(view.keys, PortDebug::CheatArtifacts());
 }
 
 // The menu's actions on the port: the settings file, the port's save states
@@ -182,6 +230,16 @@ public:
         m_save = true;
     }
     void SetDrawTags(bool on) override { PortDebug::SetDrawTags(on); }
+
+    // DEBUG's CHEATS page: the F1 overlay's Cheats page. The Phazon Beam is a setting, the
+    // other switches last the session.
+    void SetCheat(uint32_t id, bool on) override {
+        if (id < std::size(kCheatRows)) {
+            kCheatRows[id].set(on);
+            m_save = true;
+        }
+    }
+    void SetItem(uint32_t type, bool owned) override { PortDebug::CheatSetItem(static_cast< int >(type), owned); }
 
     // DEBUG's TELEPORT pages: the F1 overlay's Teleport block and its requests. The
     // overlay has no previous/next buttons here (Echoes' has); these step through the
@@ -439,6 +497,7 @@ VrMenu::View BuildView(Menu& menu, const PortVrSettings& settings, double now) {
     view.eye_height = eye.scaled_height;
     // Only DEBUG shows the lists, and they are a few dozen names to copy.
     if (menu.state.tab == VrMenu::kDebugTab) {
+        AddCheats(view);
         AddTeleportPlaces(view);
     }
     return view;

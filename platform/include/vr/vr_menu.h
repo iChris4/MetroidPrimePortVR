@@ -29,8 +29,8 @@
 // - Two tabs of the port's own join PrimedGun's six: CONFIG, next to LAYOUT,
 //   holds the headset renderer's settings, and DEBUG, last, the F1 overlay's
 //   cheats, audio and log switches with live readouts, then on its next pages
-//   the overlay's Teleport block. To fit eight, each tab is as wide as its
-//   label.
+//   the rest of the overlay's cheats and its Teleport block. To fit eight,
+//   each tab is as wide as its label.
 // - The game's frame rate shows beside the title on every tab.
 
 #pragma once
@@ -294,6 +294,15 @@ struct TeleportPlace {
     std::string name;
 };
 
+// A switch on DEBUG's CHEATS page, or an item on its lists (`on`: Samus has
+// it), by the game's own number and name.
+struct CheatEntry {
+    uint32_t id = 0;
+    std::string name;
+    bool on = false;
+    const char* held = nullptr; // what decides it instead (ORIGINAL EXPERIENCE): takes no click
+};
+
 // What the menu shows besides its own state and the VR settings: which
 // platform's rows, and the game's and the headset's live values. The game
 // thread fills it each frame (vr_menu.cpp); the tests make their own.
@@ -317,6 +326,11 @@ struct View {
     float headset_fps = 0.0f; // new frames to the headset per second
     float game_fps = 0.0f;    // frames the game drew per second; 0 while unknown
     uint32_t draws = 0; // GX draws in the game's last frame
+    // DEBUG's CHEATS page: the game's own switches, then while a game runs the
+    // items to give or take.
+    std::vector<CheatEntry> cheats;
+    std::vector<CheatEntry> upgrades; // `id` is the inventory's item type
+    std::vector<CheatEntry> keys;     // the same: the artifacts, or Echoes' temple keys
     // DEBUG's TELEPORT pages, filled while a game runs: the overlay's room and
     // world pickers, in its order.
     std::vector<TeleportPlace> rooms;      // the current world's (Light Aether's on Echoes)
@@ -359,6 +373,9 @@ public:
     virtual void SetLogFile(bool on) = 0;
     virtual void SetDrawTags(bool on) = 0;
     virtual void SetQuickResume(bool on) = 0;
+    // DEBUG's CHEATS page: a switch by its CheatEntry's id; an item given or taken away.
+    virtual void SetCheat(uint32_t id, bool on) = 0;
+    virtual void SetItem(uint32_t type, bool owned) = 0;
     // DEBUG's TELEPORT pages: the overlay's Teleport block.
     virtual void CycleArea(int direction) = 0;
     virtual void CycleWorld(int direction) = 0;
@@ -496,7 +513,7 @@ enum class DebugItem : uint8_t {
 };
 inline constexpr uint32_t kDebugItems = 14;
 
-// DEBUG's second page, TELEPORT: the overlay's Teleport block. Its room and
+// DEBUG's third page, TELEPORT: the overlay's Teleport block. Its room and
 // world pickers are lists here, on the pages after it, which the last rows
 // open where the player is: the headset has no keyboard for the filter. The
 // last, BOSS FIGHTS, lists the bosses whose fight a row warps to and starts.
@@ -538,11 +555,25 @@ inline TeleportList TeleportItems(const View& view) {
     return list;
 }
 
-// DEBUG's pages: its own rows, TELEPORT, then the worlds and the rooms, each
-// list kRowsPerPage to a page and from a page of its own.
-enum class DebugPageKind : uint8_t { Switches, Teleport, Worlds, Rooms, DarkRooms, Bosses };
-inline constexpr std::array<DebugPageKind, 4> kTeleportLists = {DebugPageKind::Worlds, DebugPageKind::Rooms,
-                                                                DebugPageKind::DarkRooms, DebugPageKind::Bosses};
+// DEBUG's pages: its own rows, CHEATS, TELEPORT, then the lists those two open,
+// each kRowsPerPage to a page and from a page of its own.
+enum class DebugPageKind : uint8_t {
+    Switches,
+    Cheats,
+    Teleport,
+    Upgrades,
+    Keys,
+    Worlds,
+    Rooms,
+    DarkRooms,
+    Bosses,
+};
+inline constexpr uint32_t kDebugFirstListPage = 3;
+inline constexpr std::array<DebugPageKind, 6> kDebugLists = {DebugPageKind::Upgrades,  DebugPageKind::Keys,
+                                                             DebugPageKind::Worlds,    DebugPageKind::Rooms,
+                                                             DebugPageKind::DarkRooms, DebugPageKind::Bosses};
+// CHEATS' last rows open these.
+inline constexpr std::array<DebugPageKind, 2> kItemLists = {DebugPageKind::Upgrades, DebugPageKind::Keys};
 
 struct DebugPage {
     DebugPageKind kind = DebugPageKind::Switches;
@@ -552,6 +583,14 @@ struct DebugPage {
     uint32_t pages = 1;  // the list's pages
 };
 
+constexpr bool IsItemList(DebugPageKind list) {
+    return list == DebugPageKind::Upgrades || list == DebugPageKind::Keys;
+}
+
+inline const std::vector<CheatEntry>& CheatItems(const View& view, DebugPageKind list) {
+    return list == DebugPageKind::Keys ? view.keys : view.upgrades;
+}
+
 inline const std::vector<TeleportPlace>& TeleportPlaces(const View& view, DebugPageKind list) {
     return list == DebugPageKind::Worlds      ? view.worlds
            : list == DebugPageKind::DarkRooms ? view.dark_rooms
@@ -559,14 +598,18 @@ inline const std::vector<TeleportPlace>& TeleportPlaces(const View& view, DebugP
                                               : view.rooms;
 }
 
+inline size_t ListSize(const View& view, DebugPageKind list) {
+    return IsItemList(list) ? CheatItems(view, list).size() : TeleportPlaces(view, list).size();
+}
+
 inline uint32_t ListPages(size_t entries) {
     return static_cast<uint32_t>((entries + kRowsPerPage - 1) / kRowsPerPage);
 }
 
 inline uint32_t DebugPageCount(const View& view) {
-    uint32_t pages = 2;
-    for (const DebugPageKind list : kTeleportLists) {
-        pages += ListPages(TeleportPlaces(view, list).size());
+    uint32_t pages = kDebugFirstListPage;
+    for (const DebugPageKind list : kDebugLists) {
+        pages += ListPages(ListSize(view, list));
     }
     return pages;
 }
@@ -578,11 +621,16 @@ inline DebugPage DebugPageAt(const View& view, uint32_t page) {
         at.count = kDebugItems;
         return at;
     }
+    if (page == 1) {
+        at.kind = DebugPageKind::Cheats;
+        at.count = static_cast<uint32_t>(view.cheats.size() + kItemLists.size());
+        return at;
+    }
     at.kind = DebugPageKind::Teleport;
     at.count = TeleportItems(view).count;
-    uint32_t start = 2;
-    for (const DebugPageKind list : kTeleportLists) {
-        const size_t entries = TeleportPlaces(view, list).size();
+    uint32_t start = kDebugFirstListPage;
+    for (const DebugPageKind list : kDebugLists) {
+        const size_t entries = ListSize(view, list);
         const uint32_t pages = ListPages(entries);
         if (page >= start && page < start + pages) {
             at.kind = list;
@@ -609,20 +657,23 @@ inline bool IsHere(const View& view, DebugPageKind list, const TeleportPlace& pl
 // The page of a list that shows where the player is, else its first; the list
 // must not be empty.
 inline uint32_t DebugListPage(const View& view, DebugPageKind list) {
-    uint32_t start = 2;
-    for (const DebugPageKind kind : kTeleportLists) {
-        const std::vector<TeleportPlace>& places = TeleportPlaces(view, kind);
-        if (kind == list) {
+    uint32_t start = kDebugFirstListPage;
+    for (const DebugPageKind kind : kDebugLists) {
+        if (kind != list) {
+            start += ListPages(ListSize(view, kind));
+            continue;
+        }
+        if (!IsItemList(list)) {
+            const std::vector<TeleportPlace>& places = TeleportPlaces(view, list);
             for (size_t i = 0; i < places.size(); ++i) {
                 if (IsHere(view, list, places[i])) {
                     return start + static_cast<uint32_t>(i / kRowsPerPage);
                 }
             }
-            return start;
         }
-        start += ListPages(places.size());
+        return start;
     }
-    return 1;
+    return 0;
 }
 
 inline constexpr std::array<float, 5> kRefreshRates = {0.0f, 72.0f, 80.0f, 90.0f, 120.0f};
@@ -1032,6 +1083,19 @@ inline std::string PlaceText(const std::string& name) {
     return text;
 }
 
+// CHEATS' rows: the game's switches, then its item lists.
+inline Row CheatRow(const View& view, uint32_t index) {
+    if (index < view.cheats.size()) {
+        const CheatEntry& cheat = view.cheats[index];
+        return {PlaceText(cheat.held != nullptr ? cheat.name + " - " + cheat.held : cheat.name), OnOff(cheat.on)};
+    }
+    const DebugPageKind list = kItemLists[std::min<size_t>(index - view.cheats.size(), kItemLists.size() - 1)];
+    return {list == DebugPageKind::Upgrades ? "UPGRADES - GIVE OR TAKE"
+            : view.dimensions               ? "TEMPLE KEYS - GIVE OR TAKE"
+                                            : "ARTIFACTS - GIVE OR TAKE",
+            !view.in_game ? "NO GAME" : CheatItems(view, list).empty() ? "NONE" : "LIST"};
+}
+
 // Beside SAVE SETTINGS and RESET ALL: which of DEBUG's pages this is, the
 // TELEPORT page naming the world the player is in.
 inline std::string DebugHeadline(const View& view, const DebugPage& page) {
@@ -1041,6 +1105,12 @@ inline std::string DebugHeadline(const View& view, const DebugPage& page) {
     switch (page.kind) {
     case DebugPageKind::Switches:
         return {};
+    case DebugPageKind::Cheats:
+        return "CHEATS";
+    case DebugPageKind::Upgrades:
+        return numbered("UPGRADES");
+    case DebugPageKind::Keys:
+        return numbered(view.dimensions ? "TEMPLE KEYS" : "ARTIFACTS");
     case DebugPageKind::Teleport:
         for (const TeleportPlace& world : view.worlds) {
             if (IsHere(view, DebugPageKind::Worlds, world)) {
@@ -1066,6 +1136,18 @@ inline void AddDebugRows(std::vector<Row>& rows, const State& s, const PortVrSet
     case DebugPageKind::Switches:
         for (uint32_t i = 0; i < kDebugItems; ++i) {
             rows.push_back(DebugRow(s, v, view, static_cast<DebugItem>(i)));
+        }
+        return;
+    case DebugPageKind::Cheats:
+        for (uint32_t i = 0; i < page.count; ++i) {
+            rows.push_back(CheatRow(view, i));
+        }
+        return;
+    case DebugPageKind::Upgrades:
+    case DebugPageKind::Keys:
+        for (uint32_t i = 0; i < page.count; ++i) {
+            const CheatEntry& item = CheatItems(view, page.kind)[page.first + i];
+            rows.push_back({PlaceText(item.name), item.on ? "OWNED" : "MISSING"});
         }
         return;
     case DebugPageKind::Teleport: {
@@ -2227,6 +2309,27 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
     }
     case kDebugTab: {
         const DebugPage page = DebugPageAt(view, Page(s, view));
+        if (page.kind == DebugPageKind::Cheats) {
+            if (s.selected < view.cheats.size()) {
+                const CheatEntry& cheat = view.cheats[s.selected];
+                if (cheat.held == nullptr) {
+                    actions.SetCheat(cheat.id, !cheat.on);
+                }
+            } else if (s.selected < page.count) {
+                const DebugPageKind list = kItemLists[s.selected - view.cheats.size()];
+                if (view.in_game && !CheatItems(view, list).empty()) {
+                    SetPage(s, view, DebugListPage(view, list));
+                }
+            }
+            return;
+        }
+        if (IsItemList(page.kind)) {
+            if (view.in_game && s.selected < page.count) {
+                const CheatEntry& item = CheatItems(view, page.kind)[page.first + s.selected];
+                actions.SetItem(item.id, !item.on);
+            }
+            return;
+        }
         if (page.kind == DebugPageKind::Teleport) {
             const TeleportList items = TeleportItems(view);
             if (!view.in_game || s.selected >= items.count) {

@@ -1,3 +1,24 @@
+## 2026-12-22: the headset menu's DEBUG tab gets a CHEATS page
+
+Asked by the player in Echoes: cheats were mostly on the desktop's F1 overlay only. DEBUG's second
+page is now CHEATS, before TELEPORT, in both games. Here: infinite Missiles and Power Bombs (a row
+each), Phazon Beam, moon jump, boost anywhere, steer while boosting; its last two rows open lists
+that give or take the upgrades and the artifacts one by one. Invulnerable, full health and grant
+everything stay on the first page.
+
+- `vr_menu.h` (the same change in both games): `View::cheats`, `upgrades` and `keys` hold the rows,
+  the game fills them, and `Actions::SetCheat` / `SetItem` carry the clicks. TELEPORT is page 3.
+- `debug_ui/cheats.cpp`: F1's upgrade and artifact lists are now `PortDebug::CheatUpgrades` and
+  `CheatArtifacts`, and `CheatSetItem` gives or takes one (an artifact lights its temple totem), so
+  F1 and the headset share them. The Phazon Beam is a saved setting, the others last the session.
+- The Original experience and Archipelago hold off what they hold off on F1: the row says which and
+  takes no click.
+
+Left on F1: the ammo and Energy Tank counts and the Boost Ball multipliers. PC and Quest builds.
+`ctest -L port`: 211 of 215, the four known failures (VR menu, launcher, arm IK, settings index).
+`port_vr_menu_tests` stops at an older check of the calibration tab, before its DEBUG tests; run
+alone, those and the new `TestCheats` pass. The player reported it working in the headset.
+
 ## 2026-12-22: a boss fight's start trigger switches off as on entry
 
 Echoes' debug menu fights showed it (Quadraxis: a world stuck white after the intro; the Spider

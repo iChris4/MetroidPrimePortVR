@@ -93,6 +93,62 @@ bool CheatGrantEverything() {
 }
 
 namespace {
+constexpr CheatItem kUpgrades[] = {
+    {"Power Beam", CPlayerState::kIT_PowerBeam},
+    {"Ice Beam", CPlayerState::kIT_IceBeam},
+    {"Wave Beam", CPlayerState::kIT_WaveBeam},
+    {"Plasma Beam", CPlayerState::kIT_PlasmaBeam},
+    {"Charge Beam", CPlayerState::kIT_ChargeBeam},
+    {"Super Missile", CPlayerState::kIT_SuperMissile},
+    {"Ice Spreader", CPlayerState::kIT_IceSpreader},
+    {"Wavebuster", CPlayerState::kIT_Wavebuster},
+    {"Flamethrower", CPlayerState::kIT_Flamethrower},
+    {"Combat Visor", CPlayerState::kIT_CombatVisor},
+    {"Scan Visor", CPlayerState::kIT_ScanVisor},
+    {"Thermal Visor", CPlayerState::kIT_ThermalVisor},
+    {"X-Ray Visor", CPlayerState::kIT_XRayVisor},
+    {"Morph Ball", CPlayerState::kIT_MorphBall},
+    {"Morph Ball Bombs", CPlayerState::kIT_MorphBallBombs},
+    {"Boost Ball", CPlayerState::kIT_BoostBall},
+    {"Spider Ball", CPlayerState::kIT_SpiderBall},
+    {"Space Jump Boots", CPlayerState::kIT_SpaceJumpBoots},
+    {"Grapple Beam", CPlayerState::kIT_GrappleBeam},
+    {"Gravity Suit", CPlayerState::kIT_GravitySuit},
+    {"Varia Suit", CPlayerState::kIT_VariaSuit},
+    {"Phazon Suit", CPlayerState::kIT_PhazonSuit},
+};
+constexpr CheatItem kArtifacts[] = {
+    {"Truth", CPlayerState::kIT_Truth},         {"Strength", CPlayerState::kIT_Strength},
+    {"Elder", CPlayerState::kIT_Elder},         {"Wild", CPlayerState::kIT_Wild},
+    {"Lifegiver", CPlayerState::kIT_Lifegiver}, {"Warrior", CPlayerState::kIT_Warrior},
+    {"Chozo", CPlayerState::kIT_Chozo},         {"Nature", CPlayerState::kIT_Nature},
+    {"Sun", CPlayerState::kIT_Sun},             {"World", CPlayerState::kIT_World},
+    {"Spirit", CPlayerState::kIT_Spirit},       {"Newborn", CPlayerState::kIT_Newborn},
+};
+} // namespace
+
+std::span< const CheatItem > CheatUpgrades() { return kUpgrades; }
+std::span< const CheatItem > CheatArtifacts() { return kArtifacts; }
+
+bool CheatHasItem(int type) {
+  const CPlayerState* ps = CheatPlayerState();
+  return ps != nullptr && ps->HasPowerUp(static_cast< CPlayerState::EItemType >(type));
+}
+
+bool CheatSetItem(int type, bool owned) {
+  CPlayerState* ps = CheatPlayerState();
+  if (ps == nullptr) {
+    return false;
+  }
+  const int count = owned ? 1 : 0;
+  GrantItem(*ps, static_cast< CPlayerState::EItemType >(type), count, count);
+  if (type >= CPlayerState::kIT_Truth && type <= CPlayerState::kIT_Newborn) {
+    SyncTempleTotems(*sStateManager, *ps);
+  }
+  return true;
+}
+
+namespace {
 
 // A slider takes the value under the finger the moment it is pressed, before
 // UpdateTouchScroll can tell a scroll from a drag, so scrolling the page past
@@ -239,72 +295,27 @@ void DrawCheats() {
   ImGui::SetItemTooltip("Switch suits immediately for testing. Suit pickup inventory is unchanged.");
 
   ImGui::SeparatorText("Abilities");
-  struct SItemToggle {
-    const char* name;
-    CPlayerState::EItemType type;
-  };
-  static const SItemToggle kItems[] = {
-      {"Power Beam", CPlayerState::kIT_PowerBeam},
-      {"Ice Beam", CPlayerState::kIT_IceBeam},
-      {"Wave Beam", CPlayerState::kIT_WaveBeam},
-      {"Plasma Beam", CPlayerState::kIT_PlasmaBeam},
-      {"Charge Beam", CPlayerState::kIT_ChargeBeam},
-      {"Super Missile", CPlayerState::kIT_SuperMissile},
-      {"Ice Spreader", CPlayerState::kIT_IceSpreader},
-      {"Wavebuster", CPlayerState::kIT_Wavebuster},
-      {"Flamethrower", CPlayerState::kIT_Flamethrower},
-      {"Combat Visor", CPlayerState::kIT_CombatVisor},
-      {"Scan Visor", CPlayerState::kIT_ScanVisor},
-      {"Thermal Visor", CPlayerState::kIT_ThermalVisor},
-      {"X-Ray Visor", CPlayerState::kIT_XRayVisor},
-      {"Morph Ball", CPlayerState::kIT_MorphBall},
-      {"Morph Ball Bombs", CPlayerState::kIT_MorphBallBombs},
-      {"Boost Ball", CPlayerState::kIT_BoostBall},
-      {"Spider Ball", CPlayerState::kIT_SpiderBall},
-      {"Space Jump Boots", CPlayerState::kIT_SpaceJumpBoots},
-      {"Grapple Beam", CPlayerState::kIT_GrappleBeam},
-      {"Gravity Suit", CPlayerState::kIT_GravitySuit},
-      {"Varia Suit", CPlayerState::kIT_VariaSuit},
-      {"Phazon Suit", CPlayerState::kIT_PhazonSuit},
-  };
-  static const SItemToggle kArtifacts[] = {
-      {"Truth", CPlayerState::kIT_Truth},         {"Strength", CPlayerState::kIT_Strength},
-      {"Elder", CPlayerState::kIT_Elder},         {"Wild", CPlayerState::kIT_Wild},
-      {"Lifegiver", CPlayerState::kIT_Lifegiver}, {"Warrior", CPlayerState::kIT_Warrior},
-      {"Chozo", CPlayerState::kIT_Chozo},         {"Nature", CPlayerState::kIT_Nature},
-      {"Sun", CPlayerState::kIT_Sun},             {"World", CPlayerState::kIT_World},
-      {"Spirit", CPlayerState::kIT_Spirit},       {"Newborn", CPlayerState::kIT_Newborn},
-  };
   // As many columns as the widest name allows.
   float nameWidth = 0.f;
-  for (const SItemToggle& item : kItems) {
+  for (const CheatItem& item : kUpgrades) {
     nameWidth = std::max(nameWidth, ImGui::CalcTextSize(item.name).x);
   }
   nameWidth += ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().ItemSpacing.x * 2.f;
   const int columns = std::clamp(int(ImGui::GetContentRegionAvail().x / nameWidth), 1, 4);
-  const auto itemTable = [&](const char* id, const SItemToggle* items, size_t count) {
+  const auto itemTable = [&](const char* id, std::span< const CheatItem > items) {
     if (!ImGui::BeginTable(id, columns)) {
-      return false;
+      return;
     }
-    bool changed = false;
-    for (size_t i = 0; i < count; ++i) {
-      const SItemToggle& item = items[i];
+    for (const CheatItem& item : items) {
       ImGui::TableNextColumn();
-      bool owned = ps->HasPowerUp(item.type);
+      bool owned = CheatHasItem(item.type);
       if (ImGui::Checkbox(item.name, &owned)) {
-        if (owned) {
-          GrantItem(*ps, item.type, 1, 1);
-        } else {
-          ps->SetPowerUp(item.type, 0);
-          ps->SetPickup(item.type, 0);
-        }
-        changed = true;
+        CheatSetItem(item.type, owned);
       }
     }
     ImGui::EndTable();
-    return changed;
   };
-  itemTable("##abilities", kItems, std::size(kItems));
+  itemTable("##abilities", kUpgrades);
 
   const auto infiniteBox = [](const char* id, unsigned kind) {
     ImGui::SameLine();
@@ -334,9 +345,7 @@ void DrawCheats() {
   }
 
   ImGui::SeparatorText("Artifacts");
-  if (itemTable("##artifacts", kArtifacts, std::size(kArtifacts))) {
-    SyncTempleTotems(*mgr, *ps);
-  }
+  itemTable("##artifacts", kArtifacts);
   ImGui::SetItemTooltip("Lights the Artifact Temple totems too; they show the next time the temple loads.");
 
   ImGui::SeparatorText("Teleport");

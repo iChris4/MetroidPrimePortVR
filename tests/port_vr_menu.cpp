@@ -73,6 +73,14 @@ public:
   void GoToRoom(uint32_t area) override { room = static_cast<int>(area); }
   void GoToWorld(uint32_t id) override { world = id; }
   void StartBossFight(uint32_t fight) override { boss = static_cast<int>(fight); }
+  void SetCheat(uint32_t id, bool on) override {
+    cheat = static_cast<int>(id);
+    cheatOn = on;
+  }
+  void SetItem(uint32_t type, bool owned) override {
+    item = static_cast<int>(type);
+    itemOwned = owned;
+  }
 
   int saves = 0;
   int exits = 0;
@@ -97,6 +105,10 @@ public:
   int room = -1;
   uint32_t world = 0;
   int boss = -1;
+  int cheat = -1;
+  bool cheatOn = false;
+  int item = -1;
+  bool itemOwned = false;
 };
 
 // The middle of row `index`'s hit band, and of its value box's halves.
@@ -661,7 +673,7 @@ void TestDebug() {
   const auto rows = BuildRows(s, v, view);
   Check(rows[8].value == "90 HZ" && rows[9].value == "89.9" && rows[10].value == "UNKNOWN" && rows[11].value == "1234",
         "readouts");
-  Check(PageCount(kDebugTab, view) == 2, "the switches and TELEPORT, no lists without a game");
+  Check(PageCount(kDebugTab, view) == 3, "the switches, CHEATS and TELEPORT, no lists without a game");
   Check(BuildRows(s, v, view)[12].value == "ON", "resume question defaults on");
   Click(s, v, view, kLabelX, RowY(kDebugTab, 12), now, actions);
   Check(actions.quickResume == 0, "resume question disables");
@@ -693,6 +705,71 @@ void TestDebug() {
   Check(ViewKey(layout, settings, measured, false) != ViewKey(layout, settings, unknown, false), "rate in the key");
 }
 
+// DEBUG's CHEATS page: the game's switches, then the lists of what to give or take.
+void TestCheats() {
+  RecordingActions actions;
+  PortVrSettings v{};
+  View view{};
+  view.cheats = {{0u, "Infinite Light Ammo"}, {1u, "Infinite Dark Ammo", true}, {2u, "Moon jump", false, "ORIGINAL EXPERIENCE"}};
+  double now = 10.0;
+  State s{};
+  s.tab = kDebugTab;
+  // NEXT turns to CHEATS. The switches need no game, the lists do.
+  Click(s, v, view, kNextX, kPageY, now, actions);
+  Check(Page(s, view) == 1 && ItemCount(s, view) == 5 && DebugHeadline(view, DebugPageAt(view, 1)) == "CHEATS",
+        "cheats page");
+  const auto rows = BuildRows(s, v, view);
+  Check(rows[0].label == "INFINITE LIGHT AMMO" && rows[0].value == "OFF" && rows[1].value == "ON", "cheat rows");
+  Check(rows[2].label == "MOON JUMP - ORIGINAL EXPERIENCE" && rows[2].value == "OFF", "a held cheat says by what");
+  Check(rows[3].label == "UPGRADES - GIVE OR TAKE" && rows[3].value == "NO GAME" &&
+            rows[4].label == "ARTIFACTS - GIVE OR TAKE",
+        "item lists without a game");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 0), now, actions);
+  Check(actions.cheat == 0 && actions.cheatOn, "cheat on");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 1), now, actions);
+  Check(actions.cheat == 1 && !actions.cheatOn, "cheat off");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 2), now, actions);
+  Check(actions.cheat == 1, "a held cheat takes no click");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 3), now, actions);
+  Check(Page(s, view) == 1, "no list without a game");
+  View changed = view;
+  changed.cheats[0].on = true;
+  Check(ViewKey(s, v, view, false) != ViewKey(s, v, changed, false), "a cheat's state in the key");
+
+  // A game: 14 upgrades on two pages, one key, before TELEPORT's lists.
+  view.in_game = true;
+  for (uint32_t i = 0; i < 14; ++i) {
+    view.upgrades.push_back({100u + i, "Upgrade " + std::to_string(i), i == 13});
+  }
+  view.keys = {{200u, "Sky Temple Key 1"}};
+  view.worlds = {{0x1000u, "Tallon Overworld"}};
+  Check(PageCount(kDebugTab, view) == 3 + 2 + 1 + 1, "pages of upgrades, keys and worlds");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 3), now, actions);
+  Check(Page(s, view) == 3 && ItemCount(s, view) == 12 &&
+            DebugHeadline(view, DebugPageAt(view, 3)) == "UPGRADES 1/2",
+        "upgrades list");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 2), now, actions);
+  Check(actions.item == 102 && actions.itemOwned, "give an upgrade");
+  Click(s, v, view, kNextX, kPageY, now, actions);
+  const auto last = BuildRows(s, v, view);
+  Check(last.size() == 2 && last[0].label == "UPGRADE 12" && last[0].value == "MISSING" && last[1].value == "OWNED",
+        "the second page of upgrades");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 1), now, actions);
+  Check(actions.item == 113 && !actions.itemOwned, "take an upgrade");
+  view.dimensions = true;
+  s.debug_page = 1;
+  Check(BuildRows(s, v, view)[4].label == "TEMPLE KEYS - GIVE OR TAKE", "Echoes' keys");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 4), now, actions);
+  Check(Page(s, view) == 5 && DebugHeadline(view, DebugPageAt(view, 5)) == "TEMPLE KEYS", "keys list");
+  Click(s, v, view, kLabelX, RowY(kDebugTab, 0), now, actions);
+  Check(actions.item == 200 && actions.itemOwned, "give a key");
+  Click(s, v, view, kNextX, kPageY, now, actions);
+  Check(DebugPageAt(view, Page(s, view)).kind == DebugPageKind::Worlds, "the worlds after the keys");
+
+  // Echoes' own count of rows, with the lists' two, stays above the page buttons.
+  Check(RowTextY(kDebugTab, 13) + 16 <= kPageButtonY, "fourteen rows fit");
+}
+
 // DEBUG's TELEPORT pages: the overlay's Teleport block, its pickers as lists.
 void TestTeleport() {
   RecordingActions actions;
@@ -701,9 +778,10 @@ void TestTeleport() {
   double now = 10.0;
   State s{};
   s.tab = kDebugTab;
-  // NEXT turns to TELEPORT; without a game its rows say so and do nothing.
+  // NEXT turns to TELEPORT, after CHEATS; without a game its rows say so and do nothing.
   Click(s, v, view, kNextX, kPageY, now, actions);
-  Check(Page(s, view) == 1 && ItemCount(s, view) == 8, "teleport page, no dimension rows");
+  Click(s, v, view, kNextX, kPageY, now, actions);
+  Check(Page(s, view) == 2 && ItemCount(s, view) == 8, "teleport page, no dimension rows");
   Check(BuildRows(s, v, view)[0].label == "PREVIOUS AREA" && BuildRows(s, v, view)[0].value == "NO GAME" &&
             BuildRows(s, v, view)[6].value == "NO GAME",
         "no game");
@@ -718,8 +796,8 @@ void TestTeleport() {
   view.worlds = {{0x1000u, "Tallon Overworld"}, {0x2000u, "Chozo Ruins"}};
   view.area = 14;
   view.world = 0x2000u;
-  Check(PageCount(kDebugTab, view) == 2 + 1 + 3, "a page of worlds, three of rooms");
-  Check(DebugHeadline(view, DebugPageAt(view, 1)) == "TELEPORT - CHOZO RUINS", "TELEPORT names the world");
+  Check(PageCount(kDebugTab, view) == 3 + 1 + 3, "a page of worlds, three of rooms");
+  Check(DebugHeadline(view, DebugPageAt(view, 2)) == "TELEPORT - CHOZO RUINS", "TELEPORT names the world");
   Check(BuildRows(s, v, view)[6].label == "ROOMS" && BuildRows(s, v, view)[6].value == "LIST", "list rows");
   Click(s, v, view, kLabelX, RowY(kDebugTab, 0), now, actions);
   Click(s, v, view, kLabelX, RowY(kDebugTab, 1), now, actions);
@@ -757,10 +835,10 @@ void TestTeleport() {
   // A world that has fewer rooms keeps the page within them.
   View fewer = view;
   fewer.rooms.resize(5);
-  Check(Page(s, fewer) == 3 && ItemCount(s, fewer) == 5, "page kept within a shorter list");
+  Check(Page(s, fewer) == 4 && ItemCount(s, fewer) == 5, "page kept within a shorter list");
 
   // WORLDS: the card's worlds, the current one marked.
-  s.debug_page = 1;
+  s.debug_page = 2;
   Click(s, v, view, kLabelX, RowY(kDebugTab, 5), now, actions);
   Check(DebugPageAt(view, Page(s, view)).kind == DebugPageKind::Worlds && ItemCount(s, view) == 2 &&
             BuildRows(s, v, view)[0].label == "TALLON OVERWORLD" && BuildRows(s, v, view)[1].value == "HERE",
@@ -777,7 +855,7 @@ void TestTeleport() {
   echoes.dark_rooms = {{40u, "40  Dark Room"}};
   State e{};
   e.tab = kDebugTab;
-  e.debug_page = 1;
+  e.debug_page = 2;
   Check(ItemCount(e, echoes) == 10 && BuildRows(e, v, echoes)[4].label == "LIGHT / DARK WORLD" &&
             BuildRows(e, v, echoes)[7].label == "LIGHT ROOMS" && BuildRows(e, v, echoes)[8].label == "DARK ROOMS",
         "dimension rows");
@@ -798,7 +876,7 @@ void TestTeleport() {
   fights.bosses = {{0u, "Parasite Queen - Reactor Core"}, {1u, "Hive Totem - Hive Totem"}};
   State b{};
   b.tab = kDebugTab;
-  b.debug_page = 1;
+  b.debug_page = 2;
   Check(ItemCount(b, fights) == 8 && BuildRows(b, v, fights)[7].label == "BOSS FIGHTS" &&
             BuildRows(b, v, fights)[7].value == "LIST" && BuildRows(b, v, view)[7].value == "NONE",
         "boss fights row");
@@ -825,7 +903,7 @@ void TestTeleport() {
   grant.tab = kDebugTab;
   grant.selected = static_cast<uint32_t>(DebugItem::GrantEverything);
   Check(ResetActionForSelection(grant, view) == kGrantEverything, "grant on the first page");
-  grant.debug_page = 2;
+  grant.debug_page = 3;
   Check(ResetActionForSelection(grant, view) == kNoReset, "not on a list");
   Check(PlaceText(std::string(80, 'a')) == std::string(58, 'A'), "names upper case, cut short of the value box");
 }
@@ -1250,6 +1328,7 @@ int main() {
   TestTabs();
   TestConfig();
   TestDebug();
+  TestCheats();
   TestTeleport();
   TestPlacement();
   TestScreenAnchor();
