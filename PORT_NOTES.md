@@ -1,3 +1,15 @@
+## 2026-12-22: a boss fight's start trigger switches off as on entry
+
+Echoes' debug menu fights showed it (Quadraxis: a world stuck white after the intro; the Spider
+Guardian's intro played twice): the menu fires a fight's start trigger, its Entered connections,
+but a trigger that deactivates on entry also switches itself off (`CScriptTrigger::Touch`), and the
+fired one stayed on, so walking into it later started the intro again. `Fire`
+(platform/port_boss_fight.cpp) now sends the trigger Deactivate as Touch does when
+`x148_26_deactivateOnEntered` is set. Seven fights here start on a trigger's Entered state.
+PC (flat), from the menu: Parasite Queen 00190053, Thardus 00180074 and Omega Pirate 001A02B0
+deactivated, each fight started. Not yet tried in the headset.
+`ctest -L port`: 211 of 215, the four known failures (VR menu, launcher, arm IK, settings index).
+
 ## 2026-12-21: the player's boss fights from the debug menu; list 9886 rows
 
 The player started fights from DEBUG > TELEPORT > BOSS FIGHTS in two sessions: the Incinerator
