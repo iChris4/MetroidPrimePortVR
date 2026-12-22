@@ -258,6 +258,7 @@ const Field kFields[] = {
     VR_BOOL(combat_jump_use_primary_button),
     Field{"vr_ball_jump", [](PortVrSettings& s, const std::string& v) { BallJump::Parse(v, s.ball_jump); },
           [](const PortVrSettings& s, std::ostream& o) { o << BallJump::SettingName(s.ball_jump); }},
+    VR_BOOL(dodge_flick),
     VR_BOOL(joycon_hand_tracking),
     VR_BOOL(gun_targeting_enabled),
     VR_BOOL(cannon_targeting),

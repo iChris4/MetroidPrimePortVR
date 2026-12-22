@@ -243,7 +243,7 @@ void TestRows() {
   s.calibration_page = 1;
   Check(ItemCount(s, View{}) == 12, "calibration page 2");
   s.tab = kControlTab;
-  Check(ItemCount(s, View{}) == 9, "control page 1 (with MORPH BALL JUMP)");
+  Check(ItemCount(s, View{}) == 10, "control page 1 (with MORPH BALL JUMP and LOCK-ON DODGE FLICK)");
   s.control_page = 1;
   Check(ItemCount(s, View{}) == 8, "control page 2");
   s.tab = kMovementTab;
@@ -353,15 +353,17 @@ void TestClicks() {
   Check(v.rumble_hand == RumbleHand::Split, "rumble cycles back to split");
   v.rumble_hand = RumbleHand::Both;
   // Control: MORPH BALL JUMP, shown after A BUTTON JUMP and numbered after PrimedGun's rows,
-  // cycles NONE -> FLICK -> JUMP BUTTON -> BOTH; FLICK is the default.
+  // cycles NONE -> FLICK -> JUMP BUTTON -> BOTH; FLICK is the default. LOCK-ON DODGE FLICK, on by
+  // default, comes next.
   {
     Check(v.ball_jump == BallJump::Mode::Flick, "morph ball jump defaults to flick");
     const auto controls = BuildRows(s, v, view);
-    Check(controls.size() == 9 && controls[5].label == "A BUTTON JUMP" &&
+    Check(controls.size() == 10 && controls[5].label == "A BUTTON JUMP" &&
               controls[6].label == "MORPH BALL JUMP" && controls[6].value == "FLICK" &&
-              controls[7].label == "LONGER HELD PRESS FOR VR MENU" &&
-              controls[8].label == "MENU REQUIRES HAND NEAR HEAD",
-          "morph ball jump row");
+              controls[7].label == "LOCK-ON DODGE FLICK" && controls[7].value == "ON" &&
+              controls[8].label == "LONGER HELD PRESS FOR VR MENU" &&
+              controls[9].label == "MENU REQUIRES HAND NEAR HEAD",
+          "morph ball jump and dodge flick rows");
     Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
     Check(v.ball_jump == BallJump::Mode::Button && BuildRows(s, v, view)[6].value == "JUMP BUTTON",
           "flick -> jump button");
@@ -371,17 +373,28 @@ void TestClicks() {
     Check(v.ball_jump == BallJump::Mode::None, "-> none");
     Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
     Check(v.ball_jump == BallJump::Mode::Flick, "-> flick again");
-    // The rows below it keep their own settings.
+    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
+    Check(!v.dodge_flick && v.ball_jump == BallJump::Mode::Flick && BuildRows(s, v, view)[7].value == "OFF",
+          "the dodge flick turns off");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
+    Check(v.dodge_flick, "and on");
+    // The rows below them keep their own settings.
     const bool hold = v.vr_menu_hold_left_stick;
-    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
-    Check(v.vr_menu_hold_left_stick != hold && v.ball_jump == BallJump::Mode::Flick,
+    Click(s, v, view, kLabelX, RowY(kControlTab, 8), now, actions);
+    Check(v.vr_menu_hold_left_stick != hold && v.ball_jump == BallJump::Mode::Flick && v.dodge_flick,
           "LONGER HELD PRESS is the next row");
-    Click(s, v, view, kLabelX, RowY(kControlTab, 7), now, actions);
+    Click(s, v, view, kLabelX, RowY(kControlTab, 8), now, actions);
     Check(v.vr_menu_hold_left_stick == hold, "and back");
+    const bool head = v.vr_menu_requires_head_zone;
+    Click(s, v, view, kLabelX, RowY(kControlTab, 9), now, actions);
+    Check(v.vr_menu_requires_head_zone != head, "then MENU REQUIRES HAND NEAR HEAD");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 9), now, actions);
+    Check(v.vr_menu_requires_head_zone == head, "and back too");
     PortVrSettings reset = v;
     reset.ball_jump = BallJump::Mode::None;
+    reset.dodge_flick = false;
     ResetController(reset);
-    Check(reset.ball_jump == BallJump::Mode::Flick, "RESET CONTROLLER restores flick");
+    Check(reset.ball_jump == BallJump::Mode::Flick && reset.dodge_flick, "RESET CONTROLLER restores both flicks");
   }
   Check(!v.xr_dpad_enabled, "near-head visor selection defaults off");
   // The control tab's second page: optional near-head gesture, then back.

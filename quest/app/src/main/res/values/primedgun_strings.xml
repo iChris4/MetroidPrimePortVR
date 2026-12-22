@@ -146,6 +146,8 @@
     <string name="primedgun_ball_jump_button">Jump button</string>
     <string name="primedgun_ball_jump_both">Both</string>
     <string name="primedgun_ball_jump_note">In Morph Ball: a flick of the gun hand\'s controller springs the ball (Metroid Prime Trilogy\'s Wii Remote flick), or the right stick pushed up, or both. Needs the Morph Ball Bombs. None turns it off.</string>
+    <string name="primedgun_dodge_flick">Dodge with a flick while locked on</string>
+    <string name="primedgun_dodge_flick_note">Locked on to an enemy, a flick of the other hand\'s controller in any direction dodges to the side the stick is pushed.</string>
 
     <string name="primedgun_section_rumble_grip">Rumble / Grip Inputs</string>
     <string name="primedgun_rumble">Rumble</string>

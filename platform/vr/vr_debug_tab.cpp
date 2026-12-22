@@ -318,6 +318,9 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("The Spring Ball on the controllers: a flick of the gun hand's controller (Metroid "
                      "Prime Trilogy's Wii Remote flick), the right stick pushed up, or both. None turns "
                      "it off. While the controllers play, this replaces the Spring Ball setting.");
+  changed |= ImGui::Checkbox("Dodge with a flick while locked on", &s.dodge_flick);
+  ImGui::TextWrapped("Locked on, a flick of the off hand's controller in any direction dashes to the side "
+                     "the stick is pushed, as a jump tapped while strafing does.");
 #if defined(MP_PLATFORM_VISIONOS)
   changed |= ImGui::Checkbox("Joy-Cons aim with the hands", &s.joycon_hand_tracking);
   ImGui::TextWrapped("A combined Joy-Con pair plays as two tracked controllers, each half posed by the hand "

@@ -17,6 +17,7 @@
 #include "port_collision_view.h"
 #include "port_console_physics.h"
 #include "port_debug.h"
+#include "vr/vr_pad.h"
 #include "vr/vr_settings.h"
 #include "port_discord.h"
 #include "port_freecam.h"
@@ -3365,8 +3366,17 @@ void CmdAimLockOn() {
 }
 
 // As the Dodge action's press: the player takes it within its window, on the
-// ground while strafing (hold one with `press sx:<n>`).
+// ground while strafing (hold one with `press sx:<n>`). `dodge flick` is the VR controllers'
+// (vr/vr_dodge_flick.h), which needs a lock-on too.
 void CmdDodge() {
+  if (sCmd.args.size() == 2 && sCmd.args[1] == "flick") {
+    PortVr::VrRequestDodgeFlick();
+    Out("dodge flick requested");
+    return Finish();
+  }
+  if (sCmd.args.size() != 1) {
+    return Finish("usage: dodge [flick]");
+  }
   PortDebug::RequestDodge();
   Out(PortDebug::OriginalExperience() ? "dodge requested (off under original experience)"
                                       : "dodge requested");
@@ -5274,7 +5284,7 @@ const CommandSpec kCommands[] = {
     {"aimlockon", CmdAimLockOn, nullptr,
      "aimlockon [0|1]            lock-on picks the target nearest the crosshair (aim_lock_on)"},
     {"dodge", CmdDodge, nullptr,
-     "dodge                      a Dodge press (sideways dash, locked on or not; needs a strafe held)"},
+     "dodge [flick]              a Dodge press (sideways dash, locked on or not), or the VR controllers' flick (locked on only); needs a strafe held"},
     {"grapple", CmdGrapple, nullptr,
      "grapple [seconds]          presses the Grapple action, held that long (default 1 s): grapples at a grapple point, or lets go"},
     {"spidertoggle", CmdSpiderToggle, nullptr,

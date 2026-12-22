@@ -194,10 +194,12 @@ inline constexpr uint32_t kCalibrationFirstPageItems = 12;
 inline constexpr uint32_t kCalibrationTotalItems = 35;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
-// PrimedGun: MORPH BALL JUMP, shown after A BUTTON JUMP on the first page, numbered after
-// PrimedGun's sixteen.
+// PrimedGun: MORPH BALL JUMP and LOCK-ON DODGE FLICK, shown after A BUTTON JUMP on the first page,
+// numbered after PrimedGun's sixteen.
 inline constexpr uint32_t kControlBallJumpShownAt = 6;
 inline constexpr uint32_t kControlBallJumpIndex = 16;
+inline constexpr uint32_t kControlDodgeFlickIndex = 17;
+inline constexpr uint32_t kControlAddedItems = 2;
 // The most rows a page of the port's tabs holds, as PrimedGun's longest page.
 inline constexpr uint32_t kRowsPerPage = 12;
 // PREVIOUS (left) and NEXT (right), under the longest list and clear of the
@@ -721,9 +723,11 @@ inline int ControlActualIndex(const State& s, uint32_t local) {
     if (s.control_page != 0) {
         return static_cast<int>(kControlFirstPageItems + local);
     }
-    return static_cast<int>(local < kControlBallJumpShownAt    ? local
-                            : local == kControlBallJumpShownAt ? kControlBallJumpIndex
-                                                               : local - 1);
+    if (local < kControlBallJumpShownAt) {
+        return static_cast<int>(local);
+    }
+    const uint32_t after = local - kControlBallJumpShownAt;
+    return static_cast<int>(after < kControlAddedItems ? kControlBallJumpIndex + after : local - kControlAddedItems);
 }
 
 inline uint32_t PageCount(uint32_t tab, const View& view) {
@@ -769,7 +773,8 @@ inline uint32_t ItemCount(const State& s, const View& view) {
     case kCalibrationTab:
         return std::min(kCalibrationFirstPageItems, kCalibrationTotalItems - s.calibration_page * kCalibrationFirstPageItems);
     case kControlTab:
-        return s.control_page == 0 ? kControlFirstPageItems + 1 : kControlTotalItems - kControlFirstPageItems;
+        return s.control_page == 0 ? kControlFirstPageItems + kControlAddedItems
+                                   : kControlTotalItems - kControlFirstPageItems;
     case kMovementTab:
         return kMovementItems;
     case kTexturesTab:
@@ -1243,6 +1248,7 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"GRIP INPUT", OnOff(v.grip_inputs_enabled)});
             rows.push_back({"A BUTTON JUMP", OnOff(v.combat_jump_use_primary_button)});
             rows.push_back({"MORPH BALL JUMP", BallJump::MenuText(v.ball_jump)});
+            rows.push_back({"LOCK-ON DODGE FLICK", OnOff(v.dodge_flick)});
             rows.push_back({"LONGER HELD PRESS FOR VR MENU", OnOff(v.vr_menu_hold_left_stick)});
             rows.push_back({"MENU REQUIRES HAND NEAR HEAD", OnOff(v.vr_menu_requires_head_zone)});
         } else {
@@ -1680,6 +1686,7 @@ inline void ResetController(PortVrSettings& v) {
     v.index_grip_press_threshold = 0.5f;
     v.combat_jump_use_primary_button = false;
     v.ball_jump = PortVrSettings{}.ball_jump;
+    v.dodge_flick = PortVrSettings{}.dodge_flick;
     v.vr_menu_hold_left_stick = false;
     v.vr_menu_requires_head_zone = false;
     v.vr_menu_floating = false;
@@ -1733,6 +1740,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.index_grip_press_threshold = d.index_grip_press_threshold;
     v.combat_jump_use_primary_button = d.combat_jump_use_primary_button;
     v.ball_jump = d.ball_jump;
+    v.dodge_flick = d.dodge_flick;
     v.gun_targeting_enabled = d.gun_targeting_enabled;
     v.cannon_targeting = d.cannon_targeting;
     v.gun_targeting_distance = d.gun_targeting_distance;
@@ -2150,6 +2158,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case kControlBallJumpIndex: // NONE -> FLICK -> JUMP BUTTON -> BOTH
             v.ball_jump = BallJump::Next(v.ball_jump);
+            break;
+        case kControlDodgeFlickIndex:
+            v.dodge_flick = !v.dodge_flick;
             break;
         case 6:
             v.vr_menu_hold_left_stick = !v.vr_menu_hold_left_stick;

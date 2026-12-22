@@ -11,6 +11,7 @@
 #include "vr/vr_ball_jump.h"
 #include "vr/vr_beam_wheel.h"
 #include "vr/vr_directional_move.h"
+#include "vr/vr_dodge_flick.h"
 #include "vr/vr_rumble.h"
 #include "vr/vr_settings.h"
 #include "vr/vr_snap_turn.h"
@@ -102,6 +103,9 @@ std::atomic<bool> g_owns_motor{false}; // port 0's rumble goes to the headset co
 // The Morph Ball jump (vr_ball_jump.h): the mode, for VrSpringBallEnabled, and the flick.
 std::atomic<uint8_t> g_ball_jump{static_cast<uint8_t>(BallJump::Mode::Flick)};
 BallJump::FlickDetector g_flick;
+// The lock-on dodge's flick (vr_dodge_flick.h), and until when one stands (0: none). Game thread.
+DodgeFlick::Detector g_dodge;
+double g_dodge_until = 0.0;
 
 // PADControlMotor's hook. While the headset controllers own port 0, its motor
 // drives their haptics, on or off as PrimedGun's GCPad::SetOutput fed them,
@@ -430,6 +434,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         g_snap_pending = 0.0f;
         g_move = {};
         g_flick.Reset();
+        g_dodge.Reset();
         g_gameplay_samples = 0;
         return;
     }
@@ -447,6 +452,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     bool gameplay = false;
     bool morph_ball = false;
     bool orbit = false;
+    bool can_dodge = false;
     bool grapple = false;
     bool visor_press_accepted = false;
     bool visor_changing = false;
@@ -463,6 +469,10 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
             orbit = state == CPlayer::kOS_OrbitObject || state == CPlayer::kOS_ForcedOrbitObject ||
                     state == CPlayer::kOS_OrbitPoint || state == CPlayer::kOS_OrbitCarcass;
             grapple = state == CPlayer::kOS_Grapple; // from the pull to the jump off
+            // The lock the game's sideways dash asks for. A grapple point can hold it too, but an
+            // arm thrown at one is no dodge.
+            can_dodge = state == CPlayer::kOS_OrbitObject && !player->GetDisableInput() &&
+                        TCastToConstPtr< CScriptGrapplePoint >(mgr->GetObjectById(player->GetOrbitTargetId())) == nullptr;
             visor_press_accepted = VisorPressAccepted(*mgr, *player);
             visor_changing = mgr->GetPlayerState()->GetIsVisorTransitioning();
         }
@@ -586,6 +596,30 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         if (panelWasOpen) { in.armed = false; g_visor.Reset(); }
         visor = g_visor.Update(in);
     }
+    // The lock-on dodge's flick (vr_dodge_flick.h): the off hand's controller snapped any way while
+    // locked on; the stick picks the side. Not while the VR menu has the controllers, the visor
+    // gesture has that hand or the quick panel is open.
+    {
+        if (g_dodge_until != 0.0 && NowSeconds() > g_dodge_until) {
+            g_dodge_until = 0.0;
+            PortLog::Write("[vr] dodge flick not used: the stick was not to a side, or she was not on the ground\n");
+        }
+        const OpenXRControllerState& hand = snapshot.controllers[1u - weapon_hand];
+        DodgeFlick::Sample sample;
+        sample.armed = settings.dodge_flick && can_dodge && !snapshot.withheld && !visor.zone && !panelWasOpen;
+        sample.valid = hand.connected && hand.velocity_valid && (hand.aim_pose.valid || hand.grip_pose.valid);
+        sample.now = NowSeconds();
+        sample.aim = hand.aim_pose.valid ? hand.aim_pose.orientation : hand.grip_pose.orientation;
+        sample.angular_velocity = hand.angular_velocity;
+        if (g_dodge.Update(sample)) {
+            VrRequestDodgeFlick();
+            PortLog::Write("[vr] dodge flick: %.1f rad/s, stick %.2f %.2f\n", DodgeFlick::TurnRate(sample),
+                           hand.thumbstick_x, hand.thumbstick_y);
+        } else if (g_dodge.Miss() != 0.0f) {
+            PortLog::Write("[vr] no dodge: the controller turned at %.1f rad/s, a flick is %.1f\n",
+                           g_dodge.Miss(), DodgeFlick::kTurnRate);
+        }
+    }
     // The snap turn, on the look stick before the visor gesture takes it:
     // PrimedGun keeps a flick made at the head from counting afterwards.
     {
@@ -703,6 +737,16 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
 }
 
 int VrTakeWristVisorRequest() noexcept { return g_wristRequests.Take(NowSeconds()); }
+
+void VrRequestDodgeFlick() noexcept { g_dodge_until = NowSeconds() + DodgeFlick::kRequestSeconds; }
+
+bool VrTakeDodgeFlick() noexcept {
+    if (NowSeconds() > g_dodge_until) {
+        return false;
+    }
+    g_dodge_until = 0.0;
+    return true;
+}
 
 void VrNoteInGameMenu(bool open) noexcept { g_in_game_menu = open; }
 

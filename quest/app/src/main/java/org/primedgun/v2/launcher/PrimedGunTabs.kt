@@ -49,7 +49,7 @@ object PrimedGunTabs {
         "vr_rumble_enabled",
         "vr_rumble_intensity",
         "vr_rumble_hand", "vr_xr_dpad_enabled", "vr_combat_jump_use_primary_button",
-        "vr_ball_jump", "vr_beam_wheel_hud_highlight",
+        "vr_ball_jump", "vr_dodge_flick", "vr_beam_wheel_hud_highlight",
         "vr_grip_inputs_enabled", "vr_grip_inputs_use_trackpad", "vr_trackpad_press_threshold",
         "vr_index_grip_press_threshold", "vr_directional_movement_enabled",
         "vr_directional_movement_use_right_stick", "vr_directional_movement_use_hmd_direction",
@@ -107,6 +107,12 @@ object PrimedGunTabs {
                     R.string.primedgun_ball_jump_both to "both",
                 ),
                 R.string.primedgun_ball_jump_note
+            )
+        )
+        add(
+            switch(
+                context, R.string.primedgun_dodge_flick, "vr_dodge_flick",
+                R.string.primedgun_dodge_flick_note
             )
         )
 

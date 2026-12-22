@@ -103,6 +103,12 @@ bool VrCustomLayoutActive() noexcept;
 // pad, the VR menu's MORPH BALL JUMP decides (NONE is off); otherwise the flat game's setting,
 // `flatSetting`, does. CMorphBall's and the ball camera's checks.
 bool VrSpringBallEnabled(bool flatSetting) noexcept;
+// Game thread, from CPlayer::ComputeMovement once she could start the lock-on's sideways dash with
+// the stick as it is: whether the off hand's controller was flicked (vr_dodge_flick.h) in the last
+// DodgeFlick::kRequestSeconds. Taking it clears it.
+bool VrTakeDodgeFlick() noexcept;
+// Asks for one: VrPadUpdate for a flick, the console for `dodge flick`.
+void VrRequestDodgeFlick() noexcept;
 // Called only when CPlayer can accept a visor change, on an actual simulation tick.
 int VrTakeWristVisorRequest() noexcept;
 

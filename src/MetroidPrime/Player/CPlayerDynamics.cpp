@@ -94,6 +94,9 @@ static CVector3f sDodgeForward = CVector3f(0.f, 1.f, 0.f);
 // Locked on, a Dodge press does what a jump tapped while strafing does: it
 // starts the jump, and ComputeDash starts retail's dash on the same tick.
 static bool sDodgeOrbitDash = false;
+// PortVr: that dash came from a flick of the off hand's controller (vr/vr_dodge_flick.h). It asks
+// for nothing but a dodge, so the stick's side counts also when it is pushed further forward.
+static bool sDodgeFlick = false;
 #endif
 
 // walk_speed (PortDebug::WalkSpeed): on foot, the top speed, the acceleration and
@@ -361,7 +364,7 @@ void CPlayer::ComputeDash(const CFinalInput& input, float dt, CStateManager& mgr
 #ifdef TARGET_PC
     const bool dodge = sDodgeOrbitDash && !x9c5_28_slidingOnWall && !x9c5_29_hitWall &&
                        x304_orbitState == kOS_OrbitObject &&
-                       CMath::AbsF(strafeInput) >= CMath::AbsF(forwardInput) &&
+                       (sDodgeFlick || CMath::AbsF(strafeInput) >= CMath::AbsF(forwardInput)) &&
                        CMath::AbsF(strafeInput) > gpTweakPlayer->GetDashStrafeInputThreshold();
     sDodgeOrbitDash = false;
     if (dodge || SidewaysDashAllowed(strafeInput, forwardInput, input, mgr)) {
@@ -464,9 +467,11 @@ void CPlayer::ComputeMovement(const CFinalInput& input, CStateManager& mgr, floa
                           ControlMapper::GetAnalogInput(ControlMapper::kC_Backward, input);
     CVector3f right = GetTransform().GetRight();
     right.SetZ(0.f);
-    if (CMath::AbsF(strafe) >= CMath::AbsF(forward) &&
-        CMath::AbsF(strafe) > gpTweakPlayer->GetDashStrafeInputThreshold() &&
-        right.CanBeNormalized() && PortDebug::TakeDodgeRequest()) {
+    const bool sideways = CMath::AbsF(strafe) > gpTweakPlayer->GetDashStrafeInputThreshold();
+    // PortVr: a flick of the off hand's controller while locked on.
+    sDodgeFlick = lockedOn && sideways && right.CanBeNormalized() && PortVr::VrTakeDodgeFlick();
+    if (sDodgeFlick || (CMath::AbsF(strafe) >= CMath::AbsF(forward) && sideways &&
+                        right.CanBeNormalized() && PortDebug::TakeDodgeRequest())) {
       SetMoveState(NPlayer::kMS_Jump, mgr);
       if (lockedOn) {
         sDodgeOrbitDash = true;

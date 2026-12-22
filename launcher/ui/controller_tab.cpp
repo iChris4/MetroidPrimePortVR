@@ -45,6 +45,9 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
   ballJumpNote->setWordWrap(true);
   ballJumpNote->setObjectName(QStringLiteral("PrimedGunMuted"));
   layout->addWidget(ballJumpNote);
+  ctx.Check(layout, QObject::tr("Dodge with a flick while locked on"), "vr_dodge_flick",
+            QObject::tr("Locked on to an enemy, a flick of the other hand's controller in any direction "
+                        "dodges to the side the stick is pushed."));
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Rumble")));
@@ -119,7 +122,7 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
           "vr_rumble_enabled",
           "vr_rumble_intensity",
           "vr_rumble_hand", "vr_xr_dpad_enabled", "vr_combat_jump_use_primary_button",
-          "vr_ball_jump", "vr_beam_wheel_hud_highlight",
+          "vr_ball_jump", "vr_dodge_flick", "vr_beam_wheel_hud_highlight",
           "vr_grip_inputs_enabled", "vr_grip_inputs_use_trackpad", "vr_trackpad_press_threshold",
           "vr_index_grip_press_threshold", "vr_directional_movement_enabled",
           "vr_directional_movement_use_right_stick", "vr_directional_movement_use_hmd_direction",

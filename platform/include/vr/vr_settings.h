@@ -154,6 +154,9 @@ struct PortVrSettings {
     // PrimedGun: the Morph Ball's jump on the controllers (vr/vr_ball_jump.h), the VR menu's
     // MORPH BALL JUMP. While the controllers have the pad it also replaces the Spring Ball setting.
     BallJump::Mode ball_jump = BallJump::Mode::Flick;
+    // PrimedGun: locked on, a flick of the off hand's controller dodges to the side the stick is
+    // pushed (vr/vr_dodge_flick.h): the VR menu's LOCK-ON DODGE FLICK.
+    bool dodge_flick = true;
     // Apple Vision Pro: a combined Joy-Con pair plays as two tracked controllers, each half posed by
     // the hand holding it (platform/vr/visionos/xr_visionos_hand_controllers.mm). Off, it is a gamepad.
     bool joycon_hand_tracking = true;
