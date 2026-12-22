@@ -319,6 +319,9 @@ struct View {
     bool musyx_audio = true;
     bool log_file = false;
     bool quick_resume = true;
+    bool skippable_cutscenes = false;        // PortDebug::SkippableCutscenes
+    bool skippable_cutscenes_forced = false; // a randomized game holds them on
+    bool original_experience = false;        // holds them off
     bool draw_tags = true; // PortDebug::DrawTags
     uint32_t eye_width = 0; // per eye at the chosen render scale; 0 without a session
     uint32_t eye_height = 0;
@@ -373,6 +376,9 @@ public:
     virtual void SetLogFile(bool on) = 0;
     virtual void SetDrawTags(bool on) = 0;
     virtual void SetQuickResume(bool on) = 0;
+    // Whether every cutscene can be skipped, in the rooms loaded from then on; saved with the
+    // game's settings.
+    virtual void SetSkippableCutscenes(bool on) = 0;
     // DEBUG's CHEATS page: a switch by its CheatEntry's id; an item given or taken away.
     virtual void SetCheat(uint32_t id, bool on) = 0;
     virtual void SetItem(uint32_t type, bool owned) = 0;
@@ -434,6 +440,7 @@ enum class PortItem : uint8_t {
     OffhandRoll,
     OffhandShoulderHeight,
 
+    SkippableCutscenes, // the game's skippable_cutscenes, through View and Actions
     JoyConHandTracking,
     Reset,
 };
@@ -483,6 +490,8 @@ inline PortList PortItems(const View& view) {
     add(PortItem::FloatingHud);
     add(PortItem::Crosshair);
     add(PortItem::OffhandArm);
+    // A game setting like QUICK RESUME, on the last page before the reset (which leaves it alone).
+    add(PortItem::SkippableCutscenes);
 
     if (view.joycons) {
         add(PortItem::JoyConHandTracking);
@@ -995,6 +1004,15 @@ inline Row PortRow(const State& s, const PortVrSettings& v, const View& view, Po
         return {"OFF-HAND ROLL", Format("%.0f deg", v.offhand_roll)};
     case PortItem::OffhandShoulderHeight:
         return {"OFF-HAND SHOULDER HEIGHT", Format("%.0f mm", v.offhand_shoulder_up * 1000.f)};
+    case PortItem::SkippableCutscenes:
+        if (view.skippable_cutscenes_forced) {
+            return {"SKIPPABLE CUTSCENES - RANDOMIZED GAME", OnOff(true)};
+        }
+        if (view.original_experience) {
+            return {"SKIPPABLE CUTSCENES - ORIGINAL EXPERIENCE", OnOff(false)};
+        }
+        // Rooms load patched for it, so the one the player is in keeps what it has.
+        return {"SKIPPABLE CUTSCENES - NEXT ROOMS", OnOff(view.skippable_cutscenes)};
     case PortItem::JoyConHandTracking:
         return {"JOY-CONS AIM WITH THE HANDS", OnOff(v.joycon_hand_tracking)};
     case PortItem::Reset:
@@ -2291,6 +2309,11 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case PortItem::OffhandArm:
             v.offhand_arm = !v.offhand_arm;
+            break;
+        case PortItem::SkippableCutscenes:
+            if (!view.skippable_cutscenes_forced && !view.original_experience) {
+                actions.SetSkippableCutscenes(!view.skippable_cutscenes);
+            }
             break;
         case PortItem::JoyConHandTracking:
             v.joycon_hand_tracking = !v.joycon_hand_tracking;

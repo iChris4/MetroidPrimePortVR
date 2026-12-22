@@ -19,6 +19,7 @@
 #include "port_log_file.h"
 #include "port_paths.h"
 #include "port_savestate.h"
+#include "port_skip_cutscenes.h"
 #include <ctime>
 #include "port_textures.h"
 #include "port_tracker.h"
@@ -227,6 +228,10 @@ public:
     }
     void SetQuickResume(bool on) override {
         PortDebug::SetQuickResume(on);
+        m_save = true;
+    }
+    void SetSkippableCutscenes(bool on) override {
+        PortDebug::SetSkippableCutscenes(on);
         m_save = true;
     }
     void SetDrawTags(bool on) override { PortDebug::SetDrawTags(on); }
@@ -491,6 +496,9 @@ VrMenu::View BuildView(Menu& menu, const PortVrSettings& settings, double now) {
     view.log_file = PortDebug::LogFile();
     view.draw_tags = PortDebug::DrawTags();
     view.quick_resume = PortDebug::QuickResume();
+    view.skippable_cutscenes = PortDebug::SkippableCutscenes();
+    view.skippable_cutscenes_forced = PortSkipCutscenes::Forced();
+    view.original_experience = PortDebug::OriginalExperience();
     // The eye size the chosen render scale gives, at once when it changes.
     const OpenXREyeResolution eye = OpenXRGetEyeResolution(settings.render_scale);
     view.eye_width = eye.scaled_width;

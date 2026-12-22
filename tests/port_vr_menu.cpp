@@ -65,6 +65,7 @@ public:
   void SetMusyxAudio(bool on) override { musyx = on ? 1 : 0; }
   void SetLogFile(bool on) override { log = on ? 1 : 0; }
   void SetQuickResume(bool on) override { quickResume = on ? 1 : 0; }
+  void SetSkippableCutscenes(bool on) override { skippable = on ? 1 : 0; }
   void SetDrawTags(bool on) override { tags = on ? 1 : 0; }
   void CycleArea(int direction) override { areaSteps += direction; }
   void CycleWorld(int direction) override { worldSteps += direction; }
@@ -98,6 +99,7 @@ public:
   int log = -1;
   int tags = -1;
   int quickResume = -1;
+  int skippable = -1;
   int areaSteps = 0;
   int worldSteps = 0;
   int crossed = 0;
@@ -540,9 +542,9 @@ void TestConfig() {
   Check(v.floating_hud && BuildRows(s, v, pc)[11].label == std::string("FLOATING HUD") &&
             BuildRows(s, v, pc)[11].value == "ON",
         "floating HUD switch");
-  // Page 3: crosshair, tracked arm and reset.
+  // Page 3: crosshair, tracked arm, skippable cutscenes and reset.
   Click(s, v, pc, kNextX, kPageY, now, actions);
-  Check(s.port_page == 2 && ItemCount(s, pc) == 3, "config page 3");
+  Check(s.port_page == 2 && ItemCount(s, pc) == 4, "config page 3");
   Check(v.crosshair && BuildRows(s, v, pc)[0].label == std::string("CROSSHAIR") &&
             BuildRows(s, v, pc)[0].value == "ON",
         "the crosshair shows by default");
@@ -551,6 +553,31 @@ void TestConfig() {
   Check(v.offhand_arm, "tracked arm is enabled by default");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 1), now, actions);
   Check(!v.offhand_arm && BuildRows(s, v, pc)[1].value == "OFF", "tracked arm toggle");
+  // SKIPPABLE CUTSCENES: the game's setting, off by default.
+  Check(BuildRows(s, v, pc)[2].label == std::string("SKIPPABLE CUTSCENES - NEXT ROOMS") && BuildRows(s, v, pc)[2].value == "OFF",
+        "skippable cutscenes row, off by default");
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Check(actions.skippable == 1, "skippable cutscenes on");
+  View skippable = pc;
+  skippable.skippable_cutscenes = true;
+  Check(BuildRows(s, v, skippable)[2].value == "ON" && ViewKey(s, v, skippable, false) != ViewKey(s, v, pc, false),
+        "skippable cutscenes shows the game's setting");
+  Click(s, v, skippable, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Check(actions.skippable == 0, "skippable cutscenes off");
+  // Original experience holds it off and a randomized game on, that one first; neither takes a click.
+  skippable.original_experience = true;
+  skippable.skippable_cutscenes = false;
+  actions.skippable = -1;
+  Check(BuildRows(s, v, skippable)[2].label == std::string("SKIPPABLE CUTSCENES - ORIGINAL EXPERIENCE") &&
+            BuildRows(s, v, skippable)[2].value == "OFF",
+        "original experience holds the skippable cutscenes off");
+  Click(s, v, skippable, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  skippable.skippable_cutscenes_forced = true;
+  Check(BuildRows(s, v, skippable)[2].label == std::string("SKIPPABLE CUTSCENES - RANDOMIZED GAME") &&
+            BuildRows(s, v, skippable)[2].value == "ON",
+        "a randomized game holds the skippable cutscenes on");
+  Click(s, v, skippable, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Check(actions.skippable == -1, "held skippable cutscenes take no click");
   s.tab = kCalibrationTab;
   s.calibration_page = 2;
   for (uint32_t row = 2; row <= 7; ++row) {
@@ -576,9 +603,9 @@ void TestConfig() {
   Adjust(s, v, pc, -1);
   Check(Near(v.offhand_yaw, -180.f), "offhand rotation clamps to its file limit");
   s.tab = kPortConfigTab;
-  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 3), now, actions);
   Check(s.reset_confirm == kResetPortConfig && Near(v.render_scale, kVrRenderScaleMax), "reset config armed");
-  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 2), now, actions);
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 3), now, actions);
   Check(Near(v.render_scale, PortVrSettings{}.render_scale) && v.display_refresh_rate == 0.0f &&
             v.remove_cinematic_bars && v.look_to_lock_on && v.look_to_grapple && !v.look_lock_no_camera_turn &&
             !v.wrist_visor_enabled && Near(v.wrist_pitch, PortVrSettings{}.wrist_pitch) && v.cannon_targeting && v.room_scale && v.message_box_immersive && !v.floating_hud &&

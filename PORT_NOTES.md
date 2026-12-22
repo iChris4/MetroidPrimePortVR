@@ -1,3 +1,21 @@
+## 2026-12-22: SKIPPABLE CUTSCENES in the VR menu
+
+Asked by the player, as in Echoes. CONFIG's last page has the setting F1 > Game > Cutscenes has
+(`skippable_cutscenes`, off by default, saved with the others): on, every cutscene can be skipped,
+also the ones not seen yet and the ones retail never lets you skip. The row reads "NEXT ROOMS":
+a room is patched for it as it loads, so the one the player is in keeps what it has (DEBUG >
+TELEPORT > RELOAD ROOM loads it again). Original experience holds it off and a randomized game on;
+the row says which and takes no click. RESET CONFIG leaves it alone.
+
+`port_vr_menu_tests` has checks for the row, but stops before them at a check that was failing
+already (the calibration page's row count). A copy that goes on past a failure passes all of them
+and fails three older ones, all on that calibration page.
+
+Also run, after a crash on resuming a fight in Echoes: the 9 boss fights of the menu, each saved
+and resumed twice on the PC. None crashed.
+`ctest -L port`: 212 of 216, the four known failures (VR menu, launcher, arm IK, settings index).
+The player confirmed it in the headset.
+
 ## 2026-12-22: Meta Ridley's animation no longer jumps between ticks
 
 Reported by the player after the camera entry below: in the same cutscene Ridley's movement looked

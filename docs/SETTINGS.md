@@ -1058,8 +1058,8 @@
   themselves (the blob's tail), so a state round trip keeps every mark. The map
   legend lists the pickup shapes in use and the marked-room colour. Console:
   `mark`.
-- Skippable cutscenes (F1 > Game > Cutscenes, pause Options > Visor,
-  `skippable_cutscenes`, off by default; always on in randomizer and
+- Skippable cutscenes (F1 > Game > Cutscenes, pause Options > Visor, the VR
+  menu's CONFIG > SKIPPABLE CUTSCENES, `skippable_cutscenes`, off by default; always on in randomizer and
   Archipelago games) lets you skip every cutscene, including the ones retail
   never lets you skip and ones not yet watched. A or Start asks "Skip
   cutscene?", and a second press within 3 seconds skips. It applies randomprime's
