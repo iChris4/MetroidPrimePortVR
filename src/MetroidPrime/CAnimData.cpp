@@ -40,6 +40,7 @@ thread_local const CPoseAsTransforms* CAnimData::sPortRenderPoseOverride = nullp
 #include "port_debug.h"
 #include "port_dread_samus_mod.h"
 #include "port_log.h"
+#include "port_presentation_rules.h"
 
 #include "Kyoto/Basics/CBasics.hpp"
 
@@ -65,6 +66,7 @@ struct CAnimData::SPortPoseHistory {
     float rot[4];
     float offset[3];
     float scale;
+    float step2; // squared step a tick from the pose before
   };
   uint prevGeneration;
   CPoseAsTransforms* blend;
@@ -1463,9 +1465,9 @@ void CAnimData::PortNotePoseBuild() {
   if (builtGen == gen)
     return;
   SPortPoseHistory* hist = xPortPoseHistory;
-  // A pose older than the last tick (off screen, paused, several ticks in one
-  // frame) is not the previous pose: the next frames snap.
-  if (!PortDebug::PoseInterpolation() || builtGen == 0 || builtGen + 1 != gen) {
+  // A pose more than a few ticks old (off screen, paused) is not the previous
+  // pose: the next frames snap.
+  if (!PortDebug::PoseInterpolation() || PortPoseSpan(builtGen, gen) == 0) {
     if (hist != nullptr)
       hist->prevGeneration = 0;
     return;
@@ -1476,6 +1478,9 @@ void CAnimData::PortNotePoseBuild() {
       return;
     xPortPoseHistory = hist;
   }
+  const uint lastSpan = PortPoseSpan(hist->prevGeneration, builtGen);
+  uchar had[sizeof(hist->present)];
+  memcpy(had, hist->present, sizeof(had));
   memset(hist->present, 0, sizeof(hist->present));
   const TSegIdMapVariableSize< CPoseAsTransforms::CElementType >& map = x224_pose.GetTransforms();
   for (CSegId id = map.GetFirstElementPresent(); id != CSegId::Null(); id = map.GetIdAfter(id)) {
@@ -1489,6 +1494,9 @@ void CAnimData::PortNotePoseBuild() {
     bone.rot[2] = rot.GetVector().GetY();
     bone.rot[3] = rot.GetVector().GetZ();
     const CVector3f& offset = x224_pose.GetOffset(id);
+    const CVector3f step = offset - CVector3f(bone.offset[0], bone.offset[1], bone.offset[2]);
+    bone.step2 =
+        lastSpan != 0 && had[id.val()] ? step.MagSquared() / float(lastSpan * lastSpan) : 0.f;
     bone.offset[0] = offset.GetX();
     bone.offset[1] = offset.GetY();
     bone.offset[2] = offset.GetZ();
@@ -1499,13 +1507,14 @@ void CAnimData::PortNotePoseBuild() {
 
 const CPoseAsTransforms& CAnimData::PortPresentedPose() const {
   SPortPoseHistory* hist = xPortPoseHistory;
-  if (hist == nullptr || hist->prevGeneration == 0 ||
-      hist->prevGeneration + 1 != xPortPoseGeneration ||
-      xPortPoseGeneration != CActor::PortTickGeneration() || !PortDebug::PoseInterpolation())
+  const uint span = hist != nullptr ? PortPoseSpan(hist->prevGeneration, xPortPoseGeneration) : 0;
+  if (span == 0 || xPortPoseGeneration != CActor::PortTickGeneration() ||
+      !PortDebug::PoseInterpolation())
     return x224_pose;
-  const float t = CCameraManager::GetPresentationInterpolation();
-  if (t < 0.f || t >= 1.f)
+  const float present = CCameraManager::GetPresentationInterpolation();
+  if (present < 0.f || present >= 1.f)
     return x224_pose;
+  const float t = PortPoseBlend(present, span);
   if (hist->blend == nullptr)
     hist->blend = new CPoseAsTransforms(static_cast< uchar >(GetCharLayoutInfo()->GetBodyPartSegIds().size()));
   CPoseAsTransforms& blend = *hist->blend;
@@ -1526,9 +1535,7 @@ const CPoseAsTransforms& CAnimData::PortPresentedPose() const {
     }
     const CVector3f prevOffset(prev.offset[0], prev.offset[1], prev.offset[2]);
     const CVector3f& curOffset = x224_pose.GetOffset(id);
-    // Same cut rule as the actor transforms: a bone that turned more than
-    // 45 degrees or moved more than 4 units in one tick is a new animation.
-    if (dot < 0.9238795f || (curOffset - prevOffset).MagSquared() > 16.f)
+    if (PortPoseBoneCut(dot, (curOffset - prevOffset).MagSquared(), span, prev.step2))
       return x224_pose;
     // Normalised lerp: the angles here are small, so it matches a slerp.
     const CQuaternion rot =

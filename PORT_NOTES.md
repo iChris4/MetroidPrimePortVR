@@ -1,3 +1,54 @@
+## 2026-12-22: Meta Ridley's animation no longer jumps between ticks
+
+Reported by the player after the camera entry below: in the same cutscene Ridley's movement looked
+jittery. His flight is in his animation, not in his actor's position, and three things made the
+drawn animation or the camera jump:
+
+- The pose blend took every wing beat for a new animation. A bone that moved more than 4 units in a
+  tick counted as a cut and the whole body was drawn unblended; the wing tips move 4.0 to 4.8 at
+  each beat. A step now also has to be over three times the bone's step before, as for the actors
+  since issue #99 (`PortPoseBoneCut`).
+- A pose is only built when it is drawn, so a frame that covered two ticks (under 60 FPS) had no
+  pose of the tick before and drew the newest one, up to a tick ahead of the blended camera. It now
+  blends from the pose of up to 4 ticks ago, at the same moment as the camera (`PortPoseSpan`,
+  `PortPoseBlend`).
+- The riding camera itself moved unevenly on such frames. A script actor in a cutscene is drawn even
+  with its bounds off screen, where `CActor::PreRender` poses nothing (retail does the same), so the
+  draw kept the bones of the last locator read and the next tick's read returned them. With one draw
+  per tick that is a steady lag; with none it is not. `CScriptActor::PreRender` now poses the actor
+  it un-clips. The camera reads its bone one tick earlier than on the console.
+
+Echoes has the first two (same code); its pose cache has one flag and is always current, so the
+third isn't there.
+
+PC, flat, the whole arrival, measured as Ridley's place in the picture against a smooth path (1920
+wide). At the headset's rates (60 ticks, 72 FPS) the blend was refused on 18 ticks and now on 1, the
+real cut. Two ticks to one frame in four: the shot with the riding camera was off by 5.8 and 4.6 px
+(rms), now 0.2 and 0.4; the pose alone was up to 30 px off before. What is left is the first frames
+of a shot and Ridley flying through the camera. The player confirmed it in the headset.
+`ctest -L port`: 212 of 216, the four known failures (VR menu, launcher, arm IK, settings index).
+
+## 2026-12-22: a cutscene camera on an animated bone no longer swings between ticks
+
+Reported by the player with a Quest recording: in Meta Ridley's arrival (Artifact Temple) the view
+shook wildly for the whole of one shot. In the recording the picture jumps back and forth with the
+beat of the 72 Hz display against the 60 Hz simulation.
+
+That shot's camera rides on a bone of an animated object: a script function sets it there early in
+each tick, at the bone's rotation, and `CCameraManager::Update` aims it at Ridley later in the tick.
+`Update` read the pose to blend from at its own start, so each tick blended from the unaimed pose
+(about 20 degrees off) to the aimed one, and the position not at all. It now blends from the pose
+the last tick ended on, which is what the screen last showed (`PortSnapshotFromLastTick`,
+port_presentation_rules.h); without one (a tick skipped the update) it reads the live camera as
+before. A camera made current earlier in the tick counts as a cut. Echoes had the same code and has
+the same fix.
+
+Any presentation between ticks showed it: the headset, and the flat game with an uncapped frame
+rate. PC (flat, 72 FPS), the whole arrival: that shot's view turned 3747 degrees over 431 frames and
+turned back 204 times; now 196 degrees and never back. The other shots are as before. The player
+confirmed it in the headset. `ctest -L port`: 212 of 216, the four known failures (VR menu,
+launcher, arm IK, settings index).
+
 ## 2026-12-22: skipping a cutscene asks "Skip cutscene?" first
 
 Asked by the player, who knows the box from the Echoes port. While a cutscene that can be skipped

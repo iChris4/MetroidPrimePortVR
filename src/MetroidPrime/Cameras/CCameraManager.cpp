@@ -445,8 +445,12 @@ void CCameraManager::SetWaterFogScale(float fogDensityTarget, float fogDensitySp
 
 void CCameraManager::Update(float dt, CStateManager& mgr) {
   const TUniqueId previousId = GetCurrentCameraId();
+  // Port: where the last tick left this camera, or where it is now when no tick did.
   const CTransform4f previousTransform =
-      GetCurrentCamera(mgr).GetTransform() * CTransform4f::Translate(x30_shakeOffset);
+      sCameraSnapshotOwner == this && sCameraSnapshotId == previousId &&
+              PortSnapshotFromLastTick(sCameraSnapshotGeneration, CActor::PortTickGeneration())
+          ? sCurrentCameraTransform
+          : GetCurrentCamera(mgr).GetTransform() * CTransform4f::Translate(x30_shakeOffset);
   UpdateCameraHints(dt, mgr);
   UpdateCameras(dt, mgr);
   UpdateAudioListener(mgr);
@@ -460,7 +464,9 @@ void CCameraManager::Update(float dt, CStateManager& mgr) {
   const CQuaternion currentRotation = CQuaternion::FromMatrix(currentTransform);
   const float step2 =
       (currentTransform.GetTranslation() - previousTransform.GetTranslation()).MagSquared();
-  const bool sameCamera = sCameraSnapshotOwner == this && previousId == currentId;
+  // Port: a camera made current earlier in the tick (a cutscene's next shot) is a cut too.
+  const bool sameCamera = sCameraSnapshotOwner == this && previousId == currentId &&
+                          sCameraSnapshotId == currentId;
   // A fast chase camera (Meta Ridley's fly-in, issue #99) moves over 4 units a
   // tick; only a jump well past the last tick's step is a cut.
   const bool discontinuity =

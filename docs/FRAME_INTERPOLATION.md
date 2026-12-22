@@ -21,6 +21,9 @@ rendered frame. The alternative, running the simulation itself faster (`sim_rate
   `CGameArchitectureSupport::GetTickInterpolation()`.
 - **Camera.** `CCameraManager::Update` records the camera transform before and
   after each tick (`sPreviousCameraTransform` / `sCurrentCameraTransform`).
+  "Before" is where the last tick left it, not where `Update` finds it: a
+  script keeping a cutscene camera on a bone has already moved it by then, unaimed
+  (`PortSnapshotFromLastTick`).
   A camera switch, a jump of more than 4
   units, or a turn of more than 45° (outside free mouse look) resets the
   previous snapshot, so cuts don't smear. `CMain::RsMain`
@@ -116,11 +119,20 @@ particles can't fire twice.
   keep that tick's history, so tracking and IK are part of both poses.
 - `CAnimData::PortPresentedPose` is what `SetupRender` skins: per bone nlerp
   and offset lerp at the presentation factor, into a second
-  `CPoseAsTransforms`. It returns the sim pose when capped, when the kept pose
-  isn't from exactly the previous tick (paused, off screen, several ticks in one
-  frame), or when any bone turned more than 45° or moved more than 4 units in
-  one tick (animation cuts), so the whole pose snaps.
+  `CPoseAsTransforms`. A pose is only built when it is drawn, so after a frame
+  that covered several ticks (under 60 FPS) the kept pose is 2 to 4 ticks old:
+  the factor is then spread over that span (`PortPoseSpan`, `PortPoseBlend`), so
+  the pose stands at the same moment as the camera and the actors. It returns
+  the sim pose when capped, when the kept pose is older (paused, off screen), or
+  at an animation cut (`PortPoseBoneCut`): a bone that turned more than 45° in
+  one tick (90° over several), or stepped more than 4 units a tick and over
+  three times its step before. The whole pose then snaps. The bare 4-unit limit
+  took each beat of Meta Ridley's wings for a cut.
 - A pose that isn't rebuilt in a tick is static and draws as is.
+- Drawing must not change what the simulation reads. `CScriptActor::PreRender`
+  draws a script actor in a cutscene even with its bounds off screen, where
+  `CActor::PreRender` poses nothing; it now poses it, because the next locator
+  read otherwise returned the older bones, and only after a drawn frame.
 
 Limits: `GetPose()` users (swarms, fish clouds, rag dolls) and locators
 (`GetLocatorTransform`: attached particles, beams, the gun's muzzle) stay on

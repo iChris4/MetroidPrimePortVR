@@ -164,6 +164,14 @@ void CScriptActor::PreRender(CStateManager& mgr, const CFrustumPlanes& frustum) 
   if (GetPreRenderClipped() &&
       TCastToConstPtr< CCinematicCamera >(mgr.GetCameraManager()->GetCurrentCamera(mgr))) {
     SetPreRenderClipped(false);
+#ifdef TARGET_PC
+    // Port: CActor::PreRender posed nothing for a clipped actor, so this one was drawn with the
+    // bones of its last locator read, and the next read returned them: a cutscene camera on such
+    // a locator (Meta Ridley's arrival) moved by how the ticks fell between frames.
+    if (HasAnimation()) {
+      ModelData()->AnimationData()->PreRender();
+    }
+#endif
   }
 
   if (!GetPreRenderClipped() && x2e2_29_processModelFlags) {

@@ -49,6 +49,34 @@ int main() {
   REQUIRE(!PortSnapshotFresh(5, 9));
   REQUIRE(!PortSnapshotFresh(0, 0));
   REQUIRE(!PortSnapshotFresh(3, 0));
+  // What the camera blends from: the pose of the tick just before, no older one.
+  REQUIRE(PortSnapshotFromLastTick(5, 6));
+  REQUIRE(!PortSnapshotFromLastTick(5, 5));
+  REQUIRE(!PortSnapshotFromLastTick(5, 7));
+  REQUIRE(!PortSnapshotFromLastTick(0, 1));
+
+  // Poses: a frame over several ticks still blends, at the same moment as the camera.
+  REQUIRE(PortPoseSpan(5, 6) == 1);
+  REQUIRE(PortPoseSpan(5, 7) == 2);
+  REQUIRE(PortPoseSpan(5, 9) == 4);
+  REQUIRE(PortPoseSpan(5, 10) == 0);
+  REQUIRE(PortPoseSpan(5, 5) == 0);
+  REQUIRE(PortPoseSpan(0, 1) == 0);
+  REQUIRE(PortPoseBlend(0.25f, 1) == 0.25f);
+  REQUIRE(PortPoseBlend(0.f, 2) == 0.5f); // the tick between the two poses
+  REQUIRE(PortPoseBlend(0.5f, 2) == 0.75f);
+  REQUIRE(PortPoseBlend(1.f, 3) == 1.f);
+  REQUIRE(!PortPoseBoneCut(0.93f, 15.9f, 1, 0.f));
+  REQUIRE(PortPoseBoneCut(0.92f, 0.f, 1, 0.f));
+  REQUIRE(!PortPoseBoneCut(0.92f, 0.f, 2, 0.f));
+  REQUIRE(PortPoseBoneCut(0.70f, 0.f, 2, 0.f));
+  REQUIRE(PortPoseBoneCut(1.f, 16.1f, 1, 0.f));
+  REQUIRE(!PortPoseBoneCut(1.f, 63.9f, 2, 0.f));
+  REQUIRE(PortPoseBoneCut(1.f, 64.1f, 2, 0.f));
+  // A wing tip that speeds up past 4 units a tick is no cut; a new animation still is.
+  REQUIRE(!PortPoseBoneCut(0.98f, 4.8f * 4.8f, 1, 3.9f * 3.9f));
+  REQUIRE(!PortPoseBoneCut(0.98f, 9.6f * 9.6f, 2, 3.9f * 3.9f));
+  REQUIRE(PortPoseBoneCut(0.98f, 199.f * 199.f, 1, 4.8f * 4.8f));
 
   // Rules: teleports always cut; turns cut ordinary actors only.
   REQUIRE(PortClassifyRigidBlend(0.f, 1.f, false) == PortRigidBlendKind::Full);
