@@ -43,9 +43,16 @@ struct StereoEyeParams {
   // from the head centre (half the IPD), for draws that stay in front of the
   // head (AURORA_STEREO_ROUTE_HEAD_LOCKED).
   Mat3x4<float> headLockedViewFromCenter{};
+  // The same with its offset scaled as the HUD's distance asks
+  // (stereo_replay.hpp head_locked_distance), which head-locked draws go
+  // through together with headLockedScaleXY and headLockedScaleZ.
+  Mat3x4<float> hudViewFromCenter{};
   // headLockedViewFromCenter with its offset scaled by aurora_set_stereo_visor's
   // factor, for draws on the helmet's visor (AURORA_STEREO_ROUTE_VISOR).
   Mat3x4<float> visorViewFromCenter{};
+  // headLockedViewFromCenter with its offset divided by the HUD's distance, for
+  // the helmet's shell (AURORA_STEREO_ROUTE_HELMET).
+  Mat3x4<float> helmetViewFromCenter{};
   // viewFromCenter without its translation: the head's rotation and this
   // eye's cant, the eye at the camera's centre, for draws that stand for
   // infinity (AURORA_STEREO_ROUTE_SKY).
@@ -92,6 +99,8 @@ struct StereoFrameState {
   float headLockedScaleZ = 1.0f;
   float headLockedOffsetX = 0.0f;
   float headLockedOffsetY = 0.0f;
+  // AURORA_STEREO_ROUTE_HELMET draws: the same angular size, the depth as authored.
+  float helmetScaleXY = 1.0f;
   // AURORA_STEREO_ROUTE_SCREEN_2D draws: the virtual screen they are laid on
   // (stereo_replay.hpp compose_screen_2d_projection), its half width and its
   // distance ahead in the recorded space's units; its height follows the

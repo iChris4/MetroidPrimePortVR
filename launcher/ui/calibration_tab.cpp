@@ -8,6 +8,7 @@
 
 #include "settings_model.h"
 #include "tab_context.h"
+#include "widgets.h"
 
 #include <QHBoxLayout>
 #include <QIcon>
@@ -63,7 +64,14 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
             QObject::tr("The morph ball HUD and message boxes ease toward the headset; off, they "
                         "stay fixed"));
   ctx.Check(layout, QObject::tr("Enable visor helmet"), "vr_visor_helmet_enabled", {},
-            QObject::tr("Allows user to turn helmet back on in the pause menu"));
+            QObject::tr("Draws Samus's helmet all round the headset's view, which can help against "
+                        "motion sickness, at the pause menu's Helmet Opacity; off, the headset "
+                        "shows no helmet"));
+  ctx.Float(layout, QObject::tr("Helmet distance"), "vr_visor_helmet_distance")
+      ->setToolTip(QObject::tr("As the HUD distance: at equal values the helmet and the HUD are "
+                               "equally far. A nearer helmet stands in front of the arm cannon"));
+  ctx.Float(layout, QObject::tr("Helmet size"), "vr_visor_helmet_size")
+      ->setToolTip(QObject::tr("As the HUD size; a larger helmet leaves more of the view open"));
   ctx.Check(layout, QObject::tr("Show floor position marker"), "vr_position_marker_enabled");
 
   ctx.Separator(layout);
@@ -148,7 +156,8 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
   });
   QObject::connect(resetTargeting, &QPushButton::clicked, resetTargeting, [&ctx] {
     ResetKeys(ctx, {"vr_gun_targeting_enabled", "vr_gun_targeting_distance",
-                    "vr_gun_targeting_radius", "vr_visor_helmet_enabled"});
+                    "vr_gun_targeting_radius", "vr_visor_helmet_enabled",
+                    "vr_visor_helmet_distance", "vr_visor_helmet_size"});
   });
   const auto resetOffsets = [&ctx] {
     ResetKeys(ctx, {"vr_arm_cannon_scale", "vr_model_offset_x", "vr_model_offset_y", "vr_model_offset_z",

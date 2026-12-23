@@ -192,6 +192,12 @@ inline constexpr std::array<const char*, kTabCount> kTabLabels = {
     "LAYOUT", "CONFIG", "CALIBRATION", "CONTROL", "MOVEMENT", "TEXTURES", "STATES", "DEBUG"};
 inline constexpr uint32_t kCalibrationFirstPageItems = 12;
 inline constexpr uint32_t kCalibrationTotalItems = 35;
+// PrimedGun: HELMET DISTANCE and HELMET SIZE, shown after VISOR HELMET on the first page, numbered
+// after the last page's rows.
+inline constexpr uint32_t kCalibrationHelmetShownAt = 8;
+inline constexpr uint32_t kCalibrationHelmetDistanceIndex = 35;
+inline constexpr uint32_t kCalibrationHelmetSizeIndex = 36;
+inline constexpr uint32_t kCalibrationAddedItems = 2;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
 // PrimedGun: MORPH BALL JUMP and LOCK-ON DODGE FLICK, shown after A BUTTON JUMP on the first page,
@@ -716,6 +722,11 @@ inline int PerformanceLevelIndex(const std::string& level) {
 // A row's place in its tab's whole list, both pages together (PrimedGun's
 // numbering, which its settings and resets are keyed on).
 inline int CalibrationActualIndex(const State& s, uint32_t local) {
+    if (s.calibration_page == 0 && local >= kCalibrationHelmetShownAt) {
+        const uint32_t after = local - kCalibrationHelmetShownAt;
+        return static_cast<int>(after < kCalibrationAddedItems ? kCalibrationHelmetDistanceIndex + after
+                                                               : local - kCalibrationAddedItems);
+    }
     return static_cast<int>(s.calibration_page * kCalibrationFirstPageItems + local);
 }
 
@@ -771,7 +782,10 @@ inline PortItem PortItemAt(const State& s, const View& view, uint32_t local) {
 inline uint32_t ItemCount(const State& s, const View& view) {
     switch (s.tab) {
     case kCalibrationTab:
-        return std::min(kCalibrationFirstPageItems, kCalibrationTotalItems - s.calibration_page * kCalibrationFirstPageItems);
+        return s.calibration_page == 0
+                   ? kCalibrationFirstPageItems + kCalibrationAddedItems
+                   : std::min(kCalibrationFirstPageItems,
+                              kCalibrationTotalItems - s.calibration_page * kCalibrationFirstPageItems);
     case kControlTab:
         return s.control_page == 0 ? kControlFirstPageItems + kControlAddedItems
                                    : kControlTotalItems - kControlFirstPageItems;
@@ -823,7 +837,9 @@ inline bool RowIsNumeric(const State& s, const View& view, uint32_t index) {
     switch (s.tab) {
     case kCalibrationTab: {
         const int actual = CalibrationActualIndex(s, index);
-        return (actual >= 1 && actual <= 6) || actual == 10 || (actual >= 12 && actual <= 17) || (actual >= 26 && actual <= 33);
+        return (actual >= 1 && actual <= 6) || actual == 10 || (actual >= 12 && actual <= 17) || (actual >= 26 && actual <= 33) ||
+               actual == static_cast<int>(kCalibrationHelmetDistanceIndex) ||
+               actual == static_cast<int>(kCalibrationHelmetSizeIndex);
     }
     case kControlTab: {
         const int actual = ControlActualIndex(s, index);
@@ -903,6 +919,27 @@ inline const char* FoveationText(FoveationLevel level) {
 }
 
 inline const char* OnOff(bool value) { return value ? "ON" : "OFF"; }
+
+// HUD DISTANCE one press further or nearer: by 0.05, and by 0.01 under 0.10, where as much is 13 cm.
+inline float NextHudDistance(float value, int direction) {
+    const int now = static_cast<int>(std::lround(value * 100.0f));
+    const int next = direction < 0 ? (now <= 10 ? now - 1 : std::max(now - 5, 10))
+                                   : (now < 10 ? now + 1 : now + 5);
+    return std::clamp(static_cast<float>(next) / 100.0f, kHudDistanceMin, 3.0f);
+}
+
+// HELMET DISTANCE one press further or nearer: by 0.05 from 0.10 up, by 0.01 down to 0.05 and by
+// 0.005 below that, 7 cm.
+inline float NextHelmetDistance(float value, int direction) {
+    const int now = static_cast<int>(std::lround(value * 1000.0f));
+    int next = now;
+    if (direction < 0) {
+        next = now <= 50 ? now - 5 : now <= 100 ? std::max(now - 10, 50) : std::max(now - 50, 100);
+    } else {
+        next = now < 50 ? now + 5 : now < 100 ? now + 10 : now + 50;
+    }
+    return std::clamp(static_cast<float>(next) / 1000.0f, kHelmetDistanceMin, kHelmetDistanceMax);
+}
 
 struct Row {
     std::string label;
@@ -1207,6 +1244,8 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"TARGET DISTANCE", FloatText(v.gun_targeting_distance, 1)});
             rows.push_back({"TARGET RADIUS", FloatText(v.gun_targeting_radius, 1)});
             rows.push_back({"VISOR HELMET", OnOff(v.visor_helmet_enabled)});
+            rows.push_back({"HELMET DISTANCE", FloatText(v.visor_helmet_distance, 3)});
+            rows.push_back({"HELMET SIZE", FloatText(v.visor_helmet_size, 2)});
             rows.push_back({"HEIGHT PROMPT", OnOff(v.height_prompt_enabled)});
             rows.push_back({"FRUSTUM CULLING", OnOff(v.frustum_culling_enabled)});
             rows.push_back({"CULLING CONE", FloatText(v.frustum_culling_degrees, 0)});
@@ -1746,6 +1785,8 @@ inline void ResetAll(PortVrSettings& v) {
     v.gun_targeting_distance = d.gun_targeting_distance;
     v.gun_targeting_radius = d.gun_targeting_radius;
     v.visor_helmet_enabled = d.visor_helmet_enabled;
+    v.visor_helmet_distance = d.visor_helmet_distance;
+    v.visor_helmet_size = d.visor_helmet_size;
     v.vr_overlays_enabled = d.vr_overlays_enabled;
     v.height_prompt_enabled = d.height_prompt_enabled;
     v.vr_menu_hold_left_stick = d.vr_menu_hold_left_stick;
@@ -1875,7 +1916,7 @@ inline void Adjust(State& s, PortVrSettings& v, const View& view, int direction)
     case kCalibrationTab:
         switch (CalibrationActualIndex(s, s.selected)) {
         case 1:
-            step(v.metroid_hud_distance, 0.05f, 0.1f, 3.0f);
+            v.metroid_hud_distance = NextHudDistance(v.metroid_hud_distance, direction);
             break;
         case 2:
             step(v.metroid_hud_size, 0.05f, 0.1f, 3.0f);
@@ -1899,6 +1940,12 @@ inline void Adjust(State& s, PortVrSettings& v, const View& view, int direction)
             break;
         case 6:
             step(v.gun_targeting_radius, 0.1f, 0.1f, 25.0f);
+            break;
+        case static_cast<int>(kCalibrationHelmetDistanceIndex):
+            v.visor_helmet_distance = NextHelmetDistance(v.visor_helmet_distance, direction);
+            break;
+        case static_cast<int>(kCalibrationHelmetSizeIndex):
+            step(v.visor_helmet_size, 0.05f, kHelmetSizeMin, kHelmetSizeMax);
             break;
         case 10:
             step(v.frustum_culling_degrees, 1.0f, 70.0f, 175.0f);
@@ -2074,7 +2121,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
                 v.gun_targeting_enabled = true;
                 v.gun_targeting_distance = 60.0f;
                 v.gun_targeting_radius = 4.0f;
-                v.visor_helmet_enabled = false;
+                v.visor_helmet_enabled = PortVrSettings{}.visor_helmet_enabled;
+                v.visor_helmet_distance = PortVrSettings{}.visor_helmet_distance;
+                v.visor_helmet_size = PortVrSettings{}.visor_helmet_size;
             }
             break;
         case 18:

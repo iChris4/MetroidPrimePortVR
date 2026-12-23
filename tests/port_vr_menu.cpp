@@ -239,7 +239,7 @@ void TestRows() {
   State s{};
   Check(ItemCount(s, View{}) == 0, "layout has no rows");
   s.tab = kCalibrationTab;
-  Check(ItemCount(s, View{}) == 12, "calibration page 1");
+  Check(ItemCount(s, View{}) == 14, "calibration page 1 (with HELMET DISTANCE and HELMET SIZE)");
   s.calibration_page = 1;
   Check(ItemCount(s, View{}) == 12, "calibration page 2");
   s.tab = kControlTab;
@@ -259,9 +259,9 @@ void TestRows() {
   State calibration{};
   calibration.tab = kCalibrationTab;
   const auto rows = BuildRows(calibration, settings, View{});
-  Check(rows.size() == 12 && rows[0].label == "CUTSCENE CINEMA SCREEN" && rows[10].label == "CULLING CONE" &&
-            rows[10].value == "115.00",
-        "PrimedGun's rows without the PAGE row, and its culling cone text");
+  Check(rows.size() == 14 && rows[0].label == "CUTSCENE CINEMA SCREEN" && rows[12].label == "CULLING CONE" &&
+            rows[12].value == "115.00",
+        "PrimedGun's rows without the PAGE row, the helmet's two added, and its culling cone text");
   Check(SnapTurnStep(45, 1) == 60 && SnapTurnStep(90, 1) == 90 && SnapTurnStep(30, -1) == 30, "snap turn steps");
 }
 
@@ -286,6 +286,15 @@ void TestClicks() {
   Check(s.selected == 1 && Near(v.metroid_hud_distance, 0.15f), "HUD distance up");
   Click(s, v, view, kMinusX, RowY(kCalibrationTab, 1), now, actions);
   Check(Near(v.metroid_hud_distance, 0.10f), "HUD distance down");
+  // Nearer than 0.10 it goes by hundredths, to 0.03 (40 cm).
+  Click(s, v, view, kMinusX, RowY(kCalibrationTab, 1), now, actions);
+  Check(Near(v.metroid_hud_distance, 0.09f), "HUD distance nearer by a hundredth");
+  for (int i = 0; i < 10; ++i) Click(s, v, view, kMinusX, RowY(kCalibrationTab, 1), now, actions);
+  Check(Near(v.metroid_hud_distance, kHudDistanceMin), "HUD distance stops at the nearest");
+  for (int i = 0; i < 7; ++i) Click(s, v, view, kPlusX, RowY(kCalibrationTab, 1), now, actions);
+  Check(Near(v.metroid_hud_distance, 0.10f), "and comes back to 0.10");
+  Check(Near(NextHudDistance(0.12f, -1), 0.10f) && Near(NextHudDistance(3.0f, 1), 3.0f),
+        "HUD distance stops at 0.10 on its way down, and at the farthest");
   // Toggle anywhere else on the row.
   Click(s, v, view, kLabelX, RowY(kCalibrationTab, 0), now, actions);
   Check(!v.cinematic_screen_enabled, "cinema screen toggle");
@@ -297,7 +306,7 @@ void TestClicks() {
   // of a pending reset); page 3 holds the X-ray blur toggle.
   Click(s, v, view, kPreviousX, kPageY, now, actions);
   Check(s.calibration_page == 0, "no page before the first");
-  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 11), now, actions);
+  Click(s, v, view, kLabelX, RowY(kCalibrationTab, 13), now, actions);
   Check(s.reset_confirm == kResetTargeting, "reset targeting armed");
   Click(s, v, view, kNextX, kPageY, now, actions);
   Check(s.calibration_page == 1 && s.reset_confirm == kNoReset, "next page");
@@ -352,6 +361,58 @@ void TestClicks() {
   Click(s, v, view, kLabelX, RowY(kControlTab, 2), now, actions);
   Check(v.rumble_hand == RumbleHand::Split, "rumble cycles back to split");
   v.rumble_hand = RumbleHand::Both;
+  // VISOR HELMET is on or off, with its own distance and size after it.
+  {
+    State page;
+    page.tab = kCalibrationTab;
+    PortVrSettings helmet;
+    const auto value = [&] { return BuildRows(page, helmet, view)[7]; };
+    Check(value().label == "VISOR HELMET" && value().value == "OFF", "the helmet is off by default");
+    Click(page, helmet, view, kLabelX, RowY(kCalibrationTab, 7), now, actions);
+    Check(helmet.visor_helmet_enabled && value().value == "ON", "off -> on");
+    Click(page, helmet, view, kLabelX, RowY(kCalibrationTab, 7), now, actions);
+    Check(!helmet.visor_helmet_enabled && value().value == "OFF", "-> off");
+    Click(page, helmet, view, kLabelX, RowY(kCalibrationTab, 7), now, actions);
+    Check(helmet.visor_helmet_enabled && value().value == "ON", "and on again");
+    // The rows below keep their settings.
+    const auto rows = [&] { return BuildRows(page, helmet, view); };
+    const auto press = [&](int x, uint32_t row, int times) {
+      for (int i = 0; i < times; ++i) Click(page, helmet, view, x, RowY(kCalibrationTab, row), now, actions);
+    };
+    Check(rows().size() == ItemCount(page, view) && rows().size() == 14, "the first page holds fourteen rows");
+    Check(RowTextY(kCalibrationTab, 13) + 16 <= kPageButtonY, "the last clear of the page buttons");
+    Check(rows()[8].label == "HELMET DISTANCE" && rows()[8].value == "0.025" && RowIsNumeric(page, view, 8) &&
+              rows()[9].label == "HELMET SIZE" && rows()[9].value == "0.80" && RowIsNumeric(page, view, 9),
+          "the helmet starts nearer than the HUD");
+    const float hudDistance = helmet.metroid_hud_distance, hudSize = helmet.metroid_hud_size;
+    press(kPlusX, 8, 5);
+    Check(rows()[8].value == "0.050", "farther by half a hundredth up to 0.05");
+    press(kPlusX, 8, 5);
+    Check(rows()[8].value == "0.100", "by hundredths up to 0.10");
+    press(kPlusX, 8, 1);
+    Check(rows()[8].value == "0.150", "and by 0.05 from there");
+    press(kMinusX, 8, 7);
+    Check(rows()[8].value == "0.045", "and nearer by the same steps");
+    press(kMinusX, 8, 12);
+    Check(Near(helmet.visor_helmet_distance, kHelmetDistanceMin), "down to the nearest");
+    press(kPlusX, 8, 40);
+    Check(Near(helmet.visor_helmet_distance, kHelmetDistanceMax), "up to the farthest");
+    press(kPlusX, 9, 1);
+    Check(rows()[9].value == "0.85", "helmet size up");
+    press(kMinusX, 9, 20);
+    Check(Near(helmet.visor_helmet_size, kHelmetSizeMin), "helmet size stops at the smallest");
+    Check(helmet.metroid_hud_distance == hudDistance && helmet.metroid_hud_size == hudSize, "the HUD stays");
+    press(kLabelX, 10, 1);
+    Check(rows()[10].label == "HEIGHT PROMPT" && !helmet.height_prompt_enabled, "the height prompt's row");
+    press(kPlusX, 12, 1);
+    Check(rows()[12].label == "CULLING CONE" && Near(helmet.frustum_culling_degrees, 116.0f), "the cone's row");
+    press(kLabelX, 13, 1);
+    Check(rows()[13].value == "ARE YOU SURE?" && Near(helmet.visor_helmet_size, kHelmetSizeMin), "reset asks");
+    press(kLabelX, 13, 1);
+    Check(!helmet.visor_helmet_enabled && Near(helmet.visor_helmet_distance, 0.025f) &&
+              Near(helmet.visor_helmet_size, 0.80f),
+          "RESET TARGETING puts the helmet back");
+  }
   // Control: MORPH BALL JUMP, shown after A BUTTON JUMP and numbered after PrimedGun's rows,
   // cycles NONE -> FLICK -> JUMP BUTTON -> BOTH; FLICK is the default. LOCK-ON DODGE FLICK, on by
   // default, comes next.

@@ -72,7 +72,7 @@ struct FrameRecorder {
   uint32_t drawCallCount = 0;
   // Draws recorded under each stereo route this frame (AURORA_STEREO_ROUTE_*), for the
   // diagnostics line (log_stereo_frame_stats).
-  std::array<uint32_t, 13> routeDrawCounts{};
+  std::array<uint32_t, 14> routeDrawCounts{};
   uint32_t mergedDrawCallCount = 0;
   uint32_t renderPassCount = 0;
   bool inOffscreen = false;
@@ -214,14 +214,15 @@ void log_stereo_frame_stats(const FramePacket& frame) {
   Log.info("stereo frame: {} passes ({} EFB, {} replayed per eye, {} foveated, {} eyes only, {} discarded), "
            "{} EFB copies "
            "({} taken per eye), {} draws (world {}, head-locked {}, head-locked 2D {}, screen 2D {}, fullscreen {}, "
-           "sky {}, visor {}, skipped {}), eye uniforms {:.2f} ms/frame ({} draws); per frame: fifo {:.2f} ms ({} KB), game waits "
+           "sky {}, visor {}, helmet {}, skipped {}), eye uniforms {:.2f} ms/frame ({} draws); per frame: fifo {:.2f} ms ({} KB), game waits "
            "for fifo {:.2f} ms ({} drains), encode {:.2f} ms, submit {:.2f} ms; uploads verts {} KB, indices {} KB, "
            "uniforms {} KB, storage {} KB, textures {} KB",
            frame.renderPasses.size(), efbPasses, eyePasses, foveated, monoSkipped, discarded, copies, eyeCopies,
            g_recorder.drawCallCount, routes[AURORA_STEREO_ROUTE_WORLD], routes[AURORA_STEREO_ROUTE_HEAD_LOCKED],
            routes[AURORA_STEREO_ROUTE_HEAD_LOCKED_2D], routes[AURORA_STEREO_ROUTE_SCREEN_2D],
            routes[AURORA_STEREO_ROUTE_FULLSCREEN],
-           routes[AURORA_STEREO_ROUTE_SKY], routes[AURORA_STEREO_ROUTE_VISOR], routes[AURORA_STEREO_ROUTE_SKIP],
+           routes[AURORA_STEREO_ROUTE_SKY], routes[AURORA_STEREO_ROUTE_VISOR], routes[AURORA_STEREO_ROUTE_HELMET],
+           routes[AURORA_STEREO_ROUTE_SKIP],
            eyeUniformMs, eyeUniformDraws, fifoMs,
            fifoKb, drainWaitMs, drainCalls, encodeMs, submitMs, uploads.lastVertSize / 1024,
            uploads.lastIndexSize / 1024, uploads.lastUniformSize / 1024, uploads.lastStorageSize / 1024,
@@ -1515,6 +1516,7 @@ std::array<uint32_t, 2> stage_stereo_uniforms(const uint8_t* mono, Range monoRan
                                                         state.headLockedScaleZ)
               : stereo_replay::HudScreen{};
   const bool headLocked = route == AURORA_STEREO_ROUTE_HEAD_LOCKED || route == AURORA_STEREO_ROUTE_HEAD_LOCKED_2D;
+  const bool helmet = route == AURORA_STEREO_ROUTE_HELMET;
   // A 3D draw in the held anchor's (or floating pose's) space: its camera space scaled and moved there
   // first (AuroraSetStereoPlacement3D), then seen through that pose.
   const bool placed3D = route == AURORA_STEREO_ROUTE_ANCHORED_3D || route == AURORA_STEREO_ROUTE_FLOATING_3D;
@@ -1535,7 +1537,10 @@ std::array<uint32_t, 2> stage_stereo_uniforms(const uint8_t* mono, Range monoRan
     }
     return stereo_replay::compose_affine(poseView, offset);
   };
-  const float positionScaleXY = headLocked ? state.headLockedScaleXY : placed3D ? placement.scale : 1.0f;
+  const float positionScaleXY = headLocked ? state.headLockedScaleXY
+                                : helmet   ? state.helmetScaleXY
+                                : placed3D ? placement.scale
+                                           : 1.0f;
   const float positionScaleZ = headLocked ? state.headLockedScaleZ : placed3D ? placement.scale : 1.0f;
   // A screen-projecting texture matrix (AuroraSetStereoScreenTexMtx) differs per eye:
   // under multiview such a draw takes the full eye copies (MultiviewFull).
@@ -1553,17 +1558,18 @@ std::array<uint32_t, 2> stage_stereo_uniforms(const uint8_t* mono, Range monoRan
                                                                  monoProjection, screenNdc);
       } else if (onPlane) {
         clips[eye] = stereo_replay::compose_head_locked_2d_projection(
-            params.projection, params.headLockedViewFromCenter, plane, monoProjection);
+            params.projection, params.hudViewFromCenter, plane, monoProjection);
       } else {
         const Mat3x4<float> placedViewFromCenter = placed3D ? placedView(params) : params.viewFromCenter;
-        const Mat3x4<float>& viewFromCenter = headLocked                            ? params.headLockedViewFromCenter
+        const Mat3x4<float>& viewFromCenter = headLocked                            ? params.hudViewFromCenter
+                                              : helmet                             ? params.helmetViewFromCenter
                                               : route == AURORA_STEREO_ROUTE_VISOR ? params.visorViewFromCenter
                                               : route == AURORA_STEREO_ROUTE_SKY ? params.skyViewFromCenter
                                                                                  : placedViewFromCenter;
         clips[eye] = compose_eye_clip(stereo_replay::compose_projection(params.projection, monoProjection),
                                       viewFromCenter, positionScaleXY, positionScaleZ,
-                                      headLocked ? state.headLockedOffsetX : 0.0f,
-                                      headLocked ? state.headLockedOffsetY : 0.0f);
+                                      headLocked || helmet ? state.headLockedOffsetX : 0.0f,
+                                      headLocked || helmet ? state.headLockedOffsetY : 0.0f);
       }
     }
     return stage_eye_clips(clips, true);
@@ -1618,7 +1624,7 @@ std::array<uint32_t, 2> stage_stereo_uniforms(const uint8_t* mono, Range monoRan
       compose_stereo_2d_uniform(scratch.data(), layout,
                                 StereoEye2DCompose{
                                     .projection = &params.projection,
-                                    .headLockedViewFromCenter = &params.headLockedViewFromCenter,
+                                    .headLockedViewFromCenter = &params.hudViewFromCenter,
                                     .plane = plane,
                                     .renderScaleX = renderScaleX,
                                     .renderScaleY = renderScaleY,
@@ -1628,7 +1634,8 @@ std::array<uint32_t, 2> stage_stereo_uniforms(const uint8_t* mono, Range monoRan
       // (AURORA_STEREO_ROUTE_VISOR) the eye's scaled offset from the head centre; an
       // anchored 3D draw (AURORA_STEREO_ROUTE_ANCHORED_3D) the eye's view from the held anchor.
       const Mat3x4<float> placedViewFromCenter = placed3D ? placedView(params) : params.viewFromCenter;
-      const Mat3x4<float>* viewFromCenter = headLocked                            ? &params.headLockedViewFromCenter
+      const Mat3x4<float>* viewFromCenter = headLocked                            ? &params.hudViewFromCenter
+                                            : helmet                             ? &params.helmetViewFromCenter
                                             : route == AURORA_STEREO_ROUTE_VISOR ? &params.visorViewFromCenter
                                             : route == AURORA_STEREO_ROUTE_SKY ? &params.skyViewFromCenter
                                                                                : &placedViewFromCenter;
@@ -1770,7 +1777,7 @@ void resolve_pass_into(TextureHandle texture, ClipRect rect, bool clearColor, bo
         const float ndcBottom = 1.0f - 2.0f * static_cast<float>(rect.y + rect.height) / srcH;
         for (uint32_t eye = 0; eye < AURORA_STEREO_EYE_COUNT; ++eye) {
           const auto& params = stereo.eyes[eye];
-          const auto uv = stereo_replay::head_locked_plane_uv_rect(params.projection, params.headLockedViewFromCenter,
+          const auto uv = stereo_replay::head_locked_plane_uv_rect(params.projection, params.hudViewFromCenter,
                                                                    plane, ndcLeft, ndcTop, ndcRight, ndcBottom);
           if (uv.valid()) {
             prevPass.stereo.copyUniformRanges[eye] = push_uniform(tex_copy_conv::Uniforms{.offset = {uv.u, uv.v}, .scale = {uv.width, uv.height}, .opaqueAlpha = opaqueAlpha});

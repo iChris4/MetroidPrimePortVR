@@ -229,6 +229,10 @@ typedef enum AuroraStereoDrawRoute {
   // the eyes, too near to fuse, and the smaller offset shows them at a distance the eyes can converge on while
   // their depth (in front of everything) stays the game's.
   AURORA_STEREO_ROUTE_VISOR = 12,
+  // The helmet around the head: seen as under AURORA_STEREO_ROUTE_HEAD_LOCKED, with the HUD's offsets but a size
+  // and a distance of its own (aurora_set_stereo_helmet), and with its depth left as authored: the parts of its
+  // shell beside the head then stay past the camera's near plane however close it is shown.
+  AURORA_STEREO_ROUTE_HELMET = 13,
 } AuroraStereoDrawRoute;
 // AURORA_STEREO_ROUTE_HEAD_LOCKED draws are scaled about the camera origin
 // before the eye offset: sizeScale sets their angular size, distanceScale
@@ -240,6 +244,9 @@ void aurora_set_stereo_head_locked(float sizeScale, float distanceScale, float o
 // times eyeOffsetScale (1 by default: true depth). A draw at distance d is then
 // seen at d / eyeOffsetScale. Read at frame begin.
 void aurora_set_stereo_visor(float eyeOffsetScale);
+// AURORA_STEREO_ROUTE_HELMET draws: sizeScale and distanceScale as
+// aurora_set_stereo_head_locked has them for the HUD. Read at frame begin.
+void aurora_set_stereo_helmet(float sizeScale, float distanceScale);
 // The virtual screen AURORA_STEREO_ROUTE_SCREEN_2D draws are laid on: widthMeters across and distanceMeters
 // ahead of the game camera, its height following the picture's aspect, the game drawing unitsPerMeter units to
 // the metre. A zero turns it off. Read at frame begin.

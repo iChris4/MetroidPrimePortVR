@@ -43,6 +43,7 @@
 #ifdef TARGET_PC
 #include "aurora/gfx.h"
 #include "vr/vr_debug_tab.h"
+#include "vr/vr_helmet.h"
 #include "vr/vr_pad.h"
 #include "vr/vr_view.h"
 #endif
@@ -753,21 +754,30 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
   }
 #endif
   } // Restore gameplay lighting before the helmet, drawn after UI post (0xfa0be0).
+#ifdef TARGET_PC
+  const bool vrScanHands = IsInGameplayStateNotTransitioning() && PortVr::VrLateScanViewmodels(mgr);
+  // PortVr: the scan visor's hands are drawn last, over a cleared depth. The full helmet view goes
+  // round them, so it waits for them.
+  const bool vrHelmetLast = vrScanHands && PortVr::VrHelmetFull();
+  const auto drawHelmet = [&] {
+    if (x1e0_helmetVisMode == 0u || !notInCine || PortDebug::HideHelmet())
+      return;
+    // PortVr: the full helmet view stays put while a menu is open.
+    const float cameraOffset =
+        x48_pauseScreen.null() || PortVr::VrHelmetFull() ? 0.f : x48_pauseScreen->GetHelmetCamYOff();
+    // PortVr: the helmet frame is drawn in its GUI camera's space: head-locked.
+    const PortVr::VrHelmetDrawScope vrHelmet(x34_samusHud->PortHelmetFrame());
+    drawsSince();
+    x34_samusHud->DrawHelmet(mgr, cameraOffset);
+    drawsHelmet = drawsSince();
+  };
+  if (!vrHelmetLast)
+    drawHelmet();
+#else
   if (x1e0_helmetVisMode != 0u && notInCine && !PortDebug::HideHelmet()) {
     const float cameraOffset = x48_pauseScreen.null() ? 0.f : x48_pauseScreen->GetHelmetCamYOff();
-#ifdef TARGET_PC
-    // PortVr: the helmet frame is drawn in its GUI camera's space: head-locked.
-    AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_HEAD_LOCKED);
-    drawsSince();
-#endif
     x34_samusHud->DrawHelmet(mgr, cameraOffset);
-#ifdef TARGET_PC
-    drawsHelmet = drawsSince();
-    AuroraSetStereoDrawRoute(AURORA_STEREO_ROUTE_WORLD);
-#endif
   }
-#ifdef TARGET_PC
-  PortVr::PortVrNoteHudDraws(drawsVisor, drawsHud, drawsMap, drawsHelmet);
 #endif
 #ifdef TARGET_PC
   // PortVr: in the headset's immersive view the save prompt and the message box
@@ -898,7 +908,7 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
     }
   }
 #ifdef TARGET_PC
-  if (IsInGameplayStateNotTransitioning() && PortVr::VrLateScanViewmodels(mgr)) {
+  if (vrScanHands) {
     // The scan lens has already copied and magnified the world. Draw these
     // afterward so neither the hand nor buttons can enter that framebuffer copy.
     // Discard only depth from the scan HUD; preserve its finished colour.
@@ -906,7 +916,10 @@ void CInGameGuiManager::Draw(const CStateManager& mgr) const {
     PortVr::VrResetEyeDepth();
     PortVr::VrWristVisorDraw(mgr);
     mgr.GetPlayer()->GetPlayerGun()->PortRenderScanOverlay(mgr);
+    if (vrHelmetLast)
+      drawHelmet();
   }
+  PortVr::PortVrNoteHudDraws(drawsVisor, drawsHud, drawsMap, drawsHelmet);
 #endif
 }
 

@@ -217,6 +217,63 @@ int main() {
           "a visor draw keeps its depth (in front of the world) and takes the scaled offset");
   }
 
+  // The helmet (AURORA_STEREO_ROUTE_HELMET): scaled across by its size, the eye's offset divided by
+  // its distance where the HUD's route multiplies the depth by it. Both land in the same place
+  // of the eye's image, and only this one keeps its depth, so what is beside the head stays past
+  // the near plane.
+  {
+    const auto headLockedEye = Affine(1, 0, 0, 0.048f, 0, 1, 0, 0, 0, 0, 1, 0);
+    const float size = 0.75f;
+    const float distance = 0.1f;
+    const auto helmetEye = stereo_replay::scaled_translation(headLockedEye, 1.f / distance);
+    const auto rim = Affine(1, 0, 0, 14.f, 0, 1, 0, 3.f, 0, 0, 1, -20.f);
+    const auto shown = [&](const Mat3x4<float>& eyeView, float scaleXY, float scaleZ) {
+      auto drawn = uniform;
+      std::memcpy(drawn.data() + layout.positionOffset, &rim, sizeof(rim));
+      compose_stereo_uniform(drawn.data(), layout,
+                             StereoEyeCompose{&eyeProjection, &eyeView, scaleXY, scaleZ, 1.f, 1.f});
+      Mat3x4<float> position;
+      std::memcpy(&position, drawn.data() + layout.positionOffset, sizeof(position));
+      return position;
+    };
+    const auto near = shown(headLockedEye, size * distance, distance);
+    const auto helmet = shown(helmetEye, size, 1.f);
+    Check(Near(near.m0[3] / near.m2[3], helmet.m0[3] / helmet.m2[3]) &&
+              Near(near.m1[3] / near.m2[3], helmet.m1[3] / helmet.m2[3]),
+          "the helmet lands where the HUD's route would show it");
+    Check(Near(helmet.m2[3], -20.f) && Near(near.m2[3], -20.f * distance), "and keeps its authored depth");
+  }
+
+  // A HUD nearer than a tenth of its authored distance: its depth stays at a tenth's, clear of its
+  // camera's near plane, and the eyes' offset grows for the rest. It lands where it would shrunk.
+  {
+    const auto far = stereo_replay::head_locked_distance(0.75f), tenth = stereo_replay::head_locked_distance(0.1f);
+    Check(Near(far.depthScale, 0.75f) && Near(far.eyeOffsetScale, 1.f) && Near(tenth.depthScale, 0.1f) &&
+              Near(tenth.eyeOffsetScale, 1.f),
+          "down to a tenth the HUD is only shrunk");
+    const auto headLockedEye = Affine(1, 0, 0, 0.048f, 0, 1, 0, 0, 0, 0, 1, 0);
+    const float size = 0.8f;
+    const float distance = 0.03f;
+    const auto near = stereo_replay::head_locked_distance(distance);
+    const auto hudEye = stereo_replay::scaled_translation(headLockedEye, near.eyeOffsetScale);
+    const auto widget = Affine(1, 0, 0, -6.f, 0, 1, 0, 4.f, 0, 0, 1, -20.f);
+    const auto shown = [&](const Mat3x4<float>& eyeView, float depth) {
+      auto drawn = uniform;
+      std::memcpy(drawn.data() + layout.positionOffset, &widget, sizeof(widget));
+      compose_stereo_uniform(drawn.data(), layout,
+                             StereoEyeCompose{&eyeProjection, &eyeView, size * depth, depth, 1.f, 1.f});
+      Mat3x4<float> position;
+      std::memcpy(&position, drawn.data() + layout.positionOffset, sizeof(position));
+      return position;
+    };
+    const auto shrunk = shown(headLockedEye, distance);
+    const auto kept = shown(hudEye, near.depthScale);
+    Check(Near(shrunk.m0[3] / shrunk.m2[3], kept.m0[3] / kept.m2[3]) &&
+              Near(shrunk.m1[3] / shrunk.m2[3], kept.m1[3] / kept.m2[3]),
+          "a nearer HUD lands where it would shrunk");
+    Check(Near(shrunk.m2[3], -0.6f) && Near(kept.m2[3], -2.f), "and keeps the depth it has at a tenth");
+  }
+
   // An orthographic projection is 2D content: identical in both eyes.
   auto ortho = uniform;
   Mat4x4<float> orthoProjection{};

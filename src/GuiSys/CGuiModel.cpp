@@ -9,6 +9,7 @@
 
 #ifdef TARGET_PC
 #include "port_pointer.h"
+#include "vr/vr_helmet.h"
 #include "vr/vr_view.h"
 #endif
 
@@ -42,6 +43,7 @@ CGuiModel::CGuiModel(const CGuiWidgetParms& parms, CSimplePool* sp, CAssetId mod
 CGuiModel::~CGuiModel() {
 #ifdef TARGET_PC
   PortVr::VrWristForgetModel(this);
+  PortVr::VrHelmetForgetModel(this);
 #endif
 }
 
@@ -70,6 +72,16 @@ void CGuiModel::Draw(const CGuiWidgetDrawParms& parms) const {
   }
 
   CGuiWidget::Draw(parms);
+}
+
+static void DrawModelPass(const CGuiModel* widget, const CModel* model, const CModelFlags& flags) {
+#ifdef TARGET_PC
+  // PortVr: the headset's full helmet view draws a longer model in place of the helmet's own.
+  if (PortVr::VrHelmetDrawModel(widget, flags)) {
+    return;
+  }
+#endif
+  model->Draw(flags);
 }
 
 // Both the regular HUD and the wrist reuse this exact material/colour path.
@@ -105,13 +117,13 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, 
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
+      DrawModelPass(this, model, overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
       flags = CModelFlags::AdditiveRGB(col).DepthCompareUpdate((!overlay && GetIsAlwaysDepthRead()),
              (!overlay && GetIsAlwaysDepthWrite()));
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
+      DrawModelPass(this, model, overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
       doDraw = false;
       break;
     default:
@@ -123,7 +135,7 @@ void CGuiModel::DrawModelPasses(const CGuiWidgetDrawParms& parms, bool overlay, 
       if (GetIsDepthBackwards()) {
         flags = flags.DepthBackwards();
       }
-      model->Draw(overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
+      DrawModelPass(this, model, overlay ? flags.DepthCompareUpdate(depthTest, false) : flags);
     }
 
     if (cullChanged) {

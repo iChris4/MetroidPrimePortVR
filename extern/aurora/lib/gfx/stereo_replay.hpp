@@ -203,6 +203,22 @@ inline Mat3x4<float> scaled_translation(const Mat3x4<float>& viewFromCenter, flo
   return out;
 }
 
+// How a head-locked draw is shown at `distance` times its authored distance.
+// Shrinking its depth by the distance and moving the eyes apart by the inverse
+// look the same, but shrunk too far the draw runs into its own camera's near
+// plane. So the depth is shrunk to a tenth at most, and the eyes do the rest.
+struct HeadLockedDistance {
+  float depthScale = 1.0f;     // the draw's position
+  float eyeOffsetScale = 1.0f; // the eye's offset from the head centre
+};
+inline HeadLockedDistance head_locked_distance(float distance) noexcept {
+  constexpr float kNearestDepth = 0.1f;
+  if (!(distance > 0.0f) || distance >= kNearestDepth) {
+    return {distance, 1.0f};
+  }
+  return {kNearestDepth, kNearestDepth / distance};
+}
+
 // A texture matrix that projects a vertex onto the screen: the (s, t, q) rows
 // a GX_TG_MTX3x4 texgen from GX_TG_POS applies to the object-space position,
 // with s / q and t / q the vertex's own texture coordinates in a copy of the

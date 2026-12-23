@@ -26,6 +26,14 @@ enum class RumbleHand : uint8_t { Both, Left, Right, Split };
 // aurora_set_stereo_foveation's levels, in order.
 enum class FoveationLevel : uint8_t { Off, Low, Medium, High };
 
+// The nearest HUD DISTANCE, a factor of the HUD's authored distance (some 13 m): about 40 cm.
+inline constexpr float kHudDistanceMin = 0.03f;
+// The helmet's own, HELMET DISTANCE and HELMET SIZE: the same factors, down to some 14 cm in front of
+// the eyes and 11 beside them, nearer than the arm cannon. Much nearer or smaller and the eyes, as
+// far apart as the helmet then shows them, would be outside its shell (vr/vr_helmet_shell.h).
+inline constexpr float kHelmetDistanceMin = 0.01f, kHelmetDistanceMax = 1.0f;
+inline constexpr float kHelmetSizeMin = 0.5f, kHelmetSizeMax = 2.0f;
+
 struct PortVrSettings {
     bool wrist_visor_enabled = false;
     float wrist_offset_x = 0.f;
@@ -164,7 +172,13 @@ struct PortVrSettings {
     bool cannon_targeting = true;
     float gun_targeting_distance = 60.0f;
     float gun_targeting_radius = 4.0f;
+    // The VR menu's VISOR HELMET: Samus's helmet, all round the view (vr/vr_helmet.h). The flat
+    // game has its own switch and shows the strips a television does.
     bool visor_helmet_enabled = false;
+    // Where the helmet is, as metroid_hud_distance and metroid_hud_size are for the HUD: equal
+    // values put the two together. By default it is nearer than the arm cannon, which it hides.
+    float visor_helmet_distance = 0.025f;
+    float visor_helmet_size = 0.80f;
     bool vr_overlays_enabled = true;
     bool height_prompt_enabled = true;
     bool vr_menu_hold_left_stick = false;
@@ -222,7 +236,7 @@ struct PortVrSettings {
     // view offset preserved. Body physics always keeps its target-facing basis.
     bool look_lock_no_camera_turn = false;
     float frustum_culling_degrees = 115.0f;
-    float metroid_hud_distance = 0.10f;
+    float metroid_hud_distance = 0.10f; // from kHudDistanceMin: about 1.3 m, and 40 cm there
     float metroid_hud_size = 0.75f;
     float metroid_hud_offset_up = 0.0f;
     float metroid_hud_offset_down = 0.0f;

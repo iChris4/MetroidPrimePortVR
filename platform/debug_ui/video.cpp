@@ -315,7 +315,7 @@ void DrawVideoDisplay() {
       "The reticle on Lock-On's target (combat visor), and the ring or crosshair on it\n"
       "in X-Ray and Thermal. Off hides them; the lock-on reticle and scan target\n"
       "boxes stay.");
-  bool hideHelmet = sHideHelmet;
+  bool hideHelmet = HelmetSwitchedOff();
   if (ImGui::Checkbox("Hide helmet", &hideHelmet)) {
     SetHideHelmet(hideHelmet);
   }

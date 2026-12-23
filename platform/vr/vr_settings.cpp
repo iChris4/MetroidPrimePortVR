@@ -266,6 +266,8 @@ const Field kFields[] = {
     VR_FLOAT(gun_targeting_distance, 1.0f, 200.0f),
     VR_FLOAT(gun_targeting_radius, 0.1f, 25.0f),
     VR_BOOL(visor_helmet_enabled),
+    VR_FLOAT(visor_helmet_distance, kHelmetDistanceMin, kHelmetDistanceMax),
+    VR_FLOAT(visor_helmet_size, kHelmetSizeMin, kHelmetSizeMax),
     VR_BOOL(vr_overlays_enabled),
     VR_BOOL(height_prompt_enabled),
     VR_BOOL(vr_menu_hold_left_stick),
@@ -292,7 +294,7 @@ const Field kFields[] = {
     VR_BOOL(look_to_grapple),
     VR_BOOL(look_lock_no_camera_turn),
     VR_FLOAT(frustum_culling_degrees, 70.0f, 175.0f),
-    VR_FLOAT(metroid_hud_distance, 0.1f, 3.0f),
+    VR_FLOAT(metroid_hud_distance, kHudDistanceMin, 3.0f),
     VR_FLOAT(metroid_hud_size, 0.1f, 3.0f),
     VR_FLOAT(metroid_hud_offset_up, -2.0f, 2.0f),
     VR_FLOAT(metroid_hud_offset_down, -2.0f, 2.0f),
@@ -384,6 +386,9 @@ void PushVrSettingsToAurora() noexcept {
         (settings.metroid_hud_offset_up - settings.metroid_hud_offset_down) * kHudOffsetNdcFullRange;
     aurora_set_stereo_head_locked(settings.metroid_hud_size, settings.metroid_hud_distance,
                                    hudOffsetX, hudOffsetY);
+    // The helmet's own, its nearest distance the same in metres whatever the world scale.
+    const float nearestHelmet = kHelmetDistanceMin * settings.world_scale / PortVrSettings{}.world_scale;
+    aurora_set_stereo_helmet(settings.visor_helmet_size, std::max(settings.visor_helmet_distance, nearestHelmet));
     {
         // Visor effects (AURORA_STEREO_ROUTE_VISOR: water off the visor, rain splashes, goo) are
         // drawn 0.21 units out (the first-person near plane 0.2, CCameraManager::sNearPlane, plus

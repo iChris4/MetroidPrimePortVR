@@ -337,6 +337,7 @@ set(MP_PORT_SOURCES
     platform/vr/vr_offhand.cpp
     platform/port_samus_hand.cpp
     platform/vr/vr_wrist_visor.cpp
+    platform/vr/vr_helmet.cpp
     platform/vr/vr_look_scan.cpp
     platform/vr/vr_menu.cpp
     platform/vr/vr_debug_tab.cpp
@@ -1050,6 +1051,7 @@ if(MP_BUILD_TESTS)
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
     mp_port_test(port_vr_ball_jump_tests SOURCES tests/port_vr_ball_jump.cpp INCLUDES platform/include)
     mp_port_test(port_vr_dodge_flick_tests SOURCES tests/port_vr_dodge_flick.cpp INCLUDES platform/include)
+    mp_port_test(port_vr_helmet_shell_tests SOURCES tests/port_vr_helmet_shell.cpp INCLUDES platform/include)
     mp_port_test(port_vr_beam_wheel_tests SOURCES tests/port_vr_beam_wheel.cpp
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
     mp_port_test(port_vr_menu_tests SOURCES tests/port_vr_menu.cpp

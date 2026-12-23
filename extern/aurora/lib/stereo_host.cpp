@@ -59,6 +59,9 @@ std::atomic<float> g_headLockedSize{1.0f};
 std::atomic<float> g_headLockedDistance{1.0f};
 // AURORA_STEREO_ROUTE_VISOR's eye offset factor (aurora_set_stereo_visor).
 std::atomic<float> g_visorEyeOffsetScale{1.0f};
+// AURORA_STEREO_ROUTE_HELMET's scales (aurora_set_stereo_helmet).
+std::atomic<float> g_helmetSize{1.0f};
+std::atomic<float> g_helmetDistance{1.0f};
 std::atomic<float> g_headLockedOffsetX{0.0f};
 std::atomic<float> g_headLockedOffsetY{0.0f};
 // AURORA_STEREO_ROUTE_SCREEN_2D's virtual screen, in the recorded space's units.
@@ -198,8 +201,9 @@ gfx::StereoFrameState begin_frame(uint64_t contentTag) noexcept {
   state.contentTag = packet.contentTag;
   state.mode = packet.mode;
   const float headLockedDistance = g_headLockedDistance.load(std::memory_order_relaxed);
-  state.headLockedScaleXY = g_headLockedSize.load(std::memory_order_relaxed) * headLockedDistance;
-  state.headLockedScaleZ = headLockedDistance;
+  const auto hudDistance = gfx::stereo_replay::head_locked_distance(headLockedDistance);
+  state.headLockedScaleXY = g_headLockedSize.load(std::memory_order_relaxed) * hudDistance.depthScale;
+  state.headLockedScaleZ = hudDistance.depthScale;
   state.headLockedOffsetX = g_headLockedOffsetX.load(std::memory_order_relaxed);
   state.headLockedOffsetY = g_headLockedOffsetY.load(std::memory_order_relaxed);
   state.screen2DHalfWidth = g_screen2DHalfWidth.load(std::memory_order_relaxed);
@@ -225,6 +229,8 @@ gfx::StereoFrameState begin_frame(uint64_t contentTag) noexcept {
       mean /= static_cast<float>(AURORA_STEREO_EYE_COUNT);
       (*(&headLocked.m0 + row))[3] = (*(&state.eyes[eye].viewFromCenter.m0 + row))[3] - mean;
     }
+    state.eyes[eye].hudViewFromCenter =
+        gfx::stereo_replay::scaled_translation(headLocked, hudDistance.eyeOffsetScale);
   }
   // A visor draw is head-locked too, its eye offset scaled so a draw at the
   // near plane reads farther out (aurora_set_stereo_visor).
@@ -232,6 +238,15 @@ gfx::StereoFrameState begin_frame(uint64_t contentTag) noexcept {
   for (uint32_t eye = 0; eye < AURORA_STEREO_EYE_COUNT; ++eye) {
     state.eyes[eye].visorViewFromCenter =
         gfx::stereo_replay::scaled_translation(state.eyes[eye].headLockedViewFromCenter, visorEyeOffsetScale);
+  }
+  // The helmet has a size and a distance of its own (aurora_set_stereo_helmet).
+  // It looks the same whether it is shrunk about the eyes' centre or the eyes are
+  // moved apart, and only the second leaves its depth be.
+  state.helmetScaleXY = g_helmetSize.load(std::memory_order_relaxed);
+  const float helmetEyeOffsetScale = 1.0f / g_helmetDistance.load(std::memory_order_relaxed);
+  for (uint32_t eye = 0; eye < AURORA_STEREO_EYE_COUNT; ++eye) {
+    state.eyes[eye].helmetViewFromCenter =
+        gfx::stereo_replay::scaled_translation(state.eyes[eye].headLockedViewFromCenter, helmetEyeOffsetScale);
   }
   // A sky draw keeps the head's rotation and drops every translation: the eye
   // looks from the camera's centre, so the sky has no disparity.
@@ -587,6 +602,11 @@ void aurora_set_stereo_head_locked(float sizeScale, float distanceScale, float o
   g_headLockedDistance.store(distanceScale > 0.0f ? distanceScale : 1.0f, std::memory_order_relaxed);
   g_headLockedOffsetX.store(offsetX, std::memory_order_relaxed);
   g_headLockedOffsetY.store(offsetY, std::memory_order_relaxed);
+}
+
+void aurora_set_stereo_helmet(float sizeScale, float distanceScale) {
+  g_helmetSize.store(sizeScale > 0.0f ? sizeScale : 1.0f, std::memory_order_relaxed);
+  g_helmetDistance.store(distanceScale > 0.0f ? distanceScale : 1.0f, std::memory_order_relaxed);
 }
 
 void aurora_set_stereo_visor(float eyeOffsetScale) {

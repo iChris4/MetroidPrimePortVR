@@ -95,6 +95,8 @@ public:
   // PortVr: the morph ball's HUD frame is the one drawn. A frame fades out
   // before the next one loads, so this flips while neither shows.
   bool PortVrBallHudShown() const { return x2bc_nextState == kHS_Ball; }
+  // PortVr: the helmet's frame, null until it has loaded.
+  const CGuiFrame* PortHelmetFrame() const { return x264_loadedFrmeHelmet; }
 #endif
 
   static CTransform4f BuildFinalCameraTransform(const CQuaternion& rot, const CVector3f& pos,

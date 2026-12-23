@@ -185,7 +185,7 @@ void DrawVrDebugTab() {
 
   ImGui::SeparatorText("HUD (in front of the head)");
   changed |= ImGui::SliderFloat("HUD size", &s.metroid_hud_size, 0.1f, 3.0f, "%.2f x");
-  changed |= ImGui::SliderFloat("HUD distance", &s.metroid_hud_distance, 0.1f, 3.0f, "%.2f x");
+  changed |= ImGui::SliderFloat("HUD distance", &s.metroid_hud_distance, kHudDistanceMin, 3.0f, "%.2f x");
   ImGui::TextWrapped("Factors of the HUD frame's authored size and distance (PrimedGun: 0.75 and 0.75).");
 
   ImGui::SeparatorText("Arm cannon");
@@ -383,6 +383,14 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("The morph-ball HUD and the message boxes use this size and distance. Floating, they "
                      "ease toward the headset's position and facing with a gentle delay; fixed, they stay "
                      "where the head faced when the morph-ball HUD came up or the box opened.");
+  changed |= ImGui::Checkbox("Visor helmet", &s.visor_helmet_enabled);
+  ImGui::TextWrapped("Samus's helmet goes all round the headset's view and stays still with the head, which "
+                     "can help against motion sickness.");
+  changed |= ImGui::SliderFloat("Helmet distance", &s.visor_helmet_distance, kHelmetDistanceMin, kHelmetDistanceMax,
+                                "%.3f x", ImGuiSliderFlags_Logarithmic);
+  changed |= ImGui::SliderFloat("Helmet size", &s.visor_helmet_size, kHelmetSizeMin, kHelmetSizeMax, "%.2f x");
+  ImGui::TextWrapped("The same factors as the HUD's: equal values put the helmet where the HUD is. A nearer "
+                     "helmet stands in front of the arm cannon, as it is drawn.");
   changed |= ImGui::Checkbox("Cinematics on the screen", &s.cinematic_screen_enabled);
   changed |= ImGui::Checkbox("Pause, map and logbook on the screen", &s.game_menu_screen_enabled);
   ImGui::TextWrapped("Off, they stay in the headset view like the message boxes: the world keeps "

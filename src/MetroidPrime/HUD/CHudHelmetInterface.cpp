@@ -6,6 +6,10 @@
 #include "MetroidPrime/Tweaks/CTweakGuiColors.hpp"
 #include "rstl/string.hpp"
 
+#ifdef TARGET_PC
+#include "vr/vr_helmet.h"
+#endif
+
 static const char skPivotWidgetName[] = "BaseWidget_Pivot";
 static const char skHelmetWidgetName[] = "BaseWidget_Helmet";
 static const char skGlowWidgetName[] = "BaseWidget_Glow";
@@ -66,12 +70,21 @@ void CHudHelmetInterface::AddHelmetLightValue(float value) {
 }
 
 void CHudHelmetInterface::SetHudLagRotation(const CMatrix3f& rotation) {
+#ifdef TARGET_PC
+  // PortVr: the full helmet view is a fixed frame round the headset's view.
+  x0_hudLagRotation = PortVr::VrHelmetFull() ? CMatrix3f::Identity() : rotation;
+#else
   x0_hudLagRotation = rotation;
+#endif
   x3c_28_hudLagDirty = true;
 }
 
 void CHudHelmetInterface::SetHudLagOffset(const CVector3f& offset) {
+#ifdef TARGET_PC
+  x30_hudLagPosition = PortVr::VrHelmetFull() ? CVector3f::Zero() : offset;
+#else
   x30_hudLagPosition = offset;
+#endif
   x3c_28_hudLagDirty = true;
 }
 

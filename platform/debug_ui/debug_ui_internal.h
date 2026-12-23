@@ -125,6 +125,7 @@ extern float sCrosshairColor[3];
 extern bool sCrosshairTargetCustomColor;
 extern float sCrosshairTargetColor[3];
 extern bool sHideHelmet;
+bool HelmetSwitchedOff(); // sHideHelmet, or while the headset runs the VR menu's VISOR HELMET
 extern bool sHideVisorEffects;
 extern bool sRevealMap;
 extern int sMapPickups;

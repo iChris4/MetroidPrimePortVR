@@ -664,7 +664,8 @@ void VrMapHologram(float& distance, float& halfHeight, float& clearance, float& 
     distance = kMapHologramDistanceMeters * unitsPerMeter;
     halfHeight = kMapHologramHalfHeightMeters * unitsPerMeter;
     clearance = kMapHologramClearanceMeters * unitsPerMeter;
-    nearPlane = kMapHologramNearMeters * unitsPerMeter;
+    // The map grows out of the minimap, so a HUD nearer than 1.3 m (HUD DISTANCE 0.10) takes it along.
+    nearPlane = kMapHologramNearMeters * unitsPerMeter * std::min(GetVrSettings().metroid_hud_distance / 0.1f, 1.f);
 }
 
 bool VrMessageBoxInView() noexcept {

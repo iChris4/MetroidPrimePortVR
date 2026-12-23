@@ -64,7 +64,7 @@ object PrimedGunTabs {
     )
     private val TARGETING_KEYS = arrayOf(
         "vr_gun_targeting_enabled", "vr_gun_targeting_distance", "vr_gun_targeting_radius",
-        "vr_visor_helmet_enabled",
+        "vr_visor_helmet_enabled", "vr_visor_helmet_distance", "vr_visor_helmet_size",
     )
     private val OFFSET_KEYS = arrayOf(
         "vr_model_offset_x", "vr_model_offset_y", "vr_model_offset_z",
@@ -197,6 +197,18 @@ object PrimedGunTabs {
         )
         add(switch(context, R.string.primedgun_visor_helmet_enabled, "vr_visor_helmet_enabled"))
         add(PrimedGunItem.Note(context.getString(R.string.primedgun_visor_helmet_note)))
+        add(
+            slider(
+                context, R.string.primedgun_visor_helmet_distance, "vr_visor_helmet_distance",
+                R.string.primedgun_visor_helmet_distance_note
+            )
+        )
+        add(
+            slider(
+                context, R.string.primedgun_visor_helmet_size, "vr_visor_helmet_size",
+                R.string.primedgun_visor_helmet_size_note
+            )
+        )
         add(switch(context, R.string.primedgun_position_marker_enabled, "vr_position_marker_enabled"))
 
         add(header(context, R.string.primedgun_section_culling))

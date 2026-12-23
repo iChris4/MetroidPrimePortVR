@@ -53,6 +53,11 @@
 
 namespace DebugUi {
 bool OriginalOverridesComfort() { return sOriginalExperience && !PortVr::OpenXRIsRunning(); }
+// PortVr: while the headset runs, the helmet's switch is the VR menu's VISOR HELMET, for the pause
+// menu's Hide Helmet too. The screen's own setting is left alone.
+bool HelmetSwitchedOff() {
+  return PortVr::OpenXRIsRunning() ? !PortVr::GetVrSettings().visor_helmet_enabled : sHideHelmet;
+}
 bool EffectiveVsync() { return sVsyncEnabled && !sTurbo && !PortVr::OpenXRIsRunning(); }
 void ApplyVsync() {
   sAppliedVsync = EffectiveVsync();
@@ -688,10 +693,18 @@ bool CrosshairTargetColor(float rgb[3]) {
 
 bool HideHelmet() {
   EnsureInitialized();
-  return (sHideHelmet || PortPhoto::Active() || PortThirdPerson::Active()) && !OriginalOverridesComfort();
+  return (HelmetSwitchedOff() || PortPhoto::Active() || PortThirdPerson::Active()) && !OriginalOverridesComfort();
 }
 
-void SetHideHelmet(bool enabled) { StoreSetting(sHideHelmet, enabled); }
+void SetHideHelmet(bool enabled) {
+  if (PortVr::OpenXRIsRunning()) {
+    PortVr::PortVrSettings settings = PortVr::GetVrSettings();
+    settings.visor_helmet_enabled = !enabled;
+    PortVr::SetVrSettings(settings);
+    return;
+  }
+  StoreSetting(sHideHelmet, enabled);
+}
 
 bool HideVisorEffects() {
   EnsureInitialized();

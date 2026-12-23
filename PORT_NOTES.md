@@ -1,3 +1,75 @@
+## 2026-12-23: a helmet all round the view in the headset
+
+Asked by the player, with a mock-up: the helmet in the headset covers barely anything, and one that
+really goes round the view could be a comfort option for motion sickness. The games model only the
+strips of the helmet a television shows, cut off a little past the picture's edges. CALIBRATION's
+VISOR HELMET (`vr_visor_helmet_enabled`, in F1 > VR and both launchers too) now shows a helmet that
+goes all round, or none; it stays off by default. The flat game keeps the frame the game came with.
+For a while the headset could choose that frame as well; the player found OFF and ON enough.
+
+`platform/include/vr/vr_helmet_shell.h` (the same code in both games) builds the missing parts at
+run time out of the loaded models, so nothing of the game's art is in the repo. Both helmets are
+strips of an upright cylinder about the head. The rims, the glow and the lights cut off at the sides
+go on round it, the brow closes into a dome over the head, the cheek pieces go on down and close
+under the chin, all in the models' own materials, with the panels' painted outline drawn on from
+where the texture leaves it. Open stay the visor's sides and the gap between the cheek pieces, as in
+the mock-up. About 7,000 triangles in Prime 1, 5,000 in Echoes.
+
+`platform/vr/vr_helmet.cpp` makes them into models on the originals' materials and textures, which
+`CGuiModel` draws in place of its own, with its own lights, colours and opacity. A frame whose
+models don't have the helmet's shape (a mod's) is left as it is and logged ("[vr-helmet] ...").
+
+Aurora has a new stereo route for it, AURORA_STEREO_ROUTE_HELMET: like HEAD_LOCKED, the HUD's, and
+with the HUD's offsets, but with a size and a distance of its own (`aurora_set_stereo_helmet`).
+HEAD_LOCKED multiplies the depth by the distance, which would put the parts beside the head in front
+of the near plane; this one divides the eyes' offset by it, which looks the same and leaves the
+depth alone. The full view takes no HUD lag, shake or bob: a frame that stays still with the head is
+the point.
+
+HELMET DISTANCE and HELMET SIZE, under VISOR HELMET, in F1 > VR and in both launchers, place it
+(`vr_visor_helmet_distance` 0.025, `vr_visor_helmet_size` 0.8, the player's choice, about 35 cm in
+front of the eyes). They are the HUD's two factors: equal values put the helmet and the HUD
+together. The first version stood at 42 cm, too close for the player beside a HUD at 1.3 m; the
+second followed the HUD, and at no distance looked right with the arm cannon: the helmet is drawn
+over the cannon, while the eyes saw it behind. Nearer than the cannon it is where it is drawn, and
+the HUD can stay where it reads well, so the player asked for a size and a distance of its own. The
+nearest is 0.01, some 14 cm in front of the eyes and 11 cm beside them, in steps of 0.005 under
+0.05. The smallest size, 0.5, keeps the eyes inside the shell even there. RESET TARGETING puts both
+back. The page has fourteen rows now, the most that stay clear of the page buttons.
+
+HUD DISTANCE goes down to 0.03 now (`kHudDistanceMin`, about 40 cm; 0.10, 1.3 m, was the nearest),
+by hundredths under 0.10: asked by the player as well. HEAD_LOCKED shrinks the HUD's depth with its
+distance, which at 0.03 would bring its widgets to the HUD camera's near plane. So the depth stops
+at a tenth and the eyes' offset grows for the rest (`head_locked_distance`), as for the helmet; from
+0.10 up nothing changes. The 3D map's near plane follows, as the map grows out of the minimap.
+
+The scan visor draws the hands and the wrist buttons last, over a cleared depth, so that its lens
+doesn't magnify them. The full view waits for them there: it goes round the hands, as elsewhere.
+
+VISOR HELMET now works here at all: like the launchers' box it changed nothing, the pause menu's
+Hide Helmet did. While the headset runs, both are one switch (`vr_visor_helmet_enabled`), and the
+screen's own `hide_helmet` is left alone. A helmet brought back earlier with the pause menu has to
+be switched on once more.
+
+The player then looked closer and found two flaws. At HELMET OPACITY 50 % lines ran over the helmet:
+the new parts overlapped each other and the model a little to hide the gaps between them, and what
+is drawn twice is darker when seen through. And the drawn-on outlines met the painted ones in a
+step. Now the parts share their corners with each other and with the model, on the model's own
+facets, so nothing overlaps and nothing is left open; the game's folded rims are the only place with
+more than one layer (seen through, a thin dark line along the cheeks' rim in Prime 1, in the flat
+frame too). Each outline starts on the joint, with the painted line's lean.
+
+Checked: the `port_vr_helmet_shell` test (the extension on a made-up helmet: closed, one layer, no
+open edge between two parts, the outline on the joint, nothing in the visor's opening); both games'
+own models drawn on the PC from the eyes' places at every distance and size the settings allow, with
+no gaps; captures of both eyes on a Quest 3 of this version, whole and at about half opacity, at 72
+FPS; and of the earlier ones: the four visors, the pause menu, a HUD message, the helmet switched on
+and off in play, 72 FPS with about 0.5 ms more GPU time than without the helmet. The scan visor's
+hands behind the helmet were seen in Echoes only, whose code is the same. The menu's rows and the
+stereo arithmetic have tests. The player has confirmed the helmet in the headset, with its own
+distance and size, the nearer HUD, the single layer and the new joints; not yet the row's two
+choices and these defaults.
+
 ## 2026-12-22: dodging with a flick of the off hand's controller while locked on
 
 Asked by the player: locked on, flick the left controller to dodge, with a VR menu option. CONTROL
