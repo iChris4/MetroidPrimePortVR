@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "port_cannon_repair.h"
+#include "port_cannon_arm_close.h"
+#include "port_cannon_hologram.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -428,6 +430,12 @@ bool Rebuild(const Bytes& model, const Bytes& skin, Result& result, bool arm = f
     output = std::move(shortened);
     if (output.empty()) return false;
   }
+  if (arm) {
+    // VR looks into the arm from behind and from below, where the game leaves it open.
+    const auto closed = PortCannonArm::Close(output);
+    result.closedSlits = closed.strips;
+    result.closedFronts = closed.caps;
+  }
   // UVs are corner attributes: they do not split the welded position/normal/weight vertices.
   // Sort by influence set because CSKR stores consecutive virtual-bone runs.
   std::map< Key, Vertex > vertices;
@@ -550,6 +558,8 @@ bool attempted = false;
 Result cached, cachedHand;
 bool attemptedHand = false;
 std::map< uint32_t, Result > arms;
+bool attemptedHologram = false;
+Result cachedHologram;
 } // namespace
 bool Build(const Bytes& model, const Bytes& skin, const Bytes& skeleton, Result& result) {
   result = Result{};
@@ -593,7 +603,19 @@ bool BuildHand(const Bytes& model, const Bytes& skin, const Bytes& skeleton, Res
     return true;
   } catch (const std::exception&) { return false; }
 }
-bool IsResource(uint32_t id) { return id == kModel || id == kSkin || id == kHandModel || id == kHandSkin || armHashes.count(id) != 0; }
+bool BuildHologram(const Bytes& model, const Bytes& skin, Result& result) {
+  result = Result{};
+  if (Hash(model) != UINT64_C(0xfa4e110df7e7774a) || Hash(skin) != UINT64_C(0x6b12c6b5e108af68))
+    return false;
+  Bytes trimmed = model;
+  PortCannonHologram::Trimmed count;
+  if (!PortCannonHologram::Trim(trimmed, skin, {7, 0x4b, 0}, count))
+    return false;
+  result.model = {0x434d444c, std::move(trimmed)};
+  result.triangles = count.kept;
+  return true;
+}
+bool IsResource(uint32_t id) { return id == kHologramModel || id == kModel || id == kSkin || id == kHandModel || id == kHandSkin || armHashes.count(id) != 0; }
 const PortCustomRes::Resource* Find(uint32_t id, const PortCustomRes::DiscReader& read) {
   if (!IsResource(id))
     return nullptr;
@@ -607,6 +629,15 @@ const PortCustomRes::Resource* Find(uint32_t id, const PortCustomRes::DiscReader
     }
     if (cachedHand.model.data.empty()) return nullptr;
     return id == kHandModel ? &cachedHand.model : &cachedHand.skin;
+  }
+  if (id == kHologramModel) {
+    if (!attemptedHologram) {
+      attemptedHologram = true;
+      Bytes m, s;
+      if (read(kHologramModel, m) && read(kHologramSkin, s))
+        BuildHologram(m, s, cachedHologram);
+    }
+    return cachedHologram.model.data.empty() ? nullptr : &cachedHologram.model;
   }
   if (armHashes.count(id)) {
     auto it = arms.find(id);
@@ -636,5 +667,7 @@ void Reset() {
   attemptedHand = false;
   attempted = false;
   arms.clear();
+  cachedHologram = Result{};
+  attemptedHologram = false;
 }
 } // namespace PortCannonRepair

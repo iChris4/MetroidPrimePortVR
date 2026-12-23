@@ -16,6 +16,7 @@
 #include "Kyoto/TToken.hpp"
 #ifdef TARGET_PC
 #include "Kyoto/Particles/CPortEffectSet.hpp"
+#include <functional>
 #include <vector>
 #endif
 
@@ -172,6 +173,8 @@ public:
                     const CModelFlags& flags) const;
 #ifdef TARGET_PC
   CPlayerState::EBeamId PortBeamId() const { return x200_beamId; }
+  // PortVr: called once, right before the forearm behind the tracked cannon is drawn; null: nothing.
+  static void PortSetBeforeForearm(const std::function< void() >* draw);
   void PortDrawHologramTransition(const CStateManager& mgr, const CTransform4f& xf,
                                   const CVector3f& normal, const CVector3f& point,
                                   const CModelFlags& flags, const CActorLights* lights) const;

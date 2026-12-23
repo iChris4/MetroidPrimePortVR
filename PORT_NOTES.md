@@ -1,3 +1,66 @@
+## 2026-12-23: the arm cannon seen from behind, in the headset
+
+Reported by the player, with a screenshot: from behind, one looks through the arm cannon's round
+opening at its bright lining. On a television the suit's forearm plugs into it and the camera never
+gets there. In VR that forearm dissolved within 8 cm behind the cannon, and it is an open, one-sided
+tube, so it hid nothing. The player asked for more of the forearm, dissolving toward the elbow like
+the other arm's, with a dark hollow inside.
+
+`CGunWeapon`'s `PortDrawFadedCannonArm` now shows up to 20 cm of the forearm behind the elbow point
+(less for a suit whose model is shorter), solid for 55% of it, then dissolving: the other arm's
+rule. The arithmetic is in `platform/include/vr/vr_cannon_arm.h` and follows ARM / CANNON SIZE and
+the world scale. The inside is the same model with its culling turned over
+(`PortVr::ModelInsideScope`, which toggles, as left-handed play turns it already), drawn with the
+engine's own black material, in the Thermal Visor too, where the arm itself only adds light. The
+X-ray Visor's palette turns the picture around and made that black its brightest white, so there the
+inside is drawn flat white, which comes out dark. The black ends just past where the arm starts to
+dissolve: carried on to the end it read as smoke round the arm. From there to just past the arm's
+end the inside writes depth alone.
+
+All of the inside comes before any of the outside. The edges of the armour's plates and grooves are
+outsides as well, and in the first version, tried by the player, bits of them showed in the black.
+What is drawn after the forearm's invisible inside is cut by it, so the free arm is drawn between
+the cannon and the forearm: `CGunWeapon::PortSetBeforeForearm` lets `CPlayerGun::Render` do it at
+that moment. Before the cannon it would lose its own dissolving half against it.
+
+`platform/include/port_cannon_arm_close.h` closes the forearm when it is loaded, after the mirroring
+of `port_cannon_repair.cpp`: the slit along the underside, a hairline in the Power Suit's arm and 3
+cm wide in the others, the cuts between the plates of the Varia, Gravity and Phazon arms, and the
+front that plugs into the cannon, with layers turned away from each other, so that it is black from
+the elbow and through the cannon alike. The layer seen from the elbow is a cup 1.2 cm deep in the
+model, clear of the cannon's own edge, which flickered through a flat one. It narrows with the arm:
+a straight one stood out of the skin by up to 3.5 mm, which the player saw as black rectangles on
+the Fusion Suit, the one arm without dark ribs there. A black collar goes on into the cannon: a shot
+kicks the cannon back from the forearm, and its lining showed as a yellow line in the gap. All of it
+is derived from the loaded model, with its own materials; a replaced model is left alone, as before.
+The new faces cost at most 230 triangles.
+
+The small grey triangle behind the cannon was the gun motion's model, a 1 cm placeholder that the
+game draws where the forearm starts and its camera never sees. In VR it is not drawn.
+
+The hologram of a beam change has a forearm of its own, longer than the cannon, and the two forearms
+showed through each other: the messy part of the effect the player reported.
+`platform/include/port_cannon_hologram.h` takes it out of the loaded model, by its bone, so the
+hologram is the cannon and ends where the cannon does. In VR the hand inside it, an opaque dark
+shape there, is drawn in the X-ray Visor only, as Remastered does.
+
+In VR the forearm is also drawn while Samus grapples and while the cannon is raised or lowered, when
+the game leaves it out: the cannon stays in the player's hand, and its back would be open again.
+
+The same in both PrimedGun forks, in every suit and for both hands, with no setting; the flat game
+is unchanged. In the Thermal Visor the forearm is now drawn at the elbow point in VR, as in the
+other visors; retail draws it at the gun. The Dread cannon has its own closed end.
+
+Tests: `port_cannon_repair_tests` (a made-up tube with a slit and with cuts, a made-up hologram, and
+the models of a disc given as a folder: nothing stays open but the elbow end) and
+`port_vr_cannon_arm_tests`. Looked at on the PC with a temporary test pose, from behind, below and
+the side, in the Power, Varia and Gravity Suits, mirrored, in the Thermal and X-ray Visors, during a
+beam change, while firing and with the free arm behind, beside and over the cannon. The shader list
+has the new draws from a desk run on a Quest 3 through every suit and visor and both hands (9886 to
+10084 rows, with what play had recorded since). The player tried it in the headset and found it
+working and looking good in both games. The narrower cup came after that. The player confirmed all
+of it in the headset, in both games.
+
 ## 2026-12-23: a helmet all round the view in the headset
 
 Asked by the player, with a mock-up: the helmet in the headset covers barely anything, and one that

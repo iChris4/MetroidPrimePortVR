@@ -21,6 +21,8 @@
 #include "MetroidPrime/CRumbleManager.hpp"
 #include "vr/vr_view.h"
 #include "vr/vr_settings.h"
+#include "vr/vr_cannon_arm.h"
+#include "vr/vr_model_mirror.h"
 #endif
 
 #include "MetroidPrime/SFX/Weapons.h"
@@ -479,32 +481,79 @@ static const CModel* PortRenderedModel(const CModelData& data, const CStateManag
 
 #endif
 #ifdef TARGET_PC
-// Fade only the separate upper arm, leaving the cannon opaque. Keep this plane
-// stereo-aware; beam-transition clipping must be cleared first (Draw(false) skips it).
+static const std::function< void() >* sPortBeforeForearm = nullptr; // CPlayerGun::Render
+void CGunWeapon::PortSetBeforeForearm(const std::function< void() >* draw) { sPortBeforeForearm = draw; }
+
+// PortVr: the suit's forearm behind the tracked cannon: opaque near the cannon, dissolving toward
+// the elbow, and black inside, so that nobody looks through it into the cannon (its front is closed
+// by port_cannon_arm_close.h). Keep the plane stereo-aware; beam-transition clipping must be
+// cleared first (Draw(false) skips the arm).
 template <class DrawArm>
-static void PortDrawFadedCannonArm(const CTransform4f& elbow, const CModelFlags& flags,
-                                  DrawArm draw) {
+static void PortDrawFadedCannonArm(const CStateManager& mgr, const CModelData& arm,
+                                   const CTransform4f& elbow, const CModelFlags& flags,
+                                   DrawArm draw) {
   if (!PortVr::VrImmersive()) {
     draw(flags);
     return;
   }
-  const float width = 0.08f * PortVr::GetVrSettings().world_scale;
-  const CVector3f forward = elbow.GetColumn(kDY).AsNormalized();
-  const CVector3f normal = forward / width;
-  const CVector3f start = elbow.GetTranslation() - forward * width;
+  if (const auto* before = std::exchange(sPortBeforeForearm, nullptr))
+    (*before)();
+  const CVector3f along = elbow.GetColumn(kDY);
+  const CVector3f forward = along.AsNormalized();
+  const auto& settings = PortVr::GetVrSettings();
+  const PortVr::CannonArmFade fade =
+      PortVr::CannonForearmFade(-arm.GetBounds().GetMinPoint().GetY() * along.Magnitude(),
+                                settings.world_scale, settings.arm_cannon_scale);
+  const CVector3f normal = forward / (fade.end - fade.solid);
+  const CVector3f start = elbow.GetTranslation() - forward * fade.end;
   const CTransform4f& view = CGraphics::GetViewMatrix();
-  f32 plane[4] = {CVector3f::Dot(view.GetColumn(kDX), normal),
-                  CVector3f::Dot(view.GetColumn(kDZ), normal),
-                  -CVector3f::Dot(view.GetColumn(kDY), normal),
-                  CVector3f::Dot(normal, view.GetTranslation() - start)};
+  const f32 plane[4] = {CVector3f::Dot(view.GetColumn(kDX), normal),
+                        CVector3f::Dot(view.GetColumn(kDZ), normal),
+                        -CVector3f::Dot(view.GetColumn(kDY), normal),
+                        CVector3f::Dot(normal, view.GetTranslation() - start)};
   struct ResetClip {
     ~ResetClip() { GXSetClipPlane(GX_FALSE, nullptr); }
   } reset;
-  plane[3] -= 1.f;
-  GXSetClipPlane(GX_TRUE, plane);
+  // The inside is drawn with the plain model in every visor: the thermal draw only adds light. The
+  // X-ray Visor's palette turns the picture around, black being its brightest: white is dark there.
+  const bool xray = mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_XRay;
+  const auto inside = [&](const CModelFlags& pass) {
+    const PortVr::ModelInsideScope scope;
+    if (xray) {
+      arm.FlatDraw(CModelData::kWM_Normal, elbow, false, pass);
+      return;
+    }
+    arm.Render(CModelData::kWM_Normal, elbow, nullptr, pass.UseShaderSet(flags.GetShaderSet()));
+  };
+  // The plane's distance is 1 where the arm starts to dissolve and 0 at its end; `from` moves the
+  // zero ahead, `band` is the distance over which it rises to 1.
+  const auto clip = [&](float from, float band, bool dissolve) {
+    const f32 moved[4] = {plane[0] / band, plane[1] / band, plane[2] / band,
+                          (plane[3] - from) / band};
+    dissolve ? GXSetClipPlaneFade(moved) : GXSetClipPlane(GX_TRUE, moved);
+  };
+  // The whole gun can be fading too, as when it is put away.
+  const bool blended =
+      flags.GetTrans() == CModelFlags::kT_Blend && flags.GetColor().GetAlpha() < 1.f;
+  const float shade = xray ? 1.f : 0.f;
+  const CColor dark(shade, shade, shade, blended ? flags.GetColor().GetAlpha() : 1.f);
+  clip(1.f, 1.f, false);
+  if (blended || xray) {
+    inside(CModelFlags::AlphaBlendedDepthCompareUpdate(dark, true, true));
+  } else {
+    CCubeModel::SetRenderModelBlack(true);
+    inside(CModelFlags::Normal());
+    CCubeModel::SetRenderModelBlack(false);
+  }
+  clip(1.f - PortVr::kCannonArmInsideFading, PortVr::kCannonArmInsideFading, true);
+  inside(CModelFlags::AlphaBlendedDepthCompareUpdate(dark, true, false));
+  // Past the black, depth alone: the edges of the plates, all of them outsides, stay hidden behind
+  // the inner wall. So all of the inside comes before any of the outside.
+  clip(-PortVr::kCannonArmInsidePast, 1.f, false);
+  inside(CModelFlags::AlphaBlendedDepthCompareUpdate(CColor(0.f, 0.f, 0.f, 0.f), true, true));
+  clip(1.f, 1.f, false);
   draw(flags);
-  plane[3] += 1.f;
-  GXSetClipPlaneFade(plane);
+  clip(0.f, 1.f, true);
   draw(CModelFlags::AlphaBlendedDepthCompareUpdate(flags.GetColor(), true, false)
            .UseShaderSet(flags.GetShaderSet()));
 }
@@ -562,8 +611,11 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
 #endif
       CModelFlags useFlags(CModelFlags::kT_Opaque, 1.0f);
 #ifdef TARGET_PC
-      PortDrawFadedCannonArm(armXf, useFlags, [&](const CModelFlags& passFlags) {
-        xb0_suitArmModelData->RenderThermal(xf, mulColor, addColor, passFlags);
+      PortDrawFadedCannonArm(mgr, *xb0_suitArmModelData, armXf, useFlags,
+                             [&](const CModelFlags& passFlags) {
+        // PortVr: at the elbow, as in the other visors; retail draws it at the gun.
+        xb0_suitArmModelData->RenderThermal(PortVr::VrImmersive() ? armXf : xf, mulColor, addColor,
+                                            passFlags);
       });
 #else
       xb0_suitArmModelData->RenderThermal(xf, mulColor, addColor, useFlags);
@@ -625,7 +677,8 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
 #ifdef TARGET_PC
-      PortDrawFadedCannonArm(armXf, flags, [&](const CModelFlags& passFlags) {
+      PortDrawFadedCannonArm(mgr, *xb0_suitArmModelData, armXf, flags,
+                             [&](const CModelFlags& passFlags) {
         xb0_suitArmModelData->Render(mgr, armXf, lights, passFlags);
       });
 #else
@@ -764,15 +817,17 @@ void CGunWeapon::PortDrawHologramTransition(const CStateManager& mgr, const CTra
 #ifdef TARGET_PC
     CCubeModel::PortSetThermalOverride(a, 0.2509804f); // as Draw's
 #endif
-    PortDrawFadedCannonArm(armXf, useFlags, [&](const CModelFlags& passFlags) {
-      xb0_suitArmModelData->RenderThermal(xf, CColor(a, a, a, a),
+    PortDrawFadedCannonArm(mgr, *xb0_suitArmModelData, armXf, useFlags,
+                             [&](const CModelFlags& passFlags) {
+      xb0_suitArmModelData->RenderThermal(PortVr::VrImmersive() ? armXf : xf, CColor(a, a, a, a),
           CColor(static_cast< uchar >(0x40), 0x40, 0x40, 0x40), passFlags);
     });
 #ifdef TARGET_PC
     CCubeModel::PortClearThermalOverride();
 #endif
   } else {
-    PortDrawFadedCannonArm(armXf, flags, [&](const CModelFlags& passFlags) {
+    PortDrawFadedCannonArm(mgr, *xb0_suitArmModelData, armXf, flags,
+                             [&](const CModelFlags& passFlags) {
       xb0_suitArmModelData->Render(mgr, armXf, lights, passFlags);
     });
   }

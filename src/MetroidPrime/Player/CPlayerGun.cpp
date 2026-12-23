@@ -18,6 +18,7 @@
 #include "port_smoke.h"
 #endif
 
+#include "Kyoto/Animation/CSkinnedModel.hpp"
 #include "Kyoto/Math/CTransform4f.hpp"
 #include "MetroidPrime/CExplosion.hpp"
 #include "Kyoto/CResFactory.hpp"
@@ -950,11 +951,45 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 #endif
     x72c_currentBeam->PreRenderGunFx(mgr, offsetWorldXf);
   }
+#ifdef TARGET_PC
+  // PortVr: the cannon is in the player's hand all along, and the forearm closes its back.
+  const bool drawSuitArm = PortVr::VrImmersive() ||
+                           (!x740_grappleArm->IsGrappling() &&
+                            mgr.GetPlayer()->GetGunHolsterState() == CPlayer::kGH_Drawn);
+#else
   const bool drawSuitArm = !x740_grappleArm->IsGrappling() &&
                            mgr.GetPlayer()->GetGunHolsterState() == CPlayer::kGH_Drawn;
+#endif
+#ifdef TARGET_PC
+  bool offhandDrawn = false;
+#endif
   {
 #ifdef TARGET_PC
   const PortVr::ModelMirrorScope mirrorScope;
+#endif
+#ifdef TARGET_PC
+  // PortVr: the free arm comes between the cannon and the forearm behind it, which hides what is drawn
+  // later also where it has dissolved. As outside this block: no rain splashes, no gun shadow.
+  const auto drawOffhand = [&] {
+    offhandDrawn = true;
+    const CTransform4f gunView = CGraphics::GetViewMatrix();
+    CSkinnedModel::ClearPointGeneratorFunc(); // the forearm that follows has no skin
+    x82c_shadow->DisableModelProjectedShadow();
+    CGraphics::SetViewPointMatrix(worldView);
+    PortRenderOffhand(mgr);
+    CGraphics::SetViewPointMatrix(gunView);
+    if (x0_lights.HasShadowLight()) {
+      x82c_shadow->EnableModelProjectedShadow(modelWorldXf, x0_lights.GetShadowLightArrIndex(),
+                                              2.15f);
+    }
+  };
+  const std::function< void() > beforeForearm = std::ref(drawOffhand);
+  CGunWeapon::PortSetBeforeForearm(PortVr::VrImmersive() ? &beforeForearm : nullptr);
+#endif
+#ifdef TARGET_PC
+  // PortVr: this model is a placeholder, one grey 1 cm triangle where the forearm starts. The game's
+  // camera never sees it, but in VR one looks at it from behind.
+  if (!PortVr::VrImmersive())
 #endif
   x73c_gunMotion->Draw(mgr, modelWorldXf);
 
@@ -980,7 +1015,8 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
     bool drawHoloHand = true;
 #ifdef TARGET_PC
     // Remastered (Render 0xc926d4) draws the hand in the hologram states only in X-ray.
-    drawHoloHand = !sPortRemasteredGun || visor == CPlayerState::kPV_XRay;
+    // PortVr: as there: it is an opaque dark shape in the see-through cannon, longer than the cannon.
+    drawHoloHand = !(sPortRemasteredGun || PortVr::VrImmersive()) || visor == CPlayerState::kPV_XRay;
     // Original VR visuals need the plane split too: the old screen-copy/clip-cube
     // wipe is tied to the simulation camera and does not line up between eyes.
     if (sPortRemasteredGun || PortVr::VrImmersive()) {
@@ -1054,6 +1090,9 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
   }
 
   } // Reflected model draws; muzzle/world effects keep their regular culling.
+#ifdef TARGET_PC
+  CGunWeapon::PortSetBeforeForearm(nullptr);
+#endif
   CTransform4f oldViewMtx2(CGraphics::GetViewMatrix());
   CGraphics::SetViewPointMatrix(offsetWorldXf.GetInverse() * oldViewMtx2);
   gpRender->SetModelMatrix(CTransform4f::Identity());
@@ -1075,7 +1114,8 @@ void CPlayerGun::Render(const CStateManager& mgr, const CVector3f& pos,
 
   CGraphics::SetViewPointMatrix(worldView);
 #ifdef TARGET_PC
-  PortRenderOffhand(mgr);
+  if (!offhandDrawn)
+    PortRenderOffhand(mgr);
 #endif
   RenderEnergyDrainEffects(mgr);
 

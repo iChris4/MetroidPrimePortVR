@@ -215,6 +215,10 @@ const PortCustomRes::Resource* CResLoader::PortCustomResource(const CAssetId ass
           PortLog::Write("VR internal right hand: removed rear forearm at marked cut, original bones preserved\n");
         return repaired;
       }
+      if (asset == PortCannonRepair::kHologramModel) {
+        PortLog::Write("VR cannon hologram: removed its own forearm\n");
+        return repaired;
+      }
       const bool cannon = asset == PortCannonRepair::kModel || asset == PortCannonRepair::kSkin;
       if (cannon && !sCannonMirrorReported) {
         PortLog::Write("VR cannon: replaced incomplete half, mirrored paired bones, welded centre seam\n");

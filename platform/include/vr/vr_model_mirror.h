@@ -14,4 +14,14 @@ public:
     ModelMirrorScope(const ModelMirrorScope&) = delete;
     ModelMirrorScope& operator=(const ModelMirrorScope&) = delete;
 };
+
+// Draws a model's inner side instead of its outer one, whichever hand holds it.
+class ModelInsideScope {
+    u8 previous;
+public:
+    ModelInsideScope() : previous(AuroraSetCullMirrored(0)) { AuroraSetCullMirrored(previous ? 0 : 1); }
+    ~ModelInsideScope() { AuroraSetCullMirrored(previous); }
+    ModelInsideScope(const ModelInsideScope&) = delete;
+    ModelInsideScope& operator=(const ModelInsideScope&) = delete;
+};
 }
