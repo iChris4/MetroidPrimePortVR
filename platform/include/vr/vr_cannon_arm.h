@@ -10,11 +10,11 @@ namespace PortVr {
 inline constexpr float kCannonArmLength = 0.20f;   // metres behind the elbow point, at most
 inline constexpr float kCannonArmShortest = 0.02f; // metres; keeps the fade a band
 inline constexpr float kCannonArmFading = 0.45f;   // the part that dissolves, as on the other arm
-// Of the dissolving part, from the cannon's side: how far the black inside goes on, only a soft edge,
-// because more reads as smoke round the arm; and how far past its end the inside still hides what is
-// behind it, because the grooves between the armour's plates are closed only there.
-inline constexpr float kCannonArmInsideFading = 0.15f;
-inline constexpr float kCannonArmInsidePast = 0.15f;
+// Of the dissolving part of either arm, from the hand's side: how far the black inside goes on, only a
+// soft edge, because more reads as smoke round the arm; and how far past its end the forearm's inside
+// still hides what is behind it, because the grooves between its plates are closed only there.
+inline constexpr float kArmInsideFading = 0.15f;
+inline constexpr float kArmInsidePast = 0.15f;
 
 // World units behind the elbow point: opaque up to `solid`, gone at `end`.
 struct CannonArmFade {

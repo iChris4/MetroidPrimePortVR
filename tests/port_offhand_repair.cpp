@@ -1,5 +1,7 @@
+#include "port_offhand_plug.h"
 #include "port_offhand_repair.h"
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -76,7 +78,62 @@ static Bytes Fixture(bool splitWrist = false) {
   }
   return out;
 }
+struct TubeCorner {
+  struct {
+    double x, y, z;
+  } p;
+  std::array< long long, 3 > key;
+  size_t surface;
+};
+using TubeTriangle = std::array< TubeCorner, 3 >;
+// A six-sided tube along the arm, its sides split at each of `ys`; every band is its own surface.
+static void Tube(std::vector< TubeTriangle >& out, const std::vector< double >& ys, double radius,
+                 double x) {
+  const auto corner = [&](size_t band, size_t row, int i) {
+    const double angle = (i % 6) * 1.0471975511965976;
+    TubeCorner c{{x + radius * std::cos(angle), ys[row], radius * std::sin(angle)}, {}, band};
+    c.key = {std::llround(c.p.x * 1e5), std::llround(c.p.y * 1e5), std::llround(c.p.z * 1e5)};
+    return c;
+  };
+  for (size_t band = 0; band + 1 < ys.size(); ++band)
+    for (int i = 0; i < 6; ++i) {
+      const auto a = corner(band, band, i), b = corner(band, band, i + 1),
+                 c = corner(band, band + 1, i + 1), d = corner(band, band + 1, i);
+      out.push_back({a, c, b});
+      out.push_back({a, d, c});
+    }
+}
+static void CheckPlug() {
+  using PortOffhandRepair::PlugRing;
+  std::vector< TubeTriangle > arm;
+  Tube(arm, {0., .1, .2, .45}, .04, 0.);
+  auto ring = PlugRing(arm);
+  Check(ring.size() == 6);
+  double area = 0;
+  for (size_t i = 0; i < ring.size(); ++i) {
+    const auto &a = ring[i].p, &b = ring[(i + 1) % ring.size()].p;
+    Check(a.y == .2);
+    area += a.z * b.x - a.x * b.z; // twice the part of the ring's area that faces along +y
+  }
+  Check(area > 0); // it faces the hand, so it is an inner side from the elbow
+  const auto corners = PortOffhandRepair::PlugCorners(arm, ring);
+  Check(corners.size() == 6);
+  for (const auto& c : corners)
+    Check(c.size() == 2 && c[0].surface != c[1].surface && c[0].key == c[1].key);
+  Tube(arm, {.12, .21, .27}, .01, .06); // a small plate on the arm changes nothing
+  Check(PlugRing(arm).size() == 6 && std::abs(PlugRing(arm)[0].p.x) < .05);
+  arm.erase(arm.begin() + 13); // an arm that is open there gets no plug
+  Check(PlugRing(arm).empty());
+  arm.clear();
+  Tube(arm, {0., .1, .28, .4}, .04, 0.); // a ring at the wrist is as good
+  ring = PlugRing(arm);
+  Check(ring.size() == 6 && ring[0].p.y == .28);
+  arm.clear();
+  Tube(arm, {0., .1, .5}, .04, 0.); // but not one where the arm dissolves
+  Check(PlugRing(arm).empty());
+}
 int main(int argc, char** argv) {
+  CheckPlug();
   auto in = Fixture();
   PortOffhandRepair::Result out;
   Check(PortOffhandRepair::PatchElbowBoundaries(in, out));
@@ -101,6 +158,7 @@ int main(int argc, char** argv) {
   const auto sleeve = Fixture(true);
   Check(PortOffhandRepair::PatchElbowBoundaries(sleeve, out, true));
   Check(out.wristBridges == 1 && out.triangles == 10);
+  Check(out.plugTriangles == 0); // no ring of its own between the elbow and the wrist
   size_t surface = 96;
   for (int i = 0; i < 7; ++i)
     surface += Get(out.model.data, 44 + 4 * i);
@@ -134,6 +192,7 @@ int main(int argc, char** argv) {
                               : (id == 0xcbfa3ff6 || id == 0x00a6ec53 || id == 0xd6ff0f4e) ? 43
                                                                                            : 11));
       Check(out.removedTriangles == (id == 0xbf05b77e ? 17 : 0));
+      Check(out.plugTriangles == (id == 0xbf05b77e ? 15 : out.wristBridges ? 18 : 10));
       std::printf(
           "%08X: %zu loops, %zu new triangles, %zu wrist bridges, %zu removed cap triangles\n", id,
           out.loops, out.triangles, out.wristBridges, out.removedTriangles);

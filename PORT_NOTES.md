@@ -1,3 +1,33 @@
+## 2026-12-23: The free arm is black inside too
+
+In VR the arm that holds no cannon showed the scenery through itself: it dissolves toward the elbow,
+and its inner side was never drawn. With the forearm behind the cannon black inside, the player
+asked for the same on this arm.
+
+`platform/include/vr/vr_arm_draw.h` now draws both arms in one order: black inside, a short soft
+edge of it, then the armour, solid and dissolving. `CGunWeapon.cpp` and `OffhandArm::Render`
+(`platform/vr/vr_offhand.cpp`) call it. Only the forearm goes on hiding what is behind it past the
+black: on this arm that cut pieces out of the hand.
+
+A bent wrist pushes the back of the hand into the forearm, where it showed inside the black.
+`platform/include/port_offhand_plug.h` closes the inside of the forearm before the wrist when the
+model is loaded: a face across the flattest closed ring of the model's own edges, 17 to 28 cm from
+the elbow, that looks toward the hand, so that it is black from the elbow. It uses the model's own
+corners and bones. A replaced model is left alone, as before.
+
+In the Thermal Visor the inside is drawn with the plain model, and in the X-ray Visor in white,
+which is dark there, as behind the cannon. Always on in VR, in every suit and for both hands, with
+no setting; the flat game is unchanged. The same in both PrimedGun forks.
+
+Tests: `port_offhand_repair_tests` (a made-up arm with and without a ring, and every arm model of a
+disc given as a folder: each gets its plug, and nothing else changes). Looked at on the PC with a
+temporary test pose, from the elbow with the wrist bent four ways, in the Power, Varia, Gravity,
+Phazon and Fusion Suits, mirrored, in the Thermal and X-ray Visors and across the cannon.
+
+The shader list has the draws of the player's last session, with the X-ray Visor's black inside of
+the forearm, and this arm's new draws from the PC captures: 10084 to 10189 rows. The player
+confirmed it in the headset, in both games.
+
 ## 2026-12-23: the arm cannon seen from behind, in the headset
 
 Reported by the player, with a screenshot: from behind, one looks through the arm cannon's round

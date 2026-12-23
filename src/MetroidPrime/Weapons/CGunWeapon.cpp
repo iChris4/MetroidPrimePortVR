@@ -21,6 +21,7 @@
 #include "MetroidPrime/CRumbleManager.hpp"
 #include "vr/vr_view.h"
 #include "vr/vr_settings.h"
+#include "vr/vr_arm_draw.h"
 #include "vr/vr_cannon_arm.h"
 #include "vr/vr_model_mirror.h"
 #endif
@@ -511,51 +512,26 @@ static void PortDrawFadedCannonArm(const CStateManager& mgr, const CModelData& a
                         CVector3f::Dot(view.GetColumn(kDZ), normal),
                         -CVector3f::Dot(view.GetColumn(kDY), normal),
                         CVector3f::Dot(normal, view.GetTranslation() - start)};
-  struct ResetClip {
-    ~ResetClip() { GXSetClipPlane(GX_FALSE, nullptr); }
-  } reset;
   // The inside is drawn with the plain model in every visor: the thermal draw only adds light. The
   // X-ray Visor's palette turns the picture around, black being its brightest: white is dark there.
   const bool xray = mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_XRay;
   const auto inside = [&](const CModelFlags& pass) {
-    const PortVr::ModelInsideScope scope;
     if (xray) {
       arm.FlatDraw(CModelData::kWM_Normal, elbow, false, pass);
       return;
     }
     arm.Render(CModelData::kWM_Normal, elbow, nullptr, pass.UseShaderSet(flags.GetShaderSet()));
   };
-  // The plane's distance is 1 where the arm starts to dissolve and 0 at its end; `from` moves the
-  // zero ahead, `band` is the distance over which it rises to 1.
-  const auto clip = [&](float from, float band, bool dissolve) {
-    const f32 moved[4] = {plane[0] / band, plane[1] / band, plane[2] / band,
-                          (plane[3] - from) / band};
-    dissolve ? GXSetClipPlaneFade(moved) : GXSetClipPlane(GX_TRUE, moved);
-  };
   // The whole gun can be fading too, as when it is put away.
   const bool blended =
       flags.GetTrans() == CModelFlags::kT_Blend && flags.GetColor().GetAlpha() < 1.f;
   const float shade = xray ? 1.f : 0.f;
   const CColor dark(shade, shade, shade, blended ? flags.GetColor().GetAlpha() : 1.f);
-  clip(1.f, 1.f, false);
-  if (blended || xray) {
-    inside(CModelFlags::AlphaBlendedDepthCompareUpdate(dark, true, true));
-  } else {
-    CCubeModel::SetRenderModelBlack(true);
-    inside(CModelFlags::Normal());
-    CCubeModel::SetRenderModelBlack(false);
-  }
-  clip(1.f - PortVr::kCannonArmInsideFading, PortVr::kCannonArmInsideFading, true);
-  inside(CModelFlags::AlphaBlendedDepthCompareUpdate(dark, true, false));
-  // Past the black, depth alone: the edges of the plates, all of them outsides, stay hidden behind
-  // the inner wall. So all of the inside comes before any of the outside.
-  clip(-PortVr::kCannonArmInsidePast, 1.f, false);
-  inside(CModelFlags::AlphaBlendedDepthCompareUpdate(CColor(0.f, 0.f, 0.f, 0.f), true, true));
-  clip(1.f, 1.f, false);
-  draw(flags);
-  clip(0.f, 1.f, true);
-  draw(CModelFlags::AlphaBlendedDepthCompareUpdate(flags.GetColor(), true, false)
-           .UseShaderSet(flags.GetShaderSet()));
+  PortVr::DrawArm(plane, {dark, blended || xray, true}, inside, [&](bool dissolving) {
+    draw(!dissolving ? flags
+                     : CModelFlags::AlphaBlendedDepthCompareUpdate(flags.GetColor(), true, false)
+                           .UseShaderSet(flags.GetShaderSet()));
+  });
 }
 #endif
 

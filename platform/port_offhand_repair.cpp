@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "port_offhand_repair.h"
+#include "port_offhand_plug.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -409,6 +410,29 @@ bool PatchElbowBoundaries(const Bytes& model, Result& out, bool bridgeWrist) {
         ++out.triangles;
       }
       ++out.wristBridges;
+    }
+    if (bridgeWrist) {
+      const auto ring = PlugRing(originalTriangles);
+      const auto corners = PlugCorners(originalTriangles, ring);
+      std::vector< std::array< size_t, 3 > > triangles;
+      std::vector< std::pair< size_t, std::array< Corner, 3 > > > plug;
+      const auto add = [&](const std::array< size_t, 3 >& t) {
+        for (const auto& a : corners[t[0]])
+          for (const auto& b : corners[t[1]])
+            for (const auto& c : corners[t[2]])
+              if (a.surface == b.surface && b.surface == c.surface && a.format == b.format &&
+                  b.format == c.format) {
+                plug.push_back({a.surface, {a, b, c}});
+                return true;
+              }
+        return false;
+      };
+      if (ring.size() >= 3 && Triangulate(ring, triangles) &&
+          std::all_of(triangles.begin(), triangles.end(), add)) {
+        for (const auto& [surf, t] : plug)
+          emit(surf, t[0], t[1], t[2]);
+        out.plugTriangles = plug.size();
+      }
     }
     if (!out.triangles)
       return false;
