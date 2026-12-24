@@ -19,6 +19,10 @@
 #include "MetroidPrime/Tweaks/CTweakGui.hpp"
 #include "MetroidPrime/Tweaks/CTweakGuiColors.hpp"
 
+#ifdef TARGET_PC
+#include "vr/vr_view.h"
+#endif
+
 static const char skRadarGroupWidgetName[] = "BaseWidget_RadarStuff";
 static const char skReticlePaintTextureName[] = "TXTR_RadarPaint";
 
@@ -80,8 +84,19 @@ void CHudRadarInterface::Draw(const CStateManager& mgr, float alpha) const {
   float enemyRadius = gpTweakGui->GetRadarEnemyPaintRadius();
   const CEulerAngles angles =
       CEulerAngles::FromQuaternion(mgr.GetCameraManager()->GetCurrentCamera(mgr).GetRotation());
+#ifdef TARGET_PC
+  // PortVr: the headset's radar turns with the head, as the minimap does: up on it is where the
+  // player looks. The game camera keeps the body's facing there.
+  float yaw = angles.GetYaw();
+  if (PortVr::VrImmersive()) {
+    PortVr::VrMapPlayerYaw(mgr.GetCameraManager()->GetCurrentCameraTransform(mgr), yaw);
+  }
+  const CTransform4f preTranslate =
+      CTransform4f::RotateY(CAbsAngle::FromRadians(yaw) - CAbsAngle::FromRadians(0.f));
+#else
   const CTransform4f preTranslate =
       CTransform4f::RotateY(CAbsAngle::FromRadians(angles.GetYaw()) - CAbsAngle::FromRadians(0.f));
+#endif
   const CVector3f playerPos = mgr.GetPlayer()->GetTranslation();
   CTransform4f postTranslate(CTransform4f::Identity());
   x44_camera->Draw(CGuiWidgetDrawParms(0.f, CVector3f::Zero()));

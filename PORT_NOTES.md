@@ -1,3 +1,18 @@
+## 2026-12-24: The radar turns with the head
+
+Asked for by the player: the radar on the headset's HUD turned with Samus's body only. With the head
+turned, an enemy straight ahead was still shown at the place it has from the body.
+
+`CHudRadarInterface::Draw` takes its heading from the game camera, which keeps the body's facing in
+the headset. It now asks for the head's (`PortVr::VrMapPlayerYaw`), as the minimap already does, so
+up on the radar is where the player looks, also when looking up or down. Echoes has the same change.
+The flat game is unchanged. Morph Ball has no radar.
+
+Checked on the PC in a stand-in headset (Tallon Overworld, room B9ABCD56, next to Space Pirates):
+the blips turn with the head at 60, 90 and 180 degrees, also looking down, and with the body turned
+60 degrees one way and the head 60 the other the radar is the same as straight ahead. No new draws,
+so the shader list is unchanged. The player confirmed it on PC.
+
 ## 2026-12-24: Grapple icons keep their size all round the player
 
 Found in the Echoes fork while its Echo Visor puzzle icons were fixed, and the same here: in VR with
