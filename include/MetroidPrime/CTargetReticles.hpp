@@ -101,7 +101,11 @@ public:
   CVector3f CalculateOrbitZoneReticlePosition(const CStateManager& mgr, bool lag) const;
   static bool IsGrappleTarget(TUniqueId id, const CStateManager& mgr);
   static float CalculateClampedScale(CVector3f pos, float scale, float clampMin,
-                                     float clampMax, const CStateManager& mgr);
+                                     float clampMax, const CStateManager& mgr
+#ifdef TARGET_PC
+                                     , bool portFacesHead = false // PortVr: a marker, not a reticle
+#endif
+  );
   void Touch() const;
 
   TUniqueId GetTargetId() const { return xf0_targetId; }

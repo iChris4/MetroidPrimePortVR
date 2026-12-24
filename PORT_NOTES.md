@@ -1,3 +1,21 @@
+## 2026-12-24: Grapple icons keep their size all round the player
+
+Found in the Echoes fork while its Echo Visor puzzle icons were fixed, and the same here: in VR with
+cannon targeting off, a grapple point's icon shrank as the body turned away from it, to a dot at the
+player's side, and was drawn upside down past it.
+
+The icon already faced the head (`CCompoundTargetReticle::DrawGrapplePoint`), but its size came from
+the body camera's forward depth, which is zero at the side and negative behind.
+`CalculateClampedScale` measured from the head only in the Scan Visor or with cannon targeting on; a
+new argument, set for the grapple points, asks for that in every case. Combat reticles keep their
+size rule, and the flat game is unchanged.
+
+Checked on the PC in a stand-in headset (Tallon Overworld, room B9ABCD56), with the head on a
+grapple point while the body turned away by up to 170 degrees: half the size at 80 degrees and a dot
+at 100 before, the same icon in every picture now. The arithmetic is covered by
+`port_vr_look_scan_tests`. No new draws, so the shader list is unchanged. The player confirmed it in
+the headset.
+
 ## 2026-12-23: The free arm is black inside too
 
 In VR the arm that holds no cannon showed the scenery through itself: it dissolves toward the elbow,

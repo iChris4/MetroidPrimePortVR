@@ -866,7 +866,11 @@ void CCompoundTargetReticle::DrawGrapplePoint(const CScriptGrapplePoint& point, 
   t = (1.f - t) * gpTweakTargeting->x198_grappleScale +
       t * gpTweakTargeting->x194_grappleSelectScale;
   float scale = CalculateClampedScale(orbitPos, 1.f, gpTweakTargeting->x19c_grappleClampMin,
-                                      gpTweakTargeting->x1a0_grappleClampMax, mgr);
+                                      gpTweakTargeting->x1a0_grappleClampMax, mgr
+#ifdef TARGET_PC
+                                      , true
+#endif
+  );
   scale *= t;
 
   CMatrix3f markerRot = rot;
@@ -1846,15 +1850,21 @@ bool CCompoundTargetReticle::IsGrappleTarget(TUniqueId id, const CStateManager& 
 }
 
 float CCompoundTargetReticle::CalculateClampedScale(CVector3f pos, float scale, float clampMin,
-                                                    float clampMax, const CStateManager& mgr) {
+                                                    float clampMax, const CStateManager& mgr
+#ifdef TARGET_PC
+                                                    , bool portFacesHead
+#endif
+) {
   const CGameCamera& cam = mgr.GetCameraManager()->GetCurrentCamera(mgr);
   CTransform4f camXf = mgr.GetCameraManager()->GetCurrentCameraTransform(mgr);
 #ifdef TARGET_PC
   const auto settings = PortVr::GetVrSettings();
   const bool scanVisor = mgr.GetPlayerState()->GetCurrentVisor() == CPlayerState::kPV_Scan;
-  // Scan targets follow the headset gaze even when cannon targeting is off.
-  // Body-camera forward depth reaches zero when the player looks sideways.
-  if (PortVr::VrImmersive() && (scanVisor || settings.CannonTargetingForVisor(scanVisor))) {
+  // Scan targets follow the headset gaze even when cannon targeting is off, and a grapple point
+  // faces the head. Body-camera forward depth reaches zero when the player looks sideways, and is
+  // negative behind.
+  if (PortVr::VrImmersive() &&
+      (portFacesHead || scanVisor || settings.CannonTargetingForVisor(scanVisor))) {
     CVector3f head = camXf.GetTranslation();
     CVector3f gaze;
     PortVr::VrHeadGaze(camXf, head, gaze);
