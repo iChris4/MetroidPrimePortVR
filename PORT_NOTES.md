@@ -1,3 +1,12 @@
+## 2026-12-24: The near-head gesture's switch in the Quest launcher
+
+The Quest launcher had the near-head visor gesture's sliders but no switch for it, so it could only
+be turned on in the VR menu. "Near-head visor gesture (optional)" is now above them, as in the PC
+launcher and in Echoes' Quest launcher, with a line on the stick and the quick scan.
+
+"Off-hand visor wristband" is gone from the same list: the floating six-button panel replaced the
+wristband on 2026-12-10, and nothing in the game reads that setting any more.
+
 ## 2026-12-24: Recenter, A on the scan text, quick scan
 
 Three requests by the player, the same in both PrimedGun forks.
@@ -38,8 +47,8 @@ after the headset's own. The same with the lock-on toggle on and a custom layout
 on the jump button; the gesture's stick still picks visors. RECENTER on the title screen moves the
 virtual screen and the floating menu in front of the player. Tests: `port_vr_quick_scan_tests`,
 `port_vr_scan_text_tests`, `port_vr_recenter_tests`, and the menu's. `ctest -L port`: 218 of 222,
-the four known failures (VR menu, launcher, arm IK, settings index). No new draws. The player confirmed
-all three.
+the four known failures (VR menu, launcher, arm IK, settings index). No new draws. The player
+confirmed all three.
 
 ## 2026-12-24: The radar turns with the head
 

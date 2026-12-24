@@ -133,10 +133,10 @@ object PrimedGunTabs {
         add(slider(context, R.string.primedgun_rumble_intensity, "vr_rumble_intensity"))
 
         add(PrimedGunItem.Header("Visor selection"))
-        add(PrimedGunItem.Switch("Off-hand visor wristband",
-            get = { LauncherSettings.bool("vr_wrist_visor_enabled") },
-            set = { LauncherSettings.setBool("vr_wrist_visor_enabled", it) }))
-        add(PrimedGunItem.Note("Move the main controller near a visor icon on your off-hand wrist and press A or right trigger in right-hand mode, or X or left trigger in left-hand mode."))
+        add(PrimedGunItem.Switch("Near-head visor gesture (optional)",
+            get = { LauncherSettings.bool("vr_xr_dpad_enabled") },
+            set = { LauncherSettings.setBool("vr_xr_dpad_enabled", it) }))
+        add(PrimedGunItem.Note("Hold the off hand near the headset: its stick selects visors, and its trigger scans at once, with the Scan Visor while it is held and the Combat Visor after."))
         add(slider(context, R.string.primedgun_dpad_head_radius, "vr_xr_dpad_head_radius"))
         add(slider(context, R.string.primedgun_dpad_head_y_below, "vr_xr_dpad_head_y_below"))
         add(slider(context, R.string.primedgun_dpad_deadzone, "vr_xr_dpad_deadzone"))
