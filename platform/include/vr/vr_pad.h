@@ -13,7 +13,10 @@
 // the C-stick that way for eight samples.
 //
 // The visor gesture (vr_visor_dpad.h): with the off-hand controller held next
-// to the headset, its stick is the D-pad, which picks the visors.
+// to the headset, its stick is the D-pad, which picks the visors. Its trigger there is a quick
+// scan (vr_quick_scan.h): the Scan Visor and a lock at once, the Combat Visor when it is let go.
+//
+// While a scan's text is up the A button turns it, as well as the trigger (vr_scan_text.h).
 //
 // The snap turn (vr_snap_turn.h): with the setting on, a flick of the look
 // stick turns Samus by the snap turn angle instead of turning her smoothly.
@@ -111,5 +114,11 @@ bool VrTakeDodgeFlick() noexcept;
 void VrRequestDodgeFlick() noexcept;
 // Called only when CPlayer can accept a visor change, on an actual simulation tick.
 int VrTakeWristVisorRequest() noexcept;
+// The quick scan (vr_quick_scan.h): the visor it wants (CPlayerState::EPlayerVisor), Scan while it
+// opens and Combat once the trigger is let go, or -1. It stands until the game has changed to it.
+// Game thread, from CPlayer::UpdateVisorState, which may take it in the middle of a visor change.
+int VrQuickScanVisor() noexcept;
+// It holds the pad's L itself meanwhile: the lock-on toggle option stands down. Game thread.
+bool VrQuickScanActive() noexcept;
 
 } // namespace PortVr

@@ -31,12 +31,15 @@
 //   cheats, audio and log switches with live readouts, then on its next pages
 //   the rest of the overlay's cheats and its Teleport block. To fit eight,
 //   each tab is as wide as its label.
-// - The game's frame rate shows beside the title on every tab.
+// - The game's frame rate shows beside the title on every tab, and next to it RECENTER, which
+//   PrimedGun left to the headset. It counts down three seconds first, for the player to look
+//   ahead in, and the menu may be closed meanwhile.
 
 #pragma once
 
 #include "port_suit_choices.h"
 #include "vr/openxr_screen_math.h"
+#include "vr/vr_recenter.h"
 #include "vr/vr_settings.h"
 
 #include <algorithm>
@@ -217,6 +220,12 @@ inline constexpr int kPreviousButtonX = 52;
 inline constexpr int kNextButtonX = 52 + 920 - kPageButtonWidth; // right-aligned with the rows
 // Where the frame rate starts, beside the title.
 inline constexpr int kFpsX = 488;
+// RECENTER and EXIT GAME, on the title row of every tab.
+inline constexpr int kTitleButtonY = 26;
+inline constexpr int kRecenterButtonX = 576;
+inline constexpr int kRecenterButtonWidth = 164;
+inline constexpr int kExitButtonX = 752;
+inline constexpr int kExitButtonWidth = 220;
 inline constexpr uint32_t kMovementItems = 12;
 inline constexpr uint32_t kCannonSlotCount = 6; // DEFAULT, SLOT 1-4, CUSTOM
 inline constexpr uint32_t kStateActionRows = 4;
@@ -293,6 +302,8 @@ struct State {
     uint32_t state_confirm = kNoStateAction;
     double state_confirm_until = 0.0;
     double saved_notice_until = 0.0;
+    double recenter_at = 0.0; // RECENTER was clicked: when it happens (TakeRecenter), 0 for never
+    int recenter_seconds = 0; // what its button counts (Refresh)
 };
 
 // A room (`id` its area index) or a world (`id` its asset id) on DEBUG's
@@ -1460,13 +1471,9 @@ inline Pixels BuildPixels(const State& s, const PortVrSettings& v, const View& v
     FillRect(pixels, width, height, 0, 0, width, 10, 0xE0FFB030u);
     FillRect(pixels, width, height, 0, height - 10, width, 10, 0xE0FFB030u);
     DrawString(pixels, width, height, "PRIMEDGUN SETTINGS", 48, 28, 4, 0xFFFFD8A0u);
-    // The frame rate, 12 pixels after the title (which ends at x 476) and level
-    // with SETTINGS SAVED, which starts at x 570 ("120 FPS" ends there) and
-    // takes the place for its three seconds.
-    if (!saved_notice) {
-        const std::string fps = FpsText(view);
-        DrawString(pixels, width, height, fps.c_str(), kFpsX, 34, 2, 0xFFD8C0A0u);
-    }
+    // The frame rate, 12 pixels after the title (which ends at x 476); "120 FPS" ends at x 570.
+    const std::string fps = FpsText(view);
+    DrawString(pixels, width, height, fps.c_str(), kFpsX, 34, 2, 0xFFD8C0A0u);
 
     for (uint32_t i = 0; i < kTabCount; ++i) {
         const Rect tab = TabRect(i);
@@ -1483,19 +1490,18 @@ inline Pixels BuildPixels(const State& s, const PortVrSettings& v, const View& v
         DrawString(pixels, width, height, label, x + (w - TextWidth(label, 2)) / 2, y + 7, 2, 0xFFFFE6B8u);
     };
 
-    // EXIT GAME sits on the title row, so it is there on every tab, the Layout
+    // RECENTER and EXIT GAME sit on the title row, so they are there on every tab, the Layout
     // tab the menu opens on included.
-    constexpr int exit_button_x = 752;
-    draw_button(s.reset_confirm == kExitGame ? "ARE YOU SURE?" : "EXIT GAME", exit_button_x, 26, 220);
-    if (saved_notice) {
-        DrawString(pixels, width, height, "SETTINGS SAVED", exit_button_x - 16 - TextWidth("SETTINGS SAVED", 2), 34,
-                   2, 0xFFFFE6B8u);
-    }
+    const std::string recenter =
+        s.recenter_seconds > 0 ? "LOOK AHEAD " + std::to_string(s.recenter_seconds) : "RECENTER";
+    draw_button(recenter.c_str(), kRecenterButtonX, kTitleButtonY, kRecenterButtonWidth);
+    draw_button(s.reset_confirm == kExitGame ? "ARE YOU SURE?" : "EXIT GAME", kExitButtonX, kTitleButtonY,
+                kExitButtonWidth);
 
     if (s.tab == kLayoutTab) {
         DrawLayoutTextPage(pixels, v);
     } else {
-        draw_button("SAVE SETTINGS", 52, 108, 220);
+        draw_button(saved_notice ? "SETTINGS SAVED" : "SAVE SETTINGS", 52, 108, 220);
         draw_button(s.reset_confirm == kResetAll ? "ARE YOU SURE?" : "RESET ALL", 300, 108, 220);
         if (s.tab == kStatesTab) {
             DrawString(pixels, width, height, "EXPERIMENTAL SAVE STATES", 548, 116, 2, 0xFFFFB030u);
@@ -1553,6 +1559,7 @@ inline std::string ViewKey(const State& s, const PortVrSettings& v, const View& 
     key += static_cast<char>('0' + Page(s, view));
     key += static_cast<char>('0' + s.reset_confirm);
     key += saved_notice ? '1' : '0';
+    key += static_cast<char>('0' + s.recenter_seconds);
     key += FpsText(view);
     if (s.tab == kDebugTab) {
         key += DebugHeadline(view, DebugPageAt(view, Page(s, view)));
@@ -1623,6 +1630,7 @@ inline void ClearConfirmations(State& s) {
 
 // Lets go of confirmations that waited too long for their second click.
 inline void Refresh(State& s, double now) {
+    s.recenter_seconds = s.recenter_at > 0.0 ? Recenter::SecondsLeft(s.recenter_at, now) : 0;
     if (s.state_confirm != kNoStateAction && now >= s.state_confirm_until) {
         ClearStateConfirmation(s);
     }
@@ -2517,6 +2525,16 @@ inline void Open(State& s) {
 
 inline void Close(State& s) { ClearConfirmations(s); }
 
+// True once, when RECENTER's seconds are over; every frame, with the menu closed too.
+inline bool TakeRecenter(State& s, double now) {
+    if (s.recenter_at <= 0.0 || now < s.recenter_at) {
+        return false;
+    }
+    s.recenter_at = 0.0;
+    s.recenter_seconds = 0;
+    return true;
+}
+
 // The laser over the canvas (texture pixels, y down) selects the row under it.
 inline void Hover(State& s, const View& view, float texture_y) {
     const uint32_t count = ItemCount(s, view);
@@ -2533,8 +2551,14 @@ inline void Hover(State& s, const View& view, float texture_y) {
 inline void Click(State& s, PortVrSettings& v, const View& view, float x, float y, double now, Actions& actions) {
     x = std::clamp(x, 0.0f, static_cast<float>(kWidth));
     y = std::clamp(y, 0.0f, static_cast<float>(kMenuHeight));
-    if (y >= 26.0f && y <= 54.0f) {
-        if (x >= 752.0f && x <= 972.0f && ConfirmReset(s, kExitGame, now)) {
+    if (y >= static_cast<float>(kTitleButtonY) && y <= static_cast<float>(kTitleButtonY + 28)) {
+        if (x >= static_cast<float>(kRecenterButtonX) &&
+            x <= static_cast<float>(kRecenterButtonX + kRecenterButtonWidth)) {
+            ClearConfirmations(s);
+            s.recenter_at = now + Recenter::kDelaySeconds;
+            Refresh(s, now);
+        } else if (x >= static_cast<float>(kExitButtonX) &&
+                   x <= static_cast<float>(kExitButtonX + kExitButtonWidth) && ConfirmReset(s, kExitGame, now)) {
             ClearConfirmations(s);
             actions.ExitGame();
         }

@@ -1,3 +1,46 @@
+## 2026-12-24: Recenter, A on the scan text, quick scan
+
+Three requests by the player, the same in both PrimedGun forks.
+
+**RECENTER in the VR menu.** The Quest recenters with its own button; on a PC that depends on the
+runtime. The menu's title row now has RECENTER on every tab, on PC and Quest. The button is not
+where the player should look, so it counts down three seconds first ("LOOK AHEAD 3"), also with the
+menu closed again. Then the game's forward is where the head faces, and its place and height the
+head's, as after the Quest's own. The F1 window's VR tab has the same button, without the wait.
+
+The application's reference space is made again with its origin under the head
+(`platform/include/vr/vr_recenter.h`, `OpenXRIntegration::ServiceRecenter`), so the world, the
+anchored screens and the floating menu follow at once. That happens between two frames with none in
+flight: one is finished first with pipelined rendering. A calibrated height moves to where the head
+is and is still kept across the menus. When the headset recenters by itself afterwards, the app's
+own offset is dropped. `OpenXRRequestRecenter` existed before, but nothing called it and it moved
+the place only.
+
+**The A button on a scan's text.** The game shows its A there and reads the pad's, which on the VR
+controllers is the cannon's trigger. While the text is up, the A button now turns it too (a custom
+layout's Confirm); the trigger still does. A press made for the text does nothing else until it is
+let go, so it cannot make Samus jump (`platform/include/vr/vr_scan_text.h`).
+
+**A quick scan at the head.** With the near-head visor gesture on, scanning took the stick to the
+left, a wait, and then the trigger. The off hand's trigger pressed at the head now does it all
+(`platform/include/vr/vr_quick_scan.h`): the Scan Visor comes up, the first thing to scan is locked
+as soon as the visor is there, and another when that lock ends. The hand may come down meanwhile.
+Letting go returns to the Combat Visor at once, also in the middle of the change. Shooting ends it
+as it ends the Scan Visor, and the trigger is a lock-on again. `CPlayer::UpdateVisorState` takes the
+visor from the pad code; the lock-on toggle option stands aside meanwhile. Trigger presses away from
+the head are what they were.
+
+Checked on the PC in a stand-in headset (Tallon Overworld, room B9ABCD56): the Scan Visor 0.22
+seconds after the press and the lock at 0.28, the Combat Visor 0.25 after letting go. A on the
+text registers as the pad's A (that scan has one page), and held while the text closed it did not
+jump. Head turned, moved and lowered, then RECENTER: the view is the one from before, and again
+after the headset's own. The same with the lock-on toggle on and a custom layout that has Confirm
+on the jump button; the gesture's stick still picks visors. RECENTER on the title screen moves the
+virtual screen and the floating menu in front of the player. Tests: `port_vr_quick_scan_tests`,
+`port_vr_scan_text_tests`, `port_vr_recenter_tests`, and the menu's. `ctest -L port`: 218 of 222,
+the four known failures (VR menu, launcher, arm IK, settings index). No new draws. The player confirmed
+all three.
+
 ## 2026-12-24: The radar turns with the head
 
 Asked for by the player: the radar on the headset's HUD turned with Samus's body only. With the head

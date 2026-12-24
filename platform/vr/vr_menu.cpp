@@ -525,6 +525,9 @@ void VrMenuUpdate() noexcept {
     const double now = NowSeconds();
     // Every game frame, so the rate is current when the menu opens.
     menu.rate.Tick(now);
+    if (VrMenu::TakeRecenter(menu.state, now) && OpenXRIsRunning()) {
+        OpenXRRequestRecenter();
+    }
     // Every game frame too, as the PC's toast is, so the startup compile ends when its queue
     // first drains even while the menu is open.
     uint32_t compiled = 0;

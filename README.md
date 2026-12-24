@@ -43,7 +43,9 @@ ships no disc image, and neither does any package or release built from it.
    four visor buttons, Map and Pause. Touch a button with the off-hand index
    finger; no grip press is needed. Lift the finger away before another press.
    Hold the right-stick click for **1 second** to set height instead.
-   Click the left stick for the in-headset settings menu.
+   Click the left stick for the in-headset settings menu. **RECENTER** at its top makes where
+   you look the game's forward, on PC and Quest. With the near-head visor gesture on, the
+   off-hand trigger pressed beside your head scans at once, until you let go.
 5. Use **Calibration** to adjust the arm cannon and **Cannon Textures** to select
    its appearance.
 6. Use **Save Settings** after changing launcher options. **Play** also saves

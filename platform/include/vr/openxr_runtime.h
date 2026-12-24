@@ -82,6 +82,7 @@ struct OpenXRReferenceSpaceChange {
     bool pose_in_previous_space_valid = false;
     XrPosef pose_in_previous_space{{0.0f, 0.0f, 0.0f, 1.0f},
                                    {0.0f, 0.0f, 0.0f}};
+    bool by_app = false; // ResetAppSpace's, not the runtime's
 };
 
 // A frame token is produced by WaitFrame and must be passed back to the other
@@ -211,6 +212,14 @@ public:
     // Recreates the application reference space with a caller-provided offset.
     // This is the application-side recenter primitive; call only between frames.
     bool ResetAppSpace(const XrPosef& pose_in_reference_space);
+    // The application space's origin in the runtime's reference space: where the session put it, or
+    // ResetAppSpace's last.
+    const XrPosef& AppSpacePose() const { return m_app_space_pose; }
+    // The runtime has moved its own space (the headset's recenter) under one that ResetAppSpace
+    // moved: that offset belongs to the space that is gone. RestoreAppSpace, also only between
+    // frames, puts the origin back where the session had it.
+    bool AppSpaceOutdated() const { return m_app_space_outdated; }
+    bool RestoreAppSpace();
 
     bool IsInitialized() const { return m_instance != XR_NULL_HANDLE; }
     bool HasSession() const { return m_session != XR_NULL_HANDLE; }
@@ -297,6 +306,10 @@ private:
     XrSystemId m_system_id = XR_NULL_SYSTEM_ID;
     XrSession m_session = XR_NULL_HANDLE;
     XrSpace m_app_space = XR_NULL_HANDLE;
+    XrPosef m_app_space_pose{{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f}};
+    XrPosef m_app_space_first_pose{{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f}};
+    bool m_app_space_moved = false; // by ResetAppSpace
+    bool m_app_space_outdated = false;
     XrSpace m_view_space = XR_NULL_HANDLE;
 
     XrSessionState m_session_state = XR_SESSION_STATE_UNKNOWN;

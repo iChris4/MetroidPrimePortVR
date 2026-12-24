@@ -1056,7 +1056,13 @@ void OpenXRInput::PlaceMenu(XrTime input_time, const settings_panel::Frame& fram
     float width = 0.0f;
     float height = 0.0f;
     if (settings.vr_menu_floating) {
-        // Latched when it opens, or when it is detached while open.
+        // Latched when it opens, when it is detached while open, and again after a recenter, which
+        // is a new reference space.
+        const uint64_t space_serial = m_runtime->LastReferenceSpaceChange().serial;
+        if (space_serial != m_floating_space_serial) {
+            m_floating_space_serial = space_serial;
+            m_floating_valid = false;
+        }
         if (!m_floating_valid && head_valid) {
             m_floating_valid = VrMenu::FloatingPoseFromHead(head, m_floating_pose);
         }

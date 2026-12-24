@@ -69,11 +69,11 @@ bool OpenXRHeadsetIsOnlyDisplay() noexcept;
 // exit). A no-op everywhere else.
 void OpenXRRequestAppQuit(const std::string& error);
 
-// Recenters on where the player is now: it moves the immersive view's origin
-// and re-places the anchored virtual screen upright in front of them. Position
-// only: the forward direction and the horizon come from the OpenXR reference
-// space and are never relatched from the headset. Callable from any thread;
-// serviced once per frame on the XR pacing thread.
+// Recenters on the player as the headset's own recenter does (vr_recenter.h): the game's forward
+// becomes where the head faces now, the immersive view's origin and height the head's place, and
+// the anchored screens and the floating VR menu are put in front of the player again. The horizon
+// stays the runtime's. Callable from any thread; serviced between two frames on the XR pacing
+// thread.
 void OpenXRRequestRecenter() noexcept;
 // Explicit height baseline, retained when returning from menus.
 void OpenXRRequestHeightCalibration() noexcept;

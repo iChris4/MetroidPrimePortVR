@@ -533,6 +533,8 @@ bool OpenXRRuntime::CreateReferenceSpaces() {
         Contains(m_supported_reference_spaces, XR_REFERENCE_SPACE_TYPE_STAGE)) {
         UseLevelSpaceIfLocalIsTilted(app_info);
     }
+    m_app_space_pose = m_app_space_first_pose = app_info.poseInReferenceSpace;
+    m_app_space_moved = m_app_space_outdated = false;
     return Check(xrCreateReferenceSpace(m_session, &app_info, &m_app_space),
                  "xrCreateReferenceSpace(application)");
 }
@@ -685,6 +687,7 @@ OpenXREventStatus OpenXRRuntime::PollEvents() {
                 if (++m_reference_space_change.serial == 0) {
                     ++m_reference_space_change.serial;
                 }
+                m_reference_space_change.by_app = false;
                 m_reference_space_change.type = space_event.referenceSpaceType;
                 m_reference_space_change.change_time = space_event.changeTime;
                 m_reference_space_change.pose_in_previous_space_valid =
@@ -1010,14 +1013,26 @@ bool OpenXRRuntime::ResetAppSpace(const XrPosef& pose_in_reference_space) {
         xrDestroySpace(m_app_space);
     }
     m_app_space = replacement;
+    m_app_space_pose = pose_in_reference_space;
+    m_app_space_moved = true;
     if (++m_reference_space_change.serial == 0) {
         ++m_reference_space_change.serial;
     }
+    m_reference_space_change.by_app = true;
     m_reference_space_change.type = m_app_space_type;
     m_reference_space_change.change_time = 0;
     m_reference_space_change.pose_in_previous_space_valid = false;
     m_reference_space_change.pose_in_previous_space = IdentityPose();
     m_pending_app_space_changes.push_back(m_reference_space_change);
+    return true;
+}
+
+bool OpenXRRuntime::RestoreAppSpace() {
+    m_app_space_outdated = false; // asked for once, also when it fails
+    if (!ResetAppSpace(m_app_space_first_pose)) {
+        return false;
+    }
+    m_app_space_moved = false;
     return true;
 }
 
@@ -1028,6 +1043,9 @@ bool OpenXRRuntime::ConsumeAppSpaceChangesThrough(XrTime display_time) {
                       const bool due = change.change_time == 0 ||
                                        display_time >= change.change_time;
                       consumed = consumed || due;
+                      if (due && !change.by_app && m_app_space_moved) {
+                          m_app_space_outdated = true;
+                      }
                       return due;
                   });
     return consumed;

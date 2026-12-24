@@ -105,6 +105,13 @@ void DrawVrDebugTab() {
     // What the headset gets, as opposed to the Performance tab's mirror rate.
     const OpenXRFrameTiming timing = OpenXRGetFrameTiming();
     ImGui::Text("Display %.0f Hz   new frames to the headset: %.1f/s", timing.headset_hz, timing.rendered_fps);
+    if (ImGui::Button("Recenter")) {
+      OpenXRRequestRecenter();
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("The game's forward becomes where the headset faces now, and its place and height too.\n"
+                        "In the headset: RECENTER at the top of the PrimedGun settings.");
+    }
   }
   ImGui::Text("HUD draw commands per frame: visor %u, HUD %u, minimap %u, helmet %u",
               sHudDrawsVisor.load(std::memory_order_relaxed), sHudDrawsHud.load(std::memory_order_relaxed),
@@ -367,7 +374,9 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("Tap and release the right stick for the floating visor, map and pause panel; hold for 1 second to set height. Touch a button with the off-hand index finger; no grip press is needed.");
   changed |= ImGui::Checkbox("Near-head visor gesture (optional)", &s.xr_dpad_enabled);
   ImGui::TextWrapped("Hold the off-hand controller beside the headset and push its stick: up combat, left scan, "
-                     "down thermal, right X-ray. Meanwhile that stick does not move Samus.");
+                     "down thermal, right X-ray. Meanwhile that stick does not move Samus.\n"
+                     "Its trigger there is a quick scan: the Scan Visor and a lock at once, for as long as it "
+                     "is held, then the Combat Visor again.");
   changed |= ImGui::SliderFloat("Head zone radius", &s.xr_dpad_head_radius, 0.05f, 0.6f, "%.2f m");
   changed |= ImGui::SliderFloat("Head zone below", &s.xr_dpad_head_y_below, 0.0f, 0.6f, "%.2f m");
   changed |= ImGui::SliderFloat("Gesture stick deadzone", &s.xr_dpad_deadzone, 0.05f, 0.95f, "%.2f");

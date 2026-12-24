@@ -1295,6 +1295,24 @@ void CPlayer::UpdateVisorState(const CFinalInput& input, float dt, CStateManager
   if (GetOrbitState() == kOS_Grapple || grapplePoint) {
     return;
   }
+#ifdef TARGET_PC
+  // PortVr: the quick scan's visor (vr_quick_scan.h). It does not wait for a visor change to end:
+  // turned round in the middle, one runs back from where it is.
+  const int quickVisor = PortVr::VrQuickScanVisor();
+  if (quickVisor >= 0 && quickVisor < ARRAY_SIZE(skVisorToItemMapping) &&
+      morphState == kMS_Unmorphed && x3a8_scanState == kSS_NotScanning &&
+      quickVisor != playerState->GetTransitioningVisor() &&
+      playerState->HasPowerUp(skVisorToItemMapping[quickVisor].first)) {
+    x9c4_24_visorChangeRequested = true;
+    playerState->StartTransitionToVisor(static_cast< CPlayerState::EPlayerVisor >(quickVisor));
+    if (quickVisor == CPlayerState::kPV_Scan && !PortDebug::ScanShoot()) {
+      HolsterGun(mgr);
+    } else {
+      DrawGun(mgr);
+    }
+    return;
+  }
+#endif
   if (morphState == kMS_Unmorphed && !playerState->GetIsVisorTransitioning() &&
       x3a8_scanState == kSS_NotScanning) {
 

@@ -11,6 +11,7 @@
 #include "port_freecam.h"
 #ifdef TARGET_PC
 #include "MetroidPrime/Enemies/CAi.hpp"
+#include "vr/vr_pad.h"
 #include "vr/vr_view.h"
 #endif
 #include "port_third_person.h"
@@ -1949,7 +1950,8 @@ static void ApplyHoldToggle(CFinalInput& input, const CStateManager& mgr, const 
   // its carcass, and a lost look angle a fixed point, both of which hold the aim
   // in place for as long as L is held. A grapple point doesn't either: grapples
   // latch under Toggle Grapple, not Toggle Lock-On.
-  const bool lockToggle = unmorphed && PortDebug::LockOnToggle();
+  // PortVr: a quick scan presses and lets go of L itself (vr_quick_scan.h).
+  const bool lockToggle = unmorphed && PortDebug::LockOnToggle() && !PortVr::VrQuickScanActive();
   bool locked = false;
   if (lockToggle &&
       (orbit == CPlayer::kOS_OrbitObject || orbit == CPlayer::kOS_ForcedOrbitObject)) {

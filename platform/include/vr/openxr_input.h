@@ -180,6 +180,7 @@ private:
     OpenXRMenuPlacement m_menu_placement{};
     // "DETACH VR MENU FROM HAND": where the menu was latched when it opened.
     bool m_floating_valid = false;
+    uint64_t m_floating_space_serial = 0; // the reference space it is latched in
     screen_math::Pose m_floating_pose{};
     bool m_haptics_active[kHands]{};
     uint64_t m_profile_serial = 0;

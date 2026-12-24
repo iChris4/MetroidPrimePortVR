@@ -16,6 +16,7 @@
 #include "vr/openxr_screen_math.h"
 #include "vr/prime_vr_policy.h"
 #include "vr/virtual_screen_anchor.h"
+#include "vr/vr_recenter.h"
 #include "vr/vr_log.h"
 #include "vr/vr_settings.h"
 #include <aurora/gfx.h>
@@ -1126,9 +1127,16 @@ private:
             // the packet in flight with one plain cycle; a new scale then keeps the cycles
             // plain until both swapchain pairs have it (one is rebuilt at a time).
             const float scale = render_scale_.load(std::memory_order_relaxed);
+            // A recenter makes the reference space again, which a packet in flight was located in:
+            // it is drained first too.
+            const bool recentering = recenter_requested_.load(std::memory_order_acquire) ||
+                                     runtime_->AppSpaceOutdated();
+            if (recentering && !pipelined_packet_) {
+                ServiceRecenter();
+            }
             const bool pipelined = render_first && GetVrSettings().pipelined_rendering &&
                                    backend_->SupportsPipelining() && scale == pipelined_scale_ &&
-                                   !backend_->EyesResizing();
+                                   !backend_->EyesResizing() && !(recentering && pipelined_packet_);
             pipelined_scale_ = scale;
             const int pacing_mode = !render_first ? 0 : pipelined ? 2 : 1;
             if (last_pacing_mode != pacing_mode) {
@@ -1178,7 +1186,7 @@ private:
             }
             // Both of these read this frame's located head pose and must run
             // before FinishFrame submits a layer built from it.
-            ServiceRecenterRequest();
+            ServiceHeightRequest();
             UpdateVirtualScreenPose(frame, policy);
             // After the screen is placed, so the pointer aims at this frame's
             // screen rather than the previous one's.
@@ -1371,7 +1379,7 @@ private:
         }
         NoteEyeSize(packet);
         // The head pose this packet was located with places the screens and aims the pointer.
-        ServiceRecenterRequest();
+        ServiceHeightRequest();
         UpdateVirtualScreenPose(packet, policy);
         const OpenXRPointerScreen screen = PointerScreen(packet, policy, immersive);
         if (input_ != nullptr) {
@@ -1508,7 +1516,7 @@ private:
     void PublishPacket(OpenXRBackendFrame& packet, const PrimeVRPolicySnapshot& policy, bool immersive) {
         NoteEyeSize(packet);
         // The head pose this packet was located with places the screens and aims the pointer.
-        ServiceRecenterRequest();
+        ServiceHeightRequest();
         UpdateVirtualScreenPose(packet, policy);
         const OpenXRPointerScreen screen = PointerScreen(packet, policy, immersive);
         if (input_ != nullptr) {
@@ -1774,14 +1782,61 @@ private:
         }
     }
 
+    // The app's own recenter (vr_recenter.h), and the way back from one when the headset recenters
+    // after it. Between frames only, with no packet in flight: the space every pose is located in
+    // is made again. The backends drop the picture they retained in the old one, and the next frame
+    // latches the immersive origin and the anchored screens in the new one.
+    void ServiceRecenter() noexcept {
+        if (runtime_->AppSpaceOutdated()) {
+            if (!runtime_->RestoreAppSpace()) {
+                PORTVR_LOG() << "OpenXR recenter: " << runtime_->LastError().message << std::endl;
+                return;
+            }
+            runtime_->ConsumeAppSpaceChangesThrough(0);
+            InvokeRecenterCallback();
+            ResetTrackingOrigin(true);
+            PORTVR_LOG() << "OpenXR recenter: the headset's own took over" << std::endl;
+        }
+        if (!recenter_requested_.exchange(false, std::memory_order_acq_rel)) {
+            return;
+        }
+        const OpenXRInputSnapshot input = OpenXRGetInputSnapshot();
+        const screen_math::Pose head{input.head_pose.position, input.head_pose.orientation};
+        screen_math::Pose origin{};
+        if (!input.head_pose.valid || !Recenter::OriginUnderHead(head, origin)) {
+            PORTVR_LOG() << "OpenXR recenter: the head is not tracked" << std::endl;
+            return;
+        }
+        const XrPosef& now = runtime_->AppSpacePose();
+        const screen_math::Pose moved = Recenter::Compose(
+            {{now.position.x, now.position.y, now.position.z},
+             {now.orientation.x, now.orientation.y, now.orientation.z, now.orientation.w}},
+            origin);
+        const auto& p = moved.position;
+        const auto& q = moved.orientation;
+        if (!runtime_->ResetAppSpace({{q[0], q[1], q[2], q[3]}, {p[0], p[1], p[2]}})) {
+            PORTVR_LOG() << "OpenXR recenter: " << runtime_->LastError().message << std::endl;
+            return;
+        }
+        // It is dealt with here, not as the headset's own, which forgets a calibrated height: that
+        // one moves to where the head is now, and is still kept across the menus.
+        runtime_->ConsumeAppSpaceChangesThrough(0);
+        if (height_calibration_.valid || height_calibration_.pending) {
+            height_calibration_.Request(head.position[1]);
+        }
+        InvokeRecenterCallback();
+        ResetTrackingOrigin();
+        PORTVR_LOG() << "OpenXR recenter: turned "
+                     << 2.0f * std::atan2(origin.orientation[1], origin.orientation[3]) / kDegreesToRadians
+                     << " degrees, moved " << origin.position[0] << " " << origin.position[2] << " m" << std::endl;
+    }
+
     // Runs once per located frame, before the virtual screen is placed and
-    // before the immersive origin is latched, so a recenter reaches both from
+    // before the immersive origin is latched, so a new height reaches both from
     // this frame's head pose rather than the next one's.
-    void ServiceRecenterRequest() noexcept {
-        const bool height=height_requested_.exchange(false,std::memory_order_acq_rel);
-        const bool recenter=recenter_requested_.exchange(false,std::memory_order_acq_rel);
-        if (height || recenter) {
-            if (height) height_calibration_.Request(requested_height_.load(std::memory_order_relaxed));
+    void ServiceHeightRequest() noexcept {
+        if (height_requested_.exchange(false,std::memory_order_acq_rel)) {
+            height_calibration_.Request(requested_height_.load(std::memory_order_relaxed));
             InvokeRecenterCallback();
             ResetTrackingOrigin();
         }

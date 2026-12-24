@@ -802,8 +802,53 @@ void TestDebug() {
   measured.game_fps = 119.6f;
   Check(FpsText(measured) == "120 FPS" && kFpsX + TextWidth("120 FPS", 2) <= 570, "rate text fits");
   Check(title_row_lit(BuildPixels(layout, settings, measured, false)), "rate drawn on LAYOUT");
-  Check(!title_row_lit(BuildPixels(layout, settings, measured, true)), "SETTINGS SAVED takes its place");
+  Check(title_row_lit(BuildPixels(layout, settings, measured, true)), "SETTINGS SAVED leaves it alone");
   Check(ViewKey(layout, settings, measured, false) != ViewKey(layout, settings, unknown, false), "rate in the key");
+}
+
+// RECENTER, on the title row of every tab: a click, three seconds, then once.
+void TestRecenter() {
+  static_assert(kFpsX + 82 <= kRecenterButtonX && kRecenterButtonX + kRecenterButtonWidth <= kExitButtonX &&
+                kExitButtonX + kExitButtonWidth <= kWidth);
+  Check(TextWidth("LOOK AHEAD 3", 2) + 10 <= kRecenterButtonWidth, "the countdown fits its button");
+  RecordingActions actions;
+  PortVrSettings v{};
+  const View view{};
+  const float x = kRecenterButtonX + kRecenterButtonWidth / 2.0f;
+  const float y = kTitleButtonY + 14.0f;
+  for (uint32_t tab = 0; tab < kTabCount; ++tab) {
+    State s{};
+    s.tab = tab;
+    Check(!TakeRecenter(s, 100.0), "nothing asked for");
+    const std::string idle = ViewKey(s, v, view, false);
+    Click(s, v, view, x, y, 100.0, actions);
+    Check(s.recenter_seconds == 3 && ViewKey(s, v, view, false) != idle, "the button counts");
+    Refresh(s, 101.5);
+    Check(s.recenter_seconds == 2 && !TakeRecenter(s, 101.5), "down");
+    Close(s);
+    Check(!TakeRecenter(s, 102.9) && TakeRecenter(s, 103.0), "with the menu closed too");
+    Check(!TakeRecenter(s, 103.1), "once");
+    Refresh(s, 103.1);
+    Check(s.recenter_seconds == 0 && ViewKey(s, v, view, false) == idle, "and reads RECENTER again");
+  }
+  Check(actions.exits == 0 && actions.saves == 0 && v == PortVrSettings{}, "nothing else happens");
+
+  State s{};
+  Click(s, v, view, x, y, 100.0, actions);
+  Click(s, v, view, x, y, 102.0, actions);
+  Check(!TakeRecenter(s, 103.0) && TakeRecenter(s, 105.0), "a second click counts again");
+
+  // EXIT GAME next to it still asks twice, and RECENTER is no second click for it.
+  Click(s, v, view, kExitButtonX + 10.0f, y, 110.0, actions);
+  Click(s, v, view, x, y, 111.0, actions);
+  Click(s, v, view, kExitButtonX + 10.0f, y, 112.0, actions);
+  Check(actions.exits == 0, "EXIT GAME asks again");
+  Click(s, v, view, kExitButtonX + 10.0f, y, 113.0, actions);
+  Check(actions.exits == 1, "then exits");
+
+  State save{};
+  save.tab = kMovementTab;
+  Check(BuildPixels(save, v, view, true) != BuildPixels(save, v, view, false), "SETTINGS SAVED on its button");
 }
 
 // DEBUG's CHEATS page: the game's switches, then the lists of what to give or take.
@@ -1429,6 +1474,7 @@ int main() {
   TestTabs();
   TestConfig();
   TestDebug();
+  TestRecenter();
   TestCheats();
   TestTeleport();
   TestPlacement();
