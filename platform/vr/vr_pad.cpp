@@ -15,6 +15,7 @@
 #include "vr/vr_quick_scan.h"
 #include "vr/vr_rumble.h"
 #include "vr/vr_scan_text.h"
+#include "vr/vr_scan_tutorial.h"
 #include "vr/vr_settings.h"
 #include "vr/vr_snap_turn.h"
 #include "vr/vr_smooth_turn.h"
@@ -114,6 +115,7 @@ QuickScan::Tracker g_quick_scan;
 QuickScan::Output g_quick_scan_out;
 ScanText::Tracker g_scan_text;
 JumpControl::ButtonGate g_jump_gate;
+double g_scan_text_at = -1.0e9; // when a finished scan's text was last up
 
 // PADControlMotor's hook. While the headset controllers own port 0, its motor
 // drives their haptics, on or off as PrimedGun's GCPad::SetOutput fed them,
@@ -510,6 +512,8 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     }
     const bool grips_ready = g_gameplay_samples >= kGripGraceSamples;
 
+    if (scan_text) g_scan_text_at = NowSeconds();
+
     const uint32_t weapon_hand = settings.use_right_hand ? 1u : 0u;
     unsigned wristOwned = 1u; // Combat visor is always available.
     if (mgr && mgr->GetPlayerState()) {
@@ -834,6 +838,31 @@ int VrTakeWristVisorRequest() noexcept { return g_wristRequests.Take(NowSeconds(
 int VrQuickScanVisor() noexcept { return g_quick_scan_out.visor; }
 
 bool VrQuickScanActive() noexcept { return g_quick_scan_out.active; }
+
+bool VrScanTutorialText(const CStateManager& mgr, uint32_t stringTable, const wchar_t* text, std::wstring& out) {
+    out.clear();
+    const ScanTutorial::Message message = ScanTutorial::MessageFor(stringTable);
+    if (message == ScanTutorial::Message::None || !VrPadOwnsPort0() || PortDebug::OriginalExperience() ||
+        !ScanTutorial::InEnglish(message, text)) {
+        return false;
+    }
+    ScanTutorial::Now now;
+    now.combat = mgr.GetPlayerState()->GetTransitioningVisor() == CPlayerState::kPV_Combat;
+    now.quick_scan = g_quick_scan_out.active;
+    now.shot_leaves = !PortDebug::ScanShoot();
+    now.scanned = NowSeconds() - g_scan_text_at < ScanTutorial::kScannedSeconds;
+    const bool pointless = ScanTutorial::Pointless(message, now);
+    if (!pointless) {
+        const std::wstring words = ScanTutorial::Text(message, ScanTutorial::ControlsFor(GetVrSettings()), now);
+        if (words.empty()) {
+            return false;
+        }
+        out = L"&just=center;" + words;
+    }
+    const std::string line(out.begin(), out.end()); // plain English
+    PortLog::Write("[vr] tutorial message %08X: %s\n", stringTable, pointless ? "left out" : line.c_str());
+    return true;
+}
 
 void VrRequestDodgeFlick() noexcept { g_dodge_until = NowSeconds() + DodgeFlick::kRequestSeconds; }
 

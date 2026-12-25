@@ -28,6 +28,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 class CStateManager;
 
@@ -120,5 +121,9 @@ int VrTakeWristVisorRequest() noexcept;
 int VrQuickScanVisor() noexcept;
 // It holds the pad's L itself meanwhile: the lock-on toggle option stands down. Game thread.
 bool VrQuickScanActive() noexcept;
+// The frigate's scan tutorial in the VR controls' words (vr_scan_tutorial.h). False when the game's
+// own `text` stays: another message, another language, or the VR controllers don't have the pad.
+// True with `out` empty when there is nothing left to say. Game thread, from CScriptHUDMemo.
+bool VrScanTutorialText(const CStateManager& mgr, uint32_t stringTable, const wchar_t* text, std::wstring& out);
 
 } // namespace PortVr

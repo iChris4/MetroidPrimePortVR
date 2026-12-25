@@ -2,6 +2,38 @@
 
 #include "MetroidPrime/CStateManager.hpp"
 
+#ifdef TARGET_PC
+#include "vr/vr_pad.h"
+
+#include "MetroidPrime/Player/CPlayerState.hpp"
+
+// PortVr: the VR controllers' quick scan and quick panel change the visor without the D-pad press
+// the frigate's scan tutorial and the Thermal Visor's room wait for. While they have the pad, a
+// visor on its way up counts as its button.
+static bool PortVisorPicked(const ControlMapper::ECommands command, const CStateManager& mgr) {
+  CPlayerState::EPlayerVisor visor;
+  switch (command) {
+  case ControlMapper::kC_NoVisor:
+    visor = CPlayerState::kPV_Combat;
+    break;
+  case ControlMapper::kC_XrayVisor:
+    visor = CPlayerState::kPV_XRay;
+    break;
+  case ControlMapper::kC_EnviroVisor:
+    visor = CPlayerState::kPV_Scan;
+    break;
+  case ControlMapper::kC_ThermoVisor:
+    visor = CPlayerState::kPV_Thermal;
+    break;
+  default:
+    return false;
+  }
+  const CPlayerState& state = *mgr.GetPlayerState();
+  return PortVr::VrPadOwnsPort0() && state.GetIsVisorTransitioning() &&
+         state.GetTransitioningVisor() == visor;
+}
+#endif
+
 CScriptControllerAction::CScriptControllerAction(TUniqueId uid, const rstl::string& name,
                                                  const CEntityInfo& info, const bool active,
                                                  const ECommands command,
@@ -31,7 +63,12 @@ void CScriptControllerAction::Think(float dt, CStateManager& stateMgr) {
       break;
     }
   } else {
+#ifdef TARGET_PC
+    if (ControlMapper::GetDigitalInput(GetCommand(x34_command), stateMgr.GetFinalInput()) ||
+        PortVisorPicked(GetCommand(x34_command), stateMgr)) {
+#else
     if (ControlMapper::GetDigitalInput(GetCommand(x34_command), stateMgr.GetFinalInput())) {
+#endif
       x3c_26_pressed = true;
     } else {
       x3c_26_pressed = false;

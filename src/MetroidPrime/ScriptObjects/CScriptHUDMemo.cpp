@@ -9,6 +9,7 @@
 #include "MetroidPrime/CWorld.hpp"
 #include "port_apclient.h"
 #include "port_debug.h"
+#include "vr/vr_pad.h"
 #endif
 
 CScriptHUDMemo::CScriptHUDMemo(TUniqueId uid, const rstl::string& name, const CEntityInfo& info,
@@ -52,6 +53,18 @@ void CScriptHUDMemo::AcceptScriptMsg(EScriptObjectMessage msg, TUniqueId uid, CS
         mgr.ShowPausedHUDMemo(x40_stringTableId, x34_parms.GetDisplayTime());
       } else {
         if (x44_stringTable) {
+#ifdef TARGET_PC
+          // PortVr: the frigate's scan tutorial in the VR controllers' words. No words: the
+          // message has nothing left to ask.
+          std::wstring vrText;
+          if (PortVr::VrScanTutorialText(mgr, static_cast< uint32_t >(x40_stringTableId),
+                                         (*x44_stringTable)->GetString(0), vrText)) {
+            if (!vrText.empty()) {
+              CSamusHud::DisplayHudMemo(rstl::wstring(vrText.c_str()), x34_parms);
+            }
+            break;
+          }
+#endif
           CSamusHud::DisplayHudMemo((*x44_stringTable)->GetString(0), x34_parms);
         } else {
           CSamusHud::DisplayHudMemo(rstl::wstring_l(L""), x34_parms);

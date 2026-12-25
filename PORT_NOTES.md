@@ -1,3 +1,25 @@
+## 2026-12-25: the frigate's scan tutorial in the VR controls' words
+
+The five messages that name the pad's D-pad, L or A now say what the headset's controllers do
+(`platform/include/vr/vr_scan_tutorial.h`, asked by `CScriptHUDMemo` with the string table's id):
+the quick scan with the near-head gesture on, the quick panel without it, a custom layout's own
+controls, either hand. The wording is the port's. English only: a text in another language, the
+flat game and Original Experience keep the game's. The HUD has room for three short lines.
+
+The tutorial moves on by `ControllerAction` objects waiting for the visors' D-pad press, which the
+quick scan and the quick panel never make. While the VR controllers have the pad, a visor on its
+way up counts as its button (`CScriptControllerAction`, `PortVisorPicked`). The same object waits
+for the Thermal Visor in one Phendrana room.
+
+Two messages are left out where the quick scan has made them pointless: the way back to the Combat
+Visor once it is up, and how to scan right after a scan.
+
+Checked in the stand-in headset (rooms D1241219, 31C44B23, D16B26D0), the log says each message;
+on the flat screen the texts and the D-pad steps are the game's. `ctest -L port`: the four known
+failures. Tests: `port_vr_scan_tutorial_tests`. Confirmed by the player in the headset
+(2026-12-25). The frigate's other messages (jump, lock-on, Morph Ball, missiles) still show the
+GameCube pad's buttons.
+
 ## 2026-12-24: JUMP: the right stick, the A button or both
 
 Asked for by the player: a choice of what jumps on foot, the right stick pushed up, the A button,
