@@ -45,6 +45,21 @@ void NoteTouchInput(bool xboxLayout);
 // Metroid1.pak included). Trilogy's loader skips RS5.pak's Wii art for these.
 bool IsPromptAsset(uint32_t id);
 
+// What a prompt texture shows: a button (a PADButton), or one of the GameCube pad's sticks or its
+// D-pad, perhaps pushed one way. For text that names the headset's controls in place of the game's
+// `&image=` pictures (PortVr::VrHintText).
+enum class PromptShape : uint8_t { None, Button, Stick, CStick, DPad };
+enum class PromptWay : uint8_t { None, Up, Right, Down, Left };
+struct PromptPicture {
+  PromptShape shape = PromptShape::None;
+  uint32_t button = 0;
+  PromptWay way = PromptWay::None;
+};
+PromptPicture PictureForAsset(uint32_t id);
+
+// Whether there are icons to show at all: the module is on and has found them.
+bool HasIcons();
+
 // Binds the icon for the prompt texture `id` to the CTexture `owner` (a
 // TexturePointerKey, so the texture's user data must be `owner`), following the
 // binding from then on. False when `id` is no prompt or the module is off.

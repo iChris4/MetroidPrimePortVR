@@ -9,7 +9,9 @@
 
 // PortVr: the VR controllers' quick scan and quick panel change the visor without the D-pad press
 // the frigate's scan tutorial and the Thermal Visor's room wait for. While they have the pad, a
-// visor on its way up counts as its button.
+// visor counts as its button from the moment it shows until it is fully up. Not from the start of
+// the change: letting go of a quick scan ends the scan and starts the change in one update, and a
+// relay that ends a tutorial after a scan needs the next one.
 static bool PortVisorPicked(const ControlMapper::ECommands command, const CStateManager& mgr) {
   CPlayerState::EPlayerVisor visor;
   switch (command) {
@@ -30,7 +32,7 @@ static bool PortVisorPicked(const ControlMapper::ECommands command, const CState
   }
   const CPlayerState& state = *mgr.GetPlayerState();
   return PortVr::VrPadOwnsPort0() && state.GetIsVisorTransitioning() &&
-         state.GetTransitioningVisor() == visor;
+         state.GetTransitioningVisor() == visor && state.GetCurrentVisor() == visor;
 }
 #endif
 

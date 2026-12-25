@@ -34,6 +34,7 @@
 #ifdef TARGET_PC
 #include "port_pause_lighting.h"
 #include "port_pointer_menu.h"
+#include "vr/vr_pad.h"
 #endif
 #include <float.h>
 
@@ -101,6 +102,50 @@ CPauseScreen::CPauseScreen(int subscreen, const CDependencyGroup& suitDgrp,
 
 CPauseScreen::~CPauseScreen() { CFrameDelayedKiller::StallAndFlushAllAllocations(); }
 
+#ifdef TARGET_PC
+// PortVr: the row of A, Start and B under the pause screens. The game bends it with the panel and
+// draws Start bigger, which its own art hides: three different buttons that hang below their line.
+// The headset's three are alike and round, so there the row is made straight, each button in the
+// middle of its bracket, at Start's size, over its name.
+namespace {
+const float kRowDepth = -2.55f; // the bend goes from -2 in the middle to -3.6 at the line's ends
+const float kRowBrackets[] = {-3.64f, -0.02f, 3.62f};
+const float kRowButtonZ = -8.26f;
+const float kRowNameZ = -9.8f;
+
+void PortPlace(CGuiFrame& frame, const char* name, const CVector3f& at, const CVector3f& scale) {
+  if (CGuiWidget* widget = frame.FindWidget(name)) {
+    widget->SetO2WTransform(CTransform4f::Translate(at) * CTransform4f::Scale(scale));
+  }
+}
+
+void PortStraightenButtons(CGuiFrame& frame) {
+  // A and B have smaller panes than Start, and narrower for their texture.
+  const CVector3f like(1.27f, 1.f, 1.11f);
+  PortPlace(frame, "textpane_back", CVector3f(kRowBrackets[0], kRowDepth, kRowButtonZ), like);
+  PortPlace(frame, "textpane_return", CVector3f(kRowBrackets[1], kRowDepth, kRowButtonZ),
+            CVector3f(1.f, 1.f, 1.f));
+  PortPlace(frame, "textpane_next", CVector3f(kRowBrackets[2], kRowDepth, kRowButtonZ), like);
+  // The models are bent themselves.
+  const CVector3f flat(1.f, 0.01f, 1.f);
+  PortPlace(frame, "model_decox", CVector3f(0.f, kRowDepth, 0.f), flat);
+  PortPlace(frame, "model_back1", CVector3f(-3.05f, kRowDepth, kRowNameZ), flat);
+  PortPlace(frame, "model_return1", CVector3f(-0.04f, kRowDepth, kRowNameZ + 0.1f), flat);
+  PortPlace(frame, "model_next1", CVector3f(4.19f, kRowDepth, kRowNameZ), flat);
+  // A PAL frame has text panes there instead.
+  if (const CGuiWidget* exit = frame.FindWidget("textpane_exittext")) {
+    const float z = exit->GetWorldPosition().GetZ();
+    for (const char* name : {"textpane_nexttext", "textpane_exittext", "textpane_backtext"}) {
+      if (const CGuiWidget* pane = frame.FindWidget(name)) {
+        PortPlace(frame, name, CVector3f(pane->GetWorldPosition().GetX(), kRowDepth, z),
+                  CVector3f(1.f, 1.f, 1.f));
+      }
+    }
+  }
+}
+} // namespace
+#endif
+
 void CPauseScreen::InitializeFrameGlue() {
   x38_textpane_l1 =
       static_cast< CGuiTextPane* >(x34_loadedPauseScreenInstructions->FindWidget("textpane_l1"));
@@ -134,6 +179,11 @@ void CPauseScreen::InitializeFrameGlue() {
       static_cast< CGuiTextPane* >(label)->TextSupport().SetText(
           pauseStrings.GetString(100 + i));
     }
+  }
+#endif
+#ifdef TARGET_PC
+  if (PortVr::VrPadOwnsPort0()) {
+    PortStraightenButtons(*x34_loadedPauseScreenInstructions);
   }
 #endif
   CGuiWidget* deco = x34_loadedPauseScreenInstructions->FindWidget("basewidget_deco");

@@ -8,7 +8,10 @@
 #include <rstl/algorithm.hpp>
 #include <stdlib.h>
 #ifdef TARGET_PC
+#include "Kyoto/Alloc/CMemory.hpp"
 #include "port_disc.h"
+#include "vr/vr_prompt_icons.h"
+#include <string.h>
 #endif
 
 // Unused asset-ID format retained in the original string pool.
@@ -116,10 +119,25 @@ CAssetId PortGcPrompt(CAssetId id, CVector2f* crop) {
     *crop = CVector2f(prompt->cropX, prompt->cropY);
   return prompt->gcId;
 }
+
+// PortVr: the texture of a picture in a text. One of the headset's buttons (PromptIcons::TextId) is
+// on no disc: it gets a clear texture of its own, which PortPrompts puts the button's icon on.
+TToken< CTexture > PortTextTexture(IObjectStore& store, CAssetId id) {
+  if (!PortVr::PromptIcons::IsTextId(id)) {
+    return store.GetObj(SObjectTag('TXTR', id));
+  }
+  CTexture* texture = rs_new CTexture(kTF_RGB5A3, 32, 32, 1);
+  memset(texture->Lock(), 0, texture->GetMemoryAllocated());
+  texture->UnLock();
+  texture->PortSetNativeId(id);
+  return TToken< CTexture >(texture);
+}
 } // namespace
 #define PORT_GC_PROMPT(id, crop) PortGcPrompt(id, crop)
+#define PORT_TEXT_TEXTURE(id) PortTextTexture(mObjectStore, id)
 #else
 #define PORT_GC_PROMPT(id, crop) (id)
+#define PORT_TEXT_TEXTURE(id) mObjectStore.GetObj(SObjectTag('TXTR', id))
 #endif
 
 CFontImageDef CTextParser::GetImage(const wchar_t* str, int len,
@@ -168,7 +186,7 @@ CFontImageDef CTextParser::GetImage(const wchar_t* str, int len,
       const float cropY = atof(tokens[2].c_str());
       CVector2f crop(cropX, cropY);
       const CAssetId id = PORT_GC_PROMPT(GetAssetIdFromString(tokens[3], vec), &crop);
-      return CFontImageDef(mObjectStore.GetObj(SObjectTag('TXTR', id)), crop);
+      return CFontImageDef(PORT_TEXT_TEXTURE(id), crop);
     }
   }
   CVector2f crop(1.f, 1.f);

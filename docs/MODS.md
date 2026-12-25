@@ -92,7 +92,7 @@ log then says `text: the port's strings come from a mod (<n> of <total>)`.
   an empty one) stays English, so a translation keeps working as the port adds text.
 - Strings keep their index across versions; new ones are only added at the end.
 - The usual markup works (`&push;&main-color=...;`). Exit Game fills letter by letter while it's
-  held, spaces skipped.
+  held, spaces skipped; Hold to Exit takes its place with VR controllers.
 - The map legend entries (4 to 8) go two to a line inside the disc legend's width: keep each to
   about 9 characters and a line's pair to about 15, or the legend's tail stays on screen while
   its panel slides away.
@@ -116,6 +116,7 @@ log then says `text: the port's strings come from a mod (<n> of <total>)`.
 | 13 | Fast Morph | 29 | Hide Visor Effects | 45 | Seen |
 | 14 | Toggle Lock-On | 30 | In-Game Timer | 46 | All |
 | 15 | Shoot While Grappling | 31 | Reveal Map | 47 | Rooms |
+| 48 | Hold to Exit | | | | |
 
 ## Built-in mods
 

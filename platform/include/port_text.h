@@ -63,6 +63,7 @@ enum Id {
   kPickupsSeen,
   kPickupsAll,
   kPickupsRooms,
+  kHoldToExit,
   kCount
 };
 

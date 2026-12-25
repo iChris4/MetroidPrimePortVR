@@ -10,6 +10,7 @@
 #include "port_pointer.h"
 #include "port_textures.h"
 #include "vr/vr_pad.h"
+#include "vr/vr_prompt_icons.h"
 
 #include <dolphin/gx.h>
 #include <dolphin/pad.h>
@@ -36,6 +37,9 @@
 #include <vector>
 
 namespace {
+// PortVr: what IconDevice says while the headset's controllers have the pad.
+constexpr const char* kHeadset = "headset";
+
 // Prompts that are not one button: the control stick and the C-stick, at rest
 // or pushed one way, and the D-pad as a whole (its directions are buttons).
 // Numbered past PADButton's range so they share the table with the buttons.
@@ -671,7 +675,32 @@ std::string TouchTwinStemForPrompt(uint32_t prompt) {
   }
 }
 
+// What a prompt shows, for the headset's controls (PortVr::VrPromptIcon) and the texts.
+PortPrompts::PromptPicture PictureForPrompt(uint32_t prompt) {
+  switch (prompt) {
+  case PAD_BUTTON_UP: return {PortPrompts::PromptShape::DPad, 0, PortPrompts::PromptWay::Up};
+  case PAD_BUTTON_RIGHT: return {PortPrompts::PromptShape::DPad, 0, PortPrompts::PromptWay::Right};
+  case PAD_BUTTON_DOWN: return {PortPrompts::PromptShape::DPad, 0, PortPrompts::PromptWay::Down};
+  case PAD_BUTTON_LEFT: return {PortPrompts::PromptShape::DPad, 0, PortPrompts::PromptWay::Left};
+  case PROMPT_DPAD: return {PortPrompts::PromptShape::DPad, 0, PortPrompts::PromptWay::None};
+  case PROMPT_STICK: return {PortPrompts::PromptShape::Stick, 0, PortPrompts::PromptWay::None};
+  case PROMPT_STICK_UP: return {PortPrompts::PromptShape::Stick, 0, PortPrompts::PromptWay::Up};
+  case PROMPT_STICK_RIGHT: return {PortPrompts::PromptShape::Stick, 0, PortPrompts::PromptWay::Right};
+  case PROMPT_STICK_DOWN: return {PortPrompts::PromptShape::Stick, 0, PortPrompts::PromptWay::Down};
+  case PROMPT_STICK_LEFT: return {PortPrompts::PromptShape::Stick, 0, PortPrompts::PromptWay::Left};
+  case PROMPT_CSTICK: return {PortPrompts::PromptShape::CStick, 0, PortPrompts::PromptWay::None};
+  case PROMPT_CSTICK_UP: return {PortPrompts::PromptShape::CStick, 0, PortPrompts::PromptWay::Up};
+  case PROMPT_CSTICK_RIGHT: return {PortPrompts::PromptShape::CStick, 0, PortPrompts::PromptWay::Right};
+  case PROMPT_CSTICK_DOWN: return {PortPrompts::PromptShape::CStick, 0, PortPrompts::PromptWay::Down};
+  case PROMPT_CSTICK_LEFT: return {PortPrompts::PromptShape::CStick, 0, PortPrompts::PromptWay::Left};
+  default: return {PortPrompts::PromptShape::Button, prompt, PortPrompts::PromptWay::None};
+  }
+}
+
 std::string IconStemForPrompt(uint32_t prompt, const char* device) {
+  if (std::strcmp(device, kHeadset) == 0) {
+    return PortVr::VrPromptIcon(PictureForPrompt(prompt));
+  }
   if (sActiveInput.load(std::memory_order_relaxed) == ActiveInput::TouchXbox &&
       std::strcmp(device, "xbox") == 0) {
     return TouchTwinStemForPrompt(prompt);
@@ -718,6 +747,10 @@ std::unordered_map<const void*, BoundPrompt> sBound;
 std::string sActionStems[std::size(kActions)];
 
 const std::string& ActionStem(uint32_t prompt) {
+  if (PortVr::PromptIcons::IsTextId(prompt)) {
+    static std::string sText;
+    return sText = PortVr::PromptIcons::IconOfText(prompt);
+  }
   for (size_t i = 0; i < std::size(kActions); ++i) {
     if (kActions[i].prompt == prompt) {
       return sActionStems[i];
@@ -820,7 +853,7 @@ namespace PortPrompts {
 // "gamecube" gets no icons of its own, which is deliberate: the game's own
 // prompt art already is the GameCube set, so only a remapped GC pad button gets
 // an icon (GameCubeStemForButton).
-const char* ActiveDevice() {
+static const char* DeviceName(const char* headset) {
   // Read once: it is asked every frame, and nothing sets it while the game runs.
   static const char* const env = port::EnvString("MP_TEXTURE_DEVICE");
   if (env != nullptr && env[0] != '\0') {
@@ -833,10 +866,10 @@ const char* ActiveDevice() {
   if (const char* forced = PortDebug::PromptGlyphs()) {
     return forced;
   }
-  // PortVr: the PrimedGun pad is the GameCube pad it emulates, while it owns port 0. It sends
-  // no SDL events, so the last keyboard or pad touched would otherwise pick the icons.
+  // PortVr: the PrimedGun pad sends no SDL events, so the last keyboard or pad touched would
+  // otherwise pick the icons.
   if (PortVr::VrPadOwnsPort0()) {
-    return "gamecube";
+    return headset;
   }
   switch (sActiveInput.load(std::memory_order_relaxed)) {
   case ActiveInput::Keyboard:
@@ -850,6 +883,12 @@ const char* ActiveDevice() {
     return PortTextures::PadDeviceName();
   }
 }
+
+// A texture pack's device folder: the headset's pad is the GameCube pad it emulates.
+const char* ActiveDevice() { return DeviceName("gamecube"); }
+
+// The icons': the headset's controllers have their own (vr_prompt_icons.h), unless a set was chosen.
+static const char* IconDevice() { return DeviceName(kHeadset); }
 
 void Initialize(const char* textureRoot) {
   const bool embedded = textureRoot == nullptr && !PortEmbedded::Under("textures/bindings/").empty();
@@ -878,7 +917,7 @@ void Poll() {
   if (!sEnabled) {
     return;
   }
-  const char* device = ActiveDevice();
+  const char* device = IconDevice();
   // Resolving every action's binding builds strings and rescans the bindings, so it runs when
   // the device changes, the map opens or closes (the map rows name the sticks there) or the input
   // contexts change, and otherwise a few times a second, which still follows a rebind.
@@ -928,14 +967,25 @@ bool PadActive() {
 
 bool IsPromptAsset(uint32_t id) { return FindAsset(id) != nullptr; }
 
+PromptPicture PictureForAsset(uint32_t id) {
+  const PromptAsset* asset = FindAsset(id);
+  return asset != nullptr ? PictureForPrompt(asset->prompt) : PromptPicture{};
+}
+
+bool HasIcons() { return sEnabled; }
+
 bool BindTexture(const void* owner, uint32_t id, uint32_t width, uint32_t height) {
   UnbindTexture(owner);
   const PromptAsset* asset = FindAsset(id);
-  if (!sEnabled || asset == nullptr || owner == nullptr) {
+  // PortVr: a message's picture of one of the headset's buttons goes by its own id, and shows that
+  // button whatever the prompts do.
+  const bool own = PortVr::PromptIcons::IsTextId(id);
+  if (!sEnabled || (asset == nullptr && !own) || owner == nullptr) {
     return false;
   }
-  BoundPrompt& bound = sBound[owner] = BoundPrompt{.prompt = asset->prompt, .width = width, .height = height};
-  ApplyBound(owner, bound, ActionStem(asset->prompt));
+  const uint32_t prompt = own ? id : asset->prompt;
+  BoundPrompt& bound = sBound[owner] = BoundPrompt{.prompt = prompt, .width = width, .height = height};
+  ApplyBound(owner, bound, ActionStem(prompt));
   return true;
 }
 

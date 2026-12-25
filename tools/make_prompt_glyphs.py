@@ -37,6 +37,8 @@ import struct
 import sys
 from PIL import Image
 
+import quest_icons
+
 SIZE = 32
 ICON_SIZE = 22
 INSET = (SIZE - ICON_SIZE) // 2
@@ -132,6 +134,9 @@ PAD_ICONS = {
     },
 }
 PAD_ICONS["standard"] = PAD_ICONS["xbox"]
+# The VR headset's controllers (platform/include/vr/vr_prompt_icons.h), drawn by quest_icons.py
+# rather than read from prompt_icons/.
+PAD_ICONS["quest"] = {key: f"quest_{key}" for key in quest_icons.KEYS}
 
 # One icon per input that can be bound, written to <out>/bindings/<stem>.dds.
 # The port registers the icon for whichever input is bound to a prompt's
@@ -177,7 +182,13 @@ def write_dds(img, path):
         f.write(header + pf + caps + img.tobytes())
 
 
+def is_quest(name):
+    return name.startswith("quest_")
+
+
 def load_icon(name):
+    if is_quest(name):
+        return quest_icons.draw(name[len("quest_"):])
     stem = name[:-4] if name.endswith(".png") else name
     m = re.fullmatch(r"(steamdeck_(?:left|right)_stick)_(up|down|left|right)", stem)
     if m:
@@ -275,6 +286,10 @@ def make_icon(name, width=SIZE, height=SIZE, scale=SCALE):
         size = max(1, int(round(ICON_SIZE * width / SIZE)))
     else:
         size = max(1, min(width, height) - 4)
+        # Z's prompt is cut to 0.68 of the height in the menus and on the map, which no bumper fills
+        # but a round button does, and a stick's click; a stick as a whole is shown whole.
+        if is_quest(name) and ("stick" not in name or name.endswith("_press")):
+            size = ICON_SIZE
     width, height, size = width * scale, height * scale, size * scale
     tile = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     stem = name[:-4] if name.endswith(".png") else name

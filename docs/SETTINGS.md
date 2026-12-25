@@ -393,7 +393,8 @@
 - Button glyphs (Controls > Options, persisted as `prompt_glyphs`: `auto`, the
   default, `xbox`, `playstation`, `switch`, `gamecube`, `keyboard` or `steamdeck`): which
   buttons the game's prompts and tutorials show. Auto follows the keyboard,
-  controller or touch layout last used; `gamecube` shows the game's own art.
+  controller or touch layout last used; `gamecube` shows the game's own art. In VR, Auto is
+  the headset controllers' own buttons.
   A Steam Deck's own pad or a Steam Controller (also behind Steam Input) gets
   the Steam Deck set under Auto, with L4/R4/L5/R5 for the back buttons.
 - Precise stick deadzones (Controls > Controller settings, under the deadzone
@@ -576,7 +577,8 @@
   "Exit Game on the main menu" (on by default; `menu_exit=`, `MP_MENU_EXIT`) shows "Exit
   Game" with the Z button's prompt under the main menu's Select legend. Holding Z (not
   with Start, the F1 chord), or a finger or mouse button on the legend, for 1.5 s fills its
-  letters orange and quits as F1 > Game > Exit game does; sliding off lets go.
+  letters orange and quits as F1 > Game > Exit game does; sliding off lets go. With VR
+  controllers it reads "Hold to Exit", on B.
   It binds any action to an input or a chord of up to four
   (hold the first ones, press the last; or "Any order" within the chord window). The editor's
   Advanced section holds the typed input text, the trigger (press, tap, hold, double tap,

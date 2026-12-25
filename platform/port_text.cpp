@@ -68,6 +68,7 @@ const wchar_t* const kEnglish[] = {
     L"Seen",
     L"All",
     L"Rooms",
+    L"Hold to Exit",
 };
 static_assert(sizeof(kEnglish) / sizeof(kEnglish[0]) == kCount, "one English string per PortText::Id");
 

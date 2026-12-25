@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PrimedGun: the frigate's scan tutorial in the VR controls' words
+// PrimedGun: the scan tutorial in the VR controls' words
 // (platform/include/vr/vr_scan_tutorial.h).
 
 #include "vr/vr_scan_tutorial.h"
@@ -33,8 +33,11 @@ void Says(Message message, const PortVrSettings& settings, const Now& now, const
 int main() {
   // Which messages.
   for (const uint32_t id : {0x6BA6A287u, 0x75577B26u, 0x74F5DDD1u, 0xCB65253Du, 0x3E1F6F37u}) {
-    Check(MessageFor(id) != Message::None, "the five messages that name a button");
+    Check(MessageFor(id) != Message::None, "the five messages that name a button in Prime 1");
   }
+  Check(MessageFor(0xE6615475) == Message::PickScanVisor && MessageFor(0x3038B768) == Message::HoldToScan &&
+            MessageFor(0xFB6464CD) == Message::ReturnToCombat,
+        "and the three in Echoes");
   Check(MessageFor(0x3F4EDB33u) == Message::None && MessageFor(0) == Message::None, "the others stay the game's");
 
   // English only, whatever stands for the button.
@@ -61,10 +64,10 @@ int main() {
        L"Push the left stick up beside your head for the Combat Visor.",
        "a shot that stays in the Scan Visor");
   Says(Message::ActivateObjects, s, combat,
-       L"Scan certain objects to activate them: hold the left trigger beside your head.",
+       L"Scan certain objects to activate them: hold the left trigger at your head.",
        "certain objects");
   Says(Message::GatherData, s, combat,
-       L"Scan to gather data in this area: hold the left trigger beside your head.",
+       L"Scan to gather data in this area: hold the left trigger at your head.",
        "this area");
   Check(Pointless(Message::ReturnToCombat, combat), "already back in the Combat Visor");
   Check(!Pointless(Message::ReturnToCombat, held) && !Pointless(Message::PickScanVisor, combat), "still to say");
@@ -127,6 +130,31 @@ int main() {
   s.custom_visor_hold = 0;
   s.custom_height = 0;
   Check(Text(Message::PickScanVisor, ControlsFor(s), combat).empty(), "no control, no words");
+  // With the prompt icons there, the control's picture follows its name.
+  PortVrSettings p;
+  p.use_right_hand = true;
+  p.xr_dpad_enabled = true;
+  Controls shown = ControlsFor(p);
+  shown.pictures = true;
+  const std::wstring left = L"&image=SI,0.70,0.68,DEAE0003;";
+  const std::wstring right = L"&image=SI,0.70,0.68,DEAE0013;";
+  Check(Text(Message::PickScanVisor, shown, combat) ==
+            L"Raise the left controller beside your head and hold its trigger " + left + L" to scan.",
+        "the trigger's picture");
+  Check(Text(Message::HoldToScan, shown, scan) == L"Hold the left trigger " + left + L" to scan a target.",
+        "and beside its full name");
+  Check(Text(Message::ReturnToCombat, shown, scan) ==
+            L"Press the right trigger " + right + L" to return to the Combat Visor.",
+        "the shot's");
+  shown.lock = 1;
+  Check(Text(Message::HoldToScan, shown, scan) == L"Hold &image=SI,0.70,0.68,DEAE0001; to scan a target.",
+        "a button that shows its name needs no word");
+  shown.labels = 2;
+  shown.lock = 3;
+  shown.shoot = 7;
+  Check(Text(Message::ReturnToCombat, shown, scan) == L"Press the left touchpad to return to the Combat Visor.",
+        "no picture, just the name");
+
   s.custom_lock = 0;
   Check(Text(Message::HoldToScan, ControlsFor(s), scan).empty(), "no lock, no words");
   return 0;

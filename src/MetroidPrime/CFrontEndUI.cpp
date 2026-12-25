@@ -37,6 +37,7 @@
 
 #include "port_apclient.h"
 #include "vr/openxr_integration.h"
+#include "vr/vr_pad.h"
 #include "vr/vr_resume_prompt.h"
 #include "port_debug.h"
 #include "port_pointer.h"
@@ -95,13 +96,18 @@ bool FusionLinked() {
 // Port: "Exit Game" on the main menu (PortDebug::MenuExit; Prime 2's issue #80). The Select
 // legend draws it as its companion (CGuiTextPane::PortSetCompanion) a line below it, under
 // the left column, with the Z prompt in place of Select's A; holding Z, or a finger or mouse
-// button on it, fills its letters orange, then quits. SNewFileSelectFrame's size is fixed, so
+// button on it, fills its letters orange, then quits. With the headset's controllers it is B, held,
+// and the words say so (vr_exit_hold.h). SNewFileSelectFrame's size is fixed, so
 // the state lives here (there is one file select at a time).
 namespace ExitLegend {
 CGuiTextSupport* sText = nullptr;
 PortPointerMath::Rect sHit;
 float sHeld = 0.f;
 int sFilled = -1;
+std::wstring sVrTag; // the headset controllers' button in place of Z's prompt
+const wchar_t* Label() {
+  return PortText::Get(PortVr::VrPadOwnsPort0() ? PortText::kHoldToExit : PortText::kExitGame);
+}
 // The label's letters (not its spaces), which fill one by one.
 int Letters(const wchar_t* label) {
   int letters = 0;
@@ -118,14 +124,21 @@ rstl::wstring Text(int filled) {
   const wchar_t* select = gpStringTable->GetString(0x55);
   const wchar_t* tag = wcsstr(select, L"&image=");
   const wchar_t* end = tag != nullptr ? wcschr(tag, L';') : nullptr;
-  if (end != nullptr && end - tag >= 7 + 8) {
-    text.append(select, end - 8 - select);
+  if (!sVrTag.empty()) {
+    if (tag != nullptr) {
+      text.append(select, tag - select);
+    }
+    text.append(sVrTag.c_str(), -1);
   } else {
-    text.append(L"&image=SI,0.6875,0.6875,", -1);
+    if (end != nullptr && end - tag >= 7 + 8) {
+      text.append(select, end - 8 - select);
+    } else {
+      text.append(L"&image=SI,0.6875,0.6875,", -1);
+    }
+    text.append(CStringExtras::ConvertToUNICODE(rstl::string(CBasics::Stringize("%8.8X;", kZPrompt))));
   }
-  text.append(CStringExtras::ConvertToUNICODE(rstl::string(CBasics::Stringize("%8.8X;", kZPrompt))));
   text.append(L" ", -1); // Z's pill is wider than its advance
-  const wchar_t* label = PortText::Get(PortText::kExitGame);
+  const wchar_t* label = Label();
   int split = 0;
   for (int letters = 0; label[split] != L'\0' && letters < filled; ++split) {
     letters += label[split] != L' ' ? 1 : 0;
@@ -161,6 +174,7 @@ void Hide(CGuiTextPane* select) {
   }
   sHit = PortPointerMath::Rect();
   sHeld = 0.f;
+  PortVr::VrSetExitLegend(false);
 }
 
 void Release(CGuiTextPane* select) {
@@ -186,13 +200,19 @@ void Update(CGuiTextPane* select, CGuiTextPane* column, bool show, const CFinalI
     sText->SetWordWrap(false);
     sFilled = -1;
   }
+  PortVr::VrSetExitLegend(true);
+  std::wstring vrTag = PortVr::VrBackTag();
+  if (vrTag != sVrTag) {
+    sVrTag = std::move(vrTag);
+    sFilled = -1;
+  }
   // Start with Z is the F1 overlay's Back+Start chord.
   if ((input.DZ() && !input.DStart()) || PointerHolds()) {
     sHeld += input.Time();
   } else {
     sHeld = 0.f;
   }
-  const int letters = Letters(PortText::Get(PortText::kExitGame));
+  const int letters = Letters(Label());
   int filled = static_cast< int >(sHeld / PortDebug::kMenuExitHoldSeconds * letters);
   filled = rstl::max_val(0, rstl::min_val(letters, filled));
   if (filled != sFilled) {

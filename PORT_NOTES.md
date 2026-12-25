@@ -1,3 +1,76 @@
+## 2026-12-25: the Quest controllers' buttons in the prompts
+
+Asked for by the player: button prompts that look like the Quest controllers' buttons. While the VR
+controllers have the pad, every prompt the game shows as a GameCube button is now one of theirs:
+a black round button with a thin white letter, the menu button, the triggers, the grips (squeeze
+marks beside the letter) and the thumbsticks with their directions and clicks. In the menus, the
+map, the pause screen, the log book, the message and scan boxes, the skip prompt and the title menu,
+and inside the messages: "Press (X) to turn into the Morph Ball" shows the button.
+
+- `tools/quest_icons.py` draws them, with no font and none of Meta's artwork.
+  `tools/make_prompt_glyphs.py` writes them as `textures/bindings/quest_*.dds`.
+- `platform/include/vr/vr_prompt_icons.h`: which picture a control has. The PSVR2's names in a
+  custom layout take the PlayStation set, the Steam Frame's D-pad the Steam Deck's. A control
+  without a letter of its own (the Vive wands' buttons, the Index's left A and B) keeps its words.
+- `vr_hint_text.h`, `MenuControl`: which control does what a menu's GameCube button does. It is the
+  player's own layout, so with a custom one the prompts follow.
+- A picture in a message is a texture id of the port's own (`DEAE0xxx`, on no disc): `CTextParser`
+  makes a clear texture for it, and `PortPrompts` puts the icon on.
+
+"Button glyphs" set to one set by hand still wins, and Original Experience shows the game's art.
+
+The title menu's "Exit Game" is a held Z, which no VR control pressed there. B does now, held for
+the same 1.5 s, and the line reads "(B) Hold to Exit" (`platform/include/vr/vr_exit_hold.h`; a
+custom layout's own way back). A tap of B is still B. The right stick's click, tried first, was cut
+at the edges and nothing said it had to be held.
+
+The row under the pause screens is straight in VR (`PortStraightenButtons`, `CPauseScreen.cpp`). The
+game bends it with the panel and draws START bigger than A and B, all three hanging below their
+line, which three round buttons alike made plain to see. They now have one size, each in the middle
+of its bracket, over its name.
+
+A trigger or a grip in a message is named with its picture after the name: "Press and hold the left
+trigger (L) to lock on. Release (L) to stop." The second time, and where the game gave no verb, the
+picture stands alone: "Use the Beam (R) to open doors." The first version had the names in words
+only, which the player missed at the frigate's first door. The sticks stay in words.
+
+Checked in the stand-in headset: the HUD's hints, two message boxes, the map, the three pause
+screens, the skip prompt, the frigate's tutorial, the title menu, and B there tapped and held.
+`ctest -L port`: the four known failures. Tests: `port_vr_prompt_icons_tests`,
+`port_vr_hint_text_tests`, `port_vr_exit_hold_tests`. Confirmed by the player in the headset
+(2026-12-25).
+
+## 2026-12-25: hints, item boxes and descriptions in the VR controls' words
+
+The game's messages show the GameCube pad's buttons as pictures. While the VR controllers have the
+pad they now name what does the same in the headset, with the player's own settings: either hand,
+JUMP, the near-head gesture or the quick panel, the dodge flick, a custom layout, Vive or Index
+controls. "Tap A or push the right stick up to jump.", "Hold B and point the cannon left to switch
+to the Plasma Beam.", "Press the right grip (R) to fire." The frigate's hints, the item boxes, two
+scans, the frozen message and the inventory's descriptions: 77 strings.
+
+- `platform/include/vr/vr_control_names.h`: what a control is called and which one does what, from
+  the settings. The scan tutorial's five messages use it too.
+- `platform/include/vr/vr_hint_text.h`: puts the names in the place of the pictures, with the words
+  around them made to fit ("press", "push", "hold ... and point"). A few messages have no matching
+  control and get words of the port's own: jump, aiming high, the dash, the map.
+- `platform/include/vr/vr_hint_table.h`: the strings, by table and place. The port holds no text of
+  the game's. `CStringTable::GetString` asks for them (`PortVr::VrHintText`), so every screen that
+  shows one follows, and the log says each new wording ("[vr] hint").
+
+English only: a text in another language keeps its words and gets pictures of the headset's buttons
+(the entry above). The flat game and Original Experience keep the game's.
+
+A visor picked without the D-pad now counts as its button (`PortVisorPicked`) from the moment it
+shows, not from the start of the change: letting go of a quick scan ends the scan and starts the
+change in one update, before the relay that ends a tutorial after a scan has run.
+
+Checked over every listed string of the USA disc in seven layouts, and in the stand-in headset: the
+frigate's hints, the longest item boxes (four lines fit), the Scan Visor's page of the inventory,
+the scan tutorial, left-handed, and the flat game with its own text. `ctest -L port`: the four
+known failures. Tests: `port_vr_hint_text_tests`, `port_vr_scan_tutorial_tests`. Confirmed by the
+player in the headset (2026-12-25).
+
 ## 2026-12-25: the frigate's scan tutorial in the VR controls' words
 
 The five messages that name the pad's D-pad, L or A now say what the headset's controllers do

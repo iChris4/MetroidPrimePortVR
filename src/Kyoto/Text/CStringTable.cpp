@@ -14,6 +14,7 @@
 #include "port_disc.h"
 #include "port_hints.h"
 #include "port_pal_languages.h"
+#include "vr/vr_pad.h"
 
 #include <Kyoto/CResFactory.hpp>
 #include <rstl/auto_ptr.hpp>
@@ -103,6 +104,7 @@ CStringTable::CStringTable(CInputStream& in) : x0_stringCount(0), x4_data(NULL) 
       native = i;
     }
   }
+  mPortNativeEnglish = langCount > 0 && langOffsets[native].first == mCurrentLanguage;
   std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
     return langOffsets[a].second < langOffsets[b].second;
   });
@@ -206,7 +208,13 @@ const wchar_t* CStringTable::GetString(int idx) const {
   }
 #endif
 #ifdef TARGET_PC
-  return PortStrings()[idx].data();
+  const rstl::vector< rstl::vector< wchar_t > >& strings = PortStrings();
+  const wchar_t* text = strings[idx].data();
+  // PortVr: a hint that shows GameCube buttons shows the headset's controls while they play.
+  if (mPortHintTable != 0) {
+    text = PortVr::VrHintText(mPortHintTable, idx, text, mPortNativeEnglish && &strings == &mNativeStrings);
+  }
+  return text;
 #elif TARGET_LITTLE_ENDIAN || WCHAR_MAX > 0xffff
   return mNativeStrings[idx].data();
 #else
@@ -247,6 +255,10 @@ void CStringTable::PortSetCount(int count) {
     mNativeStrings.push_back(rstl::vector< wchar_t >(1, L'\0'));
   }
   x0_stringCount = count;
+}
+
+void CStringTable::PortSetHintTable(uint strgId) {
+  mPortHintTable = PortVr::VrHasHints(strgId) ? strgId : 0;
 }
 
 void CStringTable::PortWatch(uint strgId) {
@@ -470,6 +482,7 @@ const CFactoryFnReturn FStringTableFactory(const SObjectTag& tag, CInputStream& 
       table->PortAddLanguages(*pal);
     }
   }
+  table->PortSetHintTable(id);
   // The Artifact Temple totems say where a randomized seed put each artifact,
   // and a randomized pickup's scan what it holds.
   if (PortHints::IsWatched(id)) {

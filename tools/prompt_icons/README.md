@@ -22,6 +22,9 @@ the back grips (SDL's paddles). The pack has no per-direction stick art, so
 (lifted out of `xbox_stick_l_left.png`, rotated per direction, recoloured to the Deck art's
 grey face and dark rim) over its rim on that side.
 
+The VR headset's controllers (`quest_*`) have no files here: `tools/quest_icons.py` draws their
+buttons, sticks, triggers and grips, letters included, for `tools/make_prompt_glyphs.py`.
+
 The device icons label the A, B, X, Y, Start, L, R and Z prompts, and the
 stick, C-stick and D-pad prompts (whole and per direction), for each
 controller family. The Switch set is positional, like SDL3's button names: the

@@ -40,6 +40,10 @@ class CStringTable {
   uint mPortWatchedId = 0;
   std::u16string mPortWatchedText;
   void PortRefreshWatched();
+  // This table's id when it has hints for the VR controllers' words (PortVr::VrHintText), else 0,
+  // and whether mNativeStrings are English.
+  uint mPortHintTable = 0;
+  bool mPortNativeEnglish = false;
 #endif
 
 public:
@@ -52,6 +56,8 @@ public:
   void PortSetCount(int count);
   // Makes this table the watched STRG strgId (see mPortWatchedId).
   void PortWatch(uint strgId);
+  // Tells the table its id, for its hints' VR words (see mPortHintTable).
+  void PortSetHintTable(uint strgId);
   // Rebuilds the table so string i is old string from[i] in every language;
   // a negative entry -(k + 1) takes string k of `extra` (same language).
   void PortRemap(const std::vector< int >& from, const CStringTable* extra);

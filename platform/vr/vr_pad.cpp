@@ -4,14 +4,18 @@
 #include "port_console.h"
 #include "port_debug.h"
 #include "port_log.h"
+#include "port_prompts.h"
 
 #include "vr/openxr_controller_snapshot.h"
 #include "vr/openxr_integration.h"
 #include "vr/openxr_screen_math.h"
 #include "vr/vr_ball_jump.h"
 #include "vr/vr_beam_wheel.h"
+#include "vr/vr_control_names.h"
 #include "vr/vr_directional_move.h"
 #include "vr/vr_dodge_flick.h"
+#include "vr/vr_exit_hold.h"
+#include "vr/vr_hint_table.h"
 #include "vr/vr_quick_scan.h"
 #include "vr/vr_rumble.h"
 #include "vr/vr_scan_text.h"
@@ -43,6 +47,9 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <string>
+#include <unordered_set>
+#include <utility>
 
 namespace PortVr {
 namespace {
@@ -114,6 +121,8 @@ double g_dodge_until = 0.0;
 QuickScan::Tracker g_quick_scan;
 QuickScan::Output g_quick_scan_out;
 ScanText::Tracker g_scan_text;
+ExitHold::Tracker g_exit_hold;
+bool g_exit_legend = false; // VrSetExitLegend
 JumpControl::ButtonGate g_jump_gate;
 double g_scan_text_at = -1.0e9; // when a finished scan's text was last up
 
@@ -244,6 +253,48 @@ void UpdateWeaponWheel(const OpenXRControllerState& weapon, bool modifier, bool 
     }
     wheel.selected = BeamWheel::Pick(aim[0] - wheel.zero_x, aim[1] - wheel.zero_y);
 }
+
+// The controls' names for the player's layout and controllers.
+ControlNames::Controls NamedControls() {
+    const PortVrSettings settings = GetVrSettings();
+    const OpenXRInputSnapshot snapshot = OpenXRGetInputSnapshot();
+    ControlNames::Controls controls = ControlNames::ControlsFor(
+        settings, ControlNames::LabelFamily(snapshot.interaction_profiles[settings.use_right_hand ? 1 : 0]));
+    controls.pictures = PortPrompts::HasIcons();
+    controls.exit = PortDebug::StateManager() == nullptr && g_exit_legend;
+    return controls;
+}
+
+HintText::Picture HintPicture(const PortPrompts::PromptPicture& shown) {
+    HintText::Picture picture;
+    switch (shown.shape) {
+    case PortPrompts::PromptShape::Stick: picture.button = HintText::Button::Stick; break;
+    case PortPrompts::PromptShape::CStick: picture.button = HintText::Button::CStick; break;
+    case PortPrompts::PromptShape::DPad: picture.button = HintText::Button::DPad; break;
+    case PortPrompts::PromptShape::None: return picture;
+    case PortPrompts::PromptShape::Button:
+        picture.button = shown.button == PAD_BUTTON_A       ? HintText::Button::A
+                         : shown.button == PAD_BUTTON_B     ? HintText::Button::B
+                         : shown.button == PAD_BUTTON_X     ? HintText::Button::X
+                         : shown.button == PAD_BUTTON_Y     ? HintText::Button::Y
+                         : shown.button == PAD_TRIGGER_Z    ? HintText::Button::Z
+                         : shown.button == PAD_TRIGGER_L    ? HintText::Button::L
+                         : shown.button == PAD_TRIGGER_R    ? HintText::Button::R
+                         : shown.button == PAD_BUTTON_START ? HintText::Button::Start
+                                                            : HintText::Button::None;
+        return picture;
+    }
+    switch (shown.way) {
+    case PortPrompts::PromptWay::Up: picture.toward = ControlNames::Toward::Up; break;
+    case PortPrompts::PromptWay::Right: picture.toward = ControlNames::Toward::Right; break;
+    case PortPrompts::PromptWay::Down: picture.toward = ControlNames::Toward::Down; break;
+    case PortPrompts::PromptWay::Left: picture.toward = ControlNames::Toward::Left; break;
+    case PortPrompts::PromptWay::None: break;
+    }
+    return picture;
+}
+
+HintText::Picture HintPicture(uint32_t texture) { return HintPicture(PortPrompts::PictureForAsset(texture)); }
 
 // Classic: menus, the map, cutscenes, the morph ball. The plain GameCube
 // layout on the two controllers.
@@ -747,10 +798,21 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     pad.err = PAD_ERR_NONE;
     float turnSpeedScale = 1.0f;
     if (gameplay) {
+        g_exit_hold.Reset();
         turnSpeedScale = ApplyGameplay(left, right, weapon_hand, orbit, grapple, grips_ready, settings,
                                        snapshot.interaction_profiles, pad);
     } else {
         ApplyClassic(left, right, weapon_hand, morph_ball, settings, snapshot.interaction_profiles, pad);
+        const bool exit_legend = mgr == nullptr && g_exit_legend;
+        const ExitHold::Output exit =
+            g_exit_hold.Update(exit_legend, (pad.button & PAD_BUTTON_B) != 0, NowSeconds());
+        if (exit.back) {
+            pad.button |= PAD_BUTTON_B;
+        } else {
+            pad.button &= ~PAD_BUTTON_B;
+            pad.analogB = 0;
+        }
+        if (exit.exit) pad.button |= PAD_TRIGGER_Z;
     }
     if (gameplay && text.held_back && settings.custom_layout_enabled) {
         // The controls Confirm shares its button with, while the text has the press.
@@ -853,7 +915,7 @@ bool VrScanTutorialText(const CStateManager& mgr, uint32_t stringTable, const wc
     now.scanned = NowSeconds() - g_scan_text_at < ScanTutorial::kScannedSeconds;
     const bool pointless = ScanTutorial::Pointless(message, now);
     if (!pointless) {
-        const std::wstring words = ScanTutorial::Text(message, ScanTutorial::ControlsFor(GetVrSettings()), now);
+        const std::wstring words = ScanTutorial::Text(message, NamedControls(), now);
         if (words.empty()) {
             return false;
         }
@@ -862,6 +924,53 @@ bool VrScanTutorialText(const CStateManager& mgr, uint32_t stringTable, const wc
     const std::string line(out.begin(), out.end()); // plain English
     PortLog::Write("[vr] tutorial message %08X: %s\n", stringTable, pointless ? "left out" : line.c_str());
     return true;
+}
+
+bool VrHasHints(uint32_t stringTable) noexcept { return HintText::HasEntries(stringTable); }
+
+bool VrWordsHints() noexcept { return VrPadOwnsPort0() && !PortDebug::OriginalExperience(); }
+
+void VrSetExitLegend(bool shown) noexcept { g_exit_legend = shown; }
+
+std::wstring VrBackTag() {
+    if (!VrPadOwnsPort0() || !PortPrompts::HasIcons()) return {};
+    const ControlNames::Controls controls = NamedControls();
+    if (!ControlNames::OnController(controls.back, controls.labels) ||
+        PromptIcons::IconOf(controls.back, controls.labels).empty()) {
+        return {};
+    }
+    return PromptIcons::TextTag(controls.back, controls.labels);
+}
+
+std::string VrPromptIcon(const PortPrompts::PromptPicture& shown) {
+    const ControlNames::Controls controls = NamedControls();
+    const int control = HintText::MenuControl(HintPicture(shown), controls);
+    return ControlNames::OnController(control, controls.labels) ? PromptIcons::IconOf(control, controls.labels)
+                                                                : std::string();
+}
+
+const wchar_t* VrHintText(uint32_t stringTable, int index, const wchar_t* text, bool english) {
+    const HintText::Entry* const entry = HintText::Find(stringTable, index);
+    if (entry == nullptr || text == nullptr || !VrWordsHints()) {
+        return text;
+    }
+    std::wstring words = HintText::Rewrite(text, entry->about, NamedControls(), HintPicture, english);
+    if (words.empty()) {
+        return text;
+    }
+    // A set's elements stay in place. It holds each message once for every way to say it.
+    static std::mutex mutex;
+    static std::unordered_set<std::wstring> said;
+    std::lock_guard lock(mutex);
+    const auto [found, fresh] = said.insert(std::move(words));
+    if (fresh) {
+        std::string line;
+        for (const wchar_t c : found->substr(0, 160)) {
+            line += c >= L' ' && c < 0x7f ? static_cast<char>(c) : ' ';
+        }
+        PortLog::Write("[vr] hint %08X[%d]: %s\n", stringTable, index, line.c_str());
+    }
+    return found->c_str();
 }
 
 void VrRequestDodgeFlick() noexcept { g_dodge_until = NowSeconds() + DodgeFlick::kRequestSeconds; }
