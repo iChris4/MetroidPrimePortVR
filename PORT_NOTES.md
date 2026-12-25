@@ -1,3 +1,29 @@
+## 2026-12-24: JUMP: the right stick, the A button or both
+
+Asked for by the player: a choice of what jumps on foot, the right stick pushed up, the A button,
+or either of them. There was only the VR menu's A BUTTON JUMP, which took the stick's jump away,
+and neither launcher showed it.
+
+It is now JUMP in the VR menu's CONTROL tab: RIGHT STICK UP, A BUTTON or BOTH, which is the default
+since the player tried it. "Jump" is in the PC and Quest launchers above "Morph Ball jump", and in
+the F1 window's VR tab. With the cannon in the left hand the button is X, and the stick is the one
+that looks. A custom controller layout uses its own two jump controls, as before
+(`platform/include/vr/vr_jump_control.h`).
+
+The setting keeps the switch's name in the file, `vr_combat_jump_use_primary_button`, and its 0
+and 1; "both" is new. Older files and an imported PrimedGun.ini keep their meaning, so a player who
+has settings from before keeps the stick alone until JUMP is changed.
+
+The A button also closes the message boxes. Held on past that it made her jump as play went on; it
+now has to be let go first (`JumpControl::ButtonGate`).
+
+Checked on the PC in a stand-in headset (Tallon Overworld, room B9ABCD56): in each of the three
+settings the stick and the button were pressed in turn, and she jumped with the ones the setting
+names and no other. The VR menu shows the row, X BUTTON with the cannon in the left hand. Tests:
+`port_vr_jump_control_tests`, and the launcher's and the menu's. `ctest -L port`: the four known
+failures (VR menu, launcher, arm IK, settings index). Confirmed by the player in the headset
+(2026-12-25), before the default and the held button changed.
+
 ## 2026-12-24: The near-head gesture's switch in the Quest launcher
 
 The Quest launcher had the near-head visor gesture's sliders but no switch for it, so it could only

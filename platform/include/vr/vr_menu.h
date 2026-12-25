@@ -203,7 +203,7 @@ inline constexpr uint32_t kCalibrationHelmetSizeIndex = 36;
 inline constexpr uint32_t kCalibrationAddedItems = 2;
 inline constexpr uint32_t kControlFirstPageItems = 8;
 inline constexpr uint32_t kControlTotalItems = 16;
-// PrimedGun: MORPH BALL JUMP and LOCK-ON DODGE FLICK, shown after A BUTTON JUMP on the first page,
+// PrimedGun: MORPH BALL JUMP and LOCK-ON DODGE FLICK, shown after JUMP on the first page,
 // numbered after PrimedGun's sixteen.
 inline constexpr uint32_t kControlBallJumpShownAt = 6;
 inline constexpr uint32_t kControlBallJumpIndex = 16;
@@ -1296,7 +1296,8 @@ inline std::vector<Row> BuildRows(const State& s, const PortVrSettings& v, const
             rows.push_back({"RUMBLE TARGET", RumbleHandText(v.rumble_hand)});
             rows.push_back({"RUMBLE INTENSITY", FloatText(v.rumble_intensity, 2)});
             rows.push_back({"GRIP INPUT", OnOff(v.grip_inputs_enabled)});
-            rows.push_back({"A BUTTON JUMP", OnOff(v.combat_jump_use_primary_button)});
+            rows.push_back({"JUMP", JumpControl::MenuText(v.jump_control, !v.directional_movement_use_right_stick,
+                                                          v.use_right_hand)});
             rows.push_back({"MORPH BALL JUMP", BallJump::MenuText(v.ball_jump)});
             rows.push_back({"LOCK-ON DODGE FLICK", OnOff(v.dodge_flick)});
             rows.push_back({"LONGER HELD PRESS FOR VR MENU", OnOff(v.vr_menu_hold_left_stick)});
@@ -1392,9 +1393,10 @@ inline std::array<std::string,16> LayoutLines(const PortVrSettings& v) {
     const auto mapped = [&](int configured,int standard) { return input(custom ? configured : standard); };
     const bool moveRight = custom ? v.custom_move_hand == 1 : v.directional_movement_use_right_stick;
     const bool lookRight = custom ? v.custom_look_hand == 1 : !v.directional_movement_use_right_stick;
-    std::string jump = custom ? input(v.custom_jump) : input((lookRight ? 16 : 0)+8);
+    const int stickUp = (lookRight ? 16 : 0)+8;
+    std::string jump = input(custom ? v.custom_jump : JumpControl::UsesStick(v.jump_control) ? stickUp : weapon+1);
     if (custom && v.custom_jump_extra) jump += "/" + input(v.custom_jump_extra);
-    if (!custom && v.combat_jump_use_primary_button) jump += "/" + input(weapon+1);
+    if (!custom && v.jump_control == JumpControl::Mode::Both) jump += "/" + input(weapon+1);
     std::string menu = mapped(v.custom_menu,5);
     if (custom ? v.custom_menu_long_press : v.vr_menu_hold_left_stick)
         menu += Format(" HOLD %.2fS",custom ? v.custom_menu_hold_seconds : float(kLongPressSeconds));
@@ -1731,7 +1733,7 @@ inline void ResetController(PortVrSettings& v) {
     v.grip_inputs_use_trackpad = false;
     v.trackpad_press_threshold = 0.5f;
     v.index_grip_press_threshold = 0.5f;
-    v.combat_jump_use_primary_button = false;
+    v.jump_control = PortVrSettings{}.jump_control;
     v.ball_jump = PortVrSettings{}.ball_jump;
     v.dodge_flick = PortVrSettings{}.dodge_flick;
     v.vr_menu_hold_left_stick = false;
@@ -1785,7 +1787,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.grip_inputs_use_trackpad = d.grip_inputs_use_trackpad;
     v.trackpad_press_threshold = d.trackpad_press_threshold;
     v.index_grip_press_threshold = d.index_grip_press_threshold;
-    v.combat_jump_use_primary_button = d.combat_jump_use_primary_button;
+    v.jump_control = d.jump_control;
     v.ball_jump = d.ball_jump;
     v.dodge_flick = d.dodge_flick;
     v.gun_targeting_enabled = d.gun_targeting_enabled;
@@ -2211,7 +2213,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             v.grip_inputs_enabled = !v.grip_inputs_enabled;
             break;
         case 5:
-            v.combat_jump_use_primary_button = !v.combat_jump_use_primary_button;
+            v.jump_control = JumpControl::Next(v.jump_control);
             break;
         case kControlBallJumpIndex: // NONE -> FLICK -> JUMP BUTTON -> BOTH
             v.ball_jump = BallJump::Next(v.ball_jump);

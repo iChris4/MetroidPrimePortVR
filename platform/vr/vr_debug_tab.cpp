@@ -316,7 +316,11 @@ void DrawVrDebugTab() {
                      "the off hand, everything else both. PrimedGun controller mode only.");
   changed |= ImGui::SliderFloat("Rumble intensity", &s.rumble_intensity, 0.f, 1.f, "%.2f");
   changed |= ImGui::Checkbox("Grip inputs", &s.grip_inputs_enabled);
-  changed |= ImGui::Checkbox("Jump with the primary button", &s.combat_jump_use_primary_button);
+  int jumpControl = static_cast< int >(s.jump_control);
+  if (ImGui::Combo("Jump", &jumpControl, "Look stick up\0A button (X left-handed)\0Both\0")) {
+    s.jump_control = static_cast< JumpControl::Mode >(jumpControl);
+    changed = true;
+  }
   int ballJump = static_cast< int >(s.ball_jump);
   if (ImGui::Combo("Morph Ball jump", &ballJump, "None\0Flick\0Jump button\0Both\0")) {
     s.ball_jump = static_cast< BallJump::Mode >(ballJump);

@@ -15,6 +15,7 @@
 #include <string>
 
 #include "vr/vr_ball_jump.h"
+#include "vr/vr_jump_control.h"
 
 namespace PortVr {
 
@@ -158,7 +159,9 @@ struct PortVrSettings {
     bool grip_inputs_use_trackpad = false;
     float trackpad_press_threshold = 0.5f;
     float index_grip_press_threshold = 0.5f;
-    bool combat_jump_use_primary_button = false;
+    // PrimedGun: what jumps on foot (vr/vr_jump_control.h): the VR menu's JUMP. In the settings file
+    // it is still the switch it was, vr_combat_jump_use_primary_button.
+    JumpControl::Mode jump_control = JumpControl::Mode::Both;
     // PrimedGun: the Morph Ball's jump on the controllers (vr/vr_ball_jump.h), the VR menu's
     // MORPH BALL JUMP. While the controllers have the pad it also replaces the Spring Ball setting.
     BallJump::Mode ball_jump = BallJump::Mode::Flick;

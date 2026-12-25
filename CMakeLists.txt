@@ -1050,6 +1050,7 @@ if(MP_BUILD_TESTS)
     mp_port_test(port_vr_visor_dpad_tests SOURCES tests/port_vr_visor_dpad.cpp
         INCLUDES platform/include extern/aurora/include extern/aurora/lib)
     mp_port_test(port_vr_ball_jump_tests SOURCES tests/port_vr_ball_jump.cpp INCLUDES platform/include)
+    mp_port_test(port_vr_jump_control_tests SOURCES tests/port_vr_jump_control.cpp INCLUDES platform/include)
     mp_port_test(port_vr_dodge_flick_tests SOURCES tests/port_vr_dodge_flick.cpp INCLUDES platform/include)
     mp_port_test(port_vr_quick_scan_tests SOURCES tests/port_vr_quick_scan.cpp INCLUDES platform/include)
     mp_port_test(port_vr_scan_text_tests SOURCES tests/port_vr_scan_text.cpp INCLUDES platform/include)

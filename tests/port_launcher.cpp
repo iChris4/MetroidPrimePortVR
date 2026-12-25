@@ -219,7 +219,7 @@ void TestDefaultsMatchGame() {
       {"vr_use_right_hand", FormatBool(s.use_right_hand)},
       {"vr_vr_menu_hold_left_stick", FormatBool(s.vr_menu_hold_left_stick)},
       {"vr_vr_menu_requires_head_zone", FormatBool(s.vr_menu_requires_head_zone)},
-      {"vr_combat_jump_use_primary_button", FormatBool(s.combat_jump_use_primary_button)},
+      {"vr_combat_jump_use_primary_button", PortVr::JumpControl::SettingName(s.jump_control)},
       {"vr_ball_jump", PortVr::BallJump::SettingName(s.ball_jump)},
       {"vr_dodge_flick", FormatBool(s.dodge_flick)},
       {"vr_joycon_hand_tracking", FormatBool(s.joycon_hand_tracking)},
@@ -389,6 +389,26 @@ void TestBallJumpChoices() {
     Mode parsed = Mode::Flick;
     Check(PortVr::BallJump::Parse(name, parsed) && name == PortVr::BallJump::SettingName(parsed),
           "every launcher Morph Ball jump name is one the game reads back unchanged");
+  }
+}
+
+// JUMP's too (vr/vr_jump_control.h), and what it was as a switch still reads.
+void TestJumpChoices() {
+  const KeyInfo* info = FindKey("vr_combat_jump_use_primary_button");
+  Check(info != nullptr && info->kind == KeyKind::Choice, "the jump control is a launcher choice");
+  if (info == nullptr) {
+    return;
+  }
+  using PortVr::JumpControl::Mode;
+  for (const Mode mode : {Mode::Stick, Mode::Button, Mode::Both}) {
+    const std::string name = PortVr::JumpControl::SettingName(mode);
+    Check(Canonical(*info, name) == name, "the launcher offers every jump control");
+  }
+  for (const char* word : {"True", "False", "on", "off", "1", "0", "both"}) {
+    Mode game = Mode::Stick;
+    Check(PortVr::JumpControl::Parse(word, game) &&
+              Canonical(*info, word) == PortVr::JumpControl::SettingName(game),
+          "the launcher and the game read the jump control alike");
   }
 }
 
@@ -574,6 +594,7 @@ void TestImport(const fs::path& root) {
                                    "use_right_hand = False\r\n"
                                    "rumble_hand_mode = 0\r\n"
                                    "primedgun_grip_inputs_use_trackpad = True\r\n"
+                                   "combat_jump_use_primary_button = True\r\n"
                                    "vr_menu_floating = True\r\n"
                                    "vr_overlays_enabled = False\r\n"
                                    "metroid_hud_distance = 0.9\r\n"
@@ -600,9 +621,10 @@ void TestImport(const fs::path& root) {
   Check(value("vr_grip_inputs_use_trackpad") == "1", "the grip keys lose the primedgun_ prefix");
   Check(value("vr_vr_menu_floating") == "1" && value("vr_vr_overlays_enabled") == "0",
         "the VR-menu keys keep their own vr_ prefix");
+  Check(value("vr_combat_jump_use_primary_button") == "1", "the A button jump comes across");
   Check(value("vr_metroid_hud_distance") == "0.9", "floats come across");
   Check(value("vr_cannon_texture_slot") == "2", "the cannon slot comes across");
-  Check(values.size() == 7, "settings the port has no key for are left out");
+  Check(values.size() == 8, "settings the port has no key for are left out");
 
   // An old portable install: x64 beside the launcher's parent.
   const fs::path old = root / "PrimedGun 1.2" / "x64" / "User";
@@ -749,6 +771,7 @@ int main(int argc, char** argv) {
   TestDefaultsMatchGame();
   TestGraphicsBackendChoices();
   TestBallJumpChoices();
+  TestJumpChoices();
   TestRangesInsideGameClamps();
   TestDiscProbe(root);
   TestImport(root / "import");

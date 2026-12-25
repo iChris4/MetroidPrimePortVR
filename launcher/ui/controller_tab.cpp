@@ -33,6 +33,17 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
             "vr_beam_wheel_hud_highlight",
             QObject::tr("While the beam selector is held, the beam the cannon points at has its "
                         "box on the HUD lit."));
+  ctx.Combo(layout, QObject::tr("Jump"), "vr_combat_jump_use_primary_button",
+            {{QObject::tr("Right stick up"), QStringLiteral("0")},
+             {QObject::tr("A button"), QStringLiteral("1")},
+             {QObject::tr("Both (default)"), QStringLiteral("both")}});
+  auto* jumpNote =
+      new QLabel(QObject::tr("On foot: the right stick pushed up, the A button, or either of them. With "
+                             "the cannon in the left hand the button is X. A custom controller layout "
+                             "uses its own jump controls instead."));
+  jumpNote->setWordWrap(true);
+  jumpNote->setObjectName(QStringLiteral("PrimedGunMuted"));
+  layout->addWidget(jumpNote);
   ctx.Combo(layout, QObject::tr("Morph Ball jump"), "vr_ball_jump",
             {{QObject::tr("None"), QStringLiteral("none")},
              {QObject::tr("Flick (default)"), QStringLiteral("flick")},

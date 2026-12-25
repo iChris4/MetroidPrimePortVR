@@ -99,6 +99,17 @@ object PrimedGunTabs {
         )
         add(
             choice(
+                context, R.string.primedgun_jump, "vr_combat_jump_use_primary_button",
+                listOf(
+                    R.string.primedgun_jump_stick to "0",
+                    R.string.primedgun_jump_button to "1",
+                    R.string.primedgun_jump_both to "both",
+                ),
+                R.string.primedgun_jump_note
+            )
+        )
+        add(
+            choice(
                 context, R.string.primedgun_ball_jump, "vr_ball_jump",
                 listOf(
                     R.string.primedgun_ball_jump_none to "none",

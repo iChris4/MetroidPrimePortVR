@@ -413,18 +413,30 @@ void TestClicks() {
               Near(helmet.visor_helmet_size, 0.80f),
           "RESET TARGETING puts the helmet back");
   }
-  // Control: MORPH BALL JUMP, shown after A BUTTON JUMP and numbered after PrimedGun's rows,
+  // Control: MORPH BALL JUMP, shown after JUMP and numbered after PrimedGun's rows,
   // cycles NONE -> FLICK -> JUMP BUTTON -> BOTH; FLICK is the default. LOCK-ON DODGE FLICK, on by
   // default, comes next.
   {
     Check(v.ball_jump == BallJump::Mode::Flick, "morph ball jump defaults to flick");
     const auto controls = BuildRows(s, v, view);
-    Check(controls.size() == 10 && controls[5].label == "A BUTTON JUMP" &&
+    Check(controls.size() == 10 && controls[5].label == "JUMP" && controls[5].value == "BOTH" &&
               controls[6].label == "MORPH BALL JUMP" && controls[6].value == "FLICK" &&
               controls[7].label == "LOCK-ON DODGE FLICK" && controls[7].value == "ON" &&
               controls[8].label == "LONGER HELD PRESS FOR VR MENU" &&
               controls[9].label == "MENU REQUIRES HAND NEAR HEAD",
           "morph ball jump and dodge flick rows");
+    // JUMP cycles the look stick, the button and both, and the Layout tab names what jumps.
+    Check(LayoutLines(v)[1] == "JUMP: R STICK UP/R PRIMARY", "the stick and the button jump by default");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 5), now, actions);
+    Check(v.jump_control == JumpControl::Mode::Stick && BuildRows(s, v, view)[5].value == "RIGHT STICK UP" &&
+              LayoutLines(v)[1] == "JUMP: R STICK UP",
+          "both -> stick");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 5), now, actions);
+    Check(v.jump_control == JumpControl::Mode::Button && BuildRows(s, v, view)[5].value == "A BUTTON" &&
+              LayoutLines(v)[1] == "JUMP: R PRIMARY",
+          "stick -> button");
+    Click(s, v, view, kLabelX, RowY(kControlTab, 5), now, actions);
+    Check(v.jump_control == JumpControl::Mode::Both, "button -> both again");
     Click(s, v, view, kLabelX, RowY(kControlTab, 6), now, actions);
     Check(v.ball_jump == BallJump::Mode::Button && BuildRows(s, v, view)[6].value == "JUMP BUTTON",
           "flick -> jump button");

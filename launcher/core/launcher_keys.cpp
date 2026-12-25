@@ -84,7 +84,8 @@ constexpr KeyInfo kKeys[] = {
     {"vr_use_right_hand", K::Bool, "1"},
     {"vr_vr_menu_hold_left_stick", K::Bool, "0"},
     {"vr_vr_menu_requires_head_zone", K::Bool, "0"},
-    {"vr_combat_jump_use_primary_button", K::Bool, "0"},
+    // Was a switch, and keeps its name and its 0 and 1 (platform/include/vr/vr_jump_control.h).
+    {"vr_combat_jump_use_primary_button", K::Choice, "both", 0, 0, 0, true, true, "0,1,both"},
     {"vr_ball_jump", K::Choice, "flick", 0, 0, 0, true, true, "none,flick,button,both"},
     {"vr_dodge_flick", K::Bool, "1"},
     {"vr_joycon_hand_tracking", K::Bool, "1"},
@@ -245,6 +246,15 @@ std::string Canonical(const KeyInfo& info, std::string_view value) {
   }
   case KeyKind::Choice: {
     const std::string name = Lower(value);
+    if (info.key == "vr_combat_jump_use_primary_button") {
+      // The words it had as a switch, as PrimedGun.ini writes them.
+      if (ParseBool(name)) {
+        return "1";
+      }
+      if (name == "false" || name == "off" || name == "no") {
+        return "0";
+      }
+    }
     return InChoices(info.choices, name) ? name : std::string(info.defaultValue);
   }
   }
