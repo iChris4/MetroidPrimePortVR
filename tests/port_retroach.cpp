@@ -83,6 +83,7 @@ int main() {
   REQUIRE(session.Sync({{437019, 0}}, 1000) == kOutcome_Ok && server.Awards() == 0);
   REQUIRE(session.FetchSet() == kOutcome_Ok && session.HasSet());
   REQUIRE(session.Set().size() == 2 && session.Set().at(437019).title == "First");
+  REQUIRE(session.Set().at(437019).points == 5 && session.Set().at(437019).badge == "u");
   REQUIRE(session.Start() == kOutcome_Ok);
   REQUIRE(session.Has(410522) && !session.Has(437019));
 
@@ -121,6 +122,16 @@ int main() {
 
   session.Forget();
   REQUIRE(session.Token().empty() && session.User().empty() && !session.Has(410522));
+
+  std::string host;
+  std::string path;
+  REQUIRE(SplitUrl("https://media.retroachievements.org/Badge/1.png", host, path));
+  REQUIRE(host == "media.retroachievements.org" && path == "/Badge/1.png");
+  REQUIRE(SplitUrl("https://retroachievements.org/dorequest.php", host, path));
+  REQUIRE(!SplitUrl("http://retroachievements.org/x", host, path));
+  REQUIRE(!SplitUrl("https://evilretroachievements.org/x", host, path));
+  REQUIRE(!SplitUrl("https://retroachievements.org.example/x", host, path));
+  REQUIRE(!SplitUrl("https://retroachievements.org", host, path));
 
   std::string user;
   std::string token;

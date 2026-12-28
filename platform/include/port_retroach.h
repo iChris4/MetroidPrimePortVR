@@ -72,6 +72,8 @@ public:
   struct Names {
     std::string title;
     std::string description;
+    uint32_t points = 0;
+    std::string badge; // its picture's address
   };
   const std::map< uint32_t, Names >& Set() const { return mSet; }
 
@@ -92,6 +94,9 @@ private:
 // retroachievements.txt: "user <name>" and "token <token>".
 bool ParseLogin(const std::string& text, std::string& user, std::string& token);
 std::string FormatLogin(const std::string& user, const std::string& token);
+
+// "https://host/path" of RetroAchievements' own servers only.
+bool SplitUrl(const std::string& url, std::string& host, std::string& path);
 
 // Port glue: one background thread. Main thread calls only, none of them blocks.
 
@@ -119,5 +124,8 @@ void Logout();
 Status GetStatus();
 // The set's own name and description, once known.
 bool SetNames(uint32_t id, Session::Names& out);
+// The achievement's picture (PNG) once downloaded, else empty. Kept in retroachievements_badges
+// beside the login file.
+std::string BadgeFile(uint32_t id);
 
 } // namespace PortRetroAch

@@ -26,6 +26,7 @@
 #include "port_randomizer.h"
 #include "port_retroach.h"
 #include "port_utf8_path.h"
+#include "vr/openxr_integration.h"
 
 #include <chrono>
 #include <ctime>
@@ -72,7 +73,7 @@ const std::chrono::seconds kShownFor(8);
 Tracker sTracker;
 Watcher sWatcher;
 bool sLoaded = false;
-std::deque< std::string > sNotices; // the front one is on screen
+std::deque< Notice > sNotices; // in the headset the front one is on screen
 Clock::time_point sShownSince;
 TCachedToken< CRasterFont >* sFont = nullptr;
 CTextRenderBuffer* sBuffer = nullptr;
@@ -117,11 +118,11 @@ void Save() {
   }
 }
 
-void Notify(const std::string& text) {
+void Notify(size_t row, bool sample) {
   if (sNotices.empty()) {
     sShownSince = Clock::now();
   }
-  sNotices.push_back(text);
+  sNotices.push_back({row, sample});
 }
 
 void DropBuffer() {
@@ -174,7 +175,7 @@ bool HardMode() { return gpGameState != nullptr && gpGameState->GetHardMode(); }
 void Announce(const std::vector< size_t >& earned) {
   for (const size_t row : earned) {
     PortLog::Write("[achievements] earned %s\n", kList[row].id);
-    Notify(std::string("Achievement: ") + kList[row].name);
+    Notify(row, false);
   }
   if (!earned.empty()) {
     Save();
@@ -316,10 +317,20 @@ bool Earned(size_t row) {
   return sTracker.Earned(row);
 }
 
-void ShowSample() { Notify("Achievement: Test"); }
+void ShowSample() { Notify(0, true); }
+
+bool TakeNotice(Notice& out) {
+  if (sNotices.empty()) {
+    return false;
+  }
+  out = sNotices.front();
+  sNotices.pop_front();
+  DropBuffer();
+  return true;
+}
 
 void Draw() {
-  if (sNotices.empty() || gpSimplePool == nullptr || gpRender == nullptr ||
+  if (!PortVr::OpenXRIsRunning() || sNotices.empty() || gpSimplePool == nullptr || gpRender == nullptr ||
       gpResourceFactory == nullptr) {
     return;
   }
@@ -347,7 +358,7 @@ void Draw() {
     return;
   }
   if (sBuffer == nullptr) {
-    Build(font, sNotices.front());
+    Build(font, std::string("Achievement: ") + kList[sNotices.front().row].name);
   }
   // Bottom left; the in-game time has the bottom right.
   const float height = static_cast< float >(font.GetMonoHeight());

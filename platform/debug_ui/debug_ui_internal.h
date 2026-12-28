@@ -484,6 +484,10 @@ void DrawPhotoUI();
 void DrawResumePrompt();
 void DrawUpdateToast();
 void DrawNoteToast();
+// Bottom left, for each achievement earned.
+void DrawAchievementToast();
+// The set's picture at the cursor, dimmed until earned.
+void DrawAchievementBadge(uint32_t id, bool earned, float size);
 #if defined(PORT_TOUCH_OVERLAY)
 // touch_overlay.cpp: the SDL event filter that feeds it, and its draw
 void InstallTouchOverlay();
@@ -509,7 +513,6 @@ void DrawCutscenesSection();
 void DrawDifficultySection();
 void DrawUnlocksSection();
 void DrawSpeedrunSection();
-void DrawAchievementsSection();
 void DrawDiscordSection();
 void DrawUpdateSection();
 std::string TexturePackStatus();
@@ -546,6 +549,7 @@ void DrawLanguageSection();
 void DrawRemasteredDebug();
 void DrawSaveStatesTab();
 void DrawTrackerTab();
+void DrawAchievementsTab();
 void DrawRandomizerTab();
 void DrawGameTab();
 void DrawControlsTab();

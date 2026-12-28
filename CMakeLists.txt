@@ -351,6 +351,8 @@ set(MP_PORT_SOURCES
     platform/debug_ui/debug.cpp
     platform/debug_ui/file_dialogs.cpp
     platform/debug_ui/gallery.cpp
+    platform/debug_ui/achievement_toast.cpp
+    platform/debug_ui/achievements_tab.cpp
     platform/debug_ui/game_sections.cpp
     platform/debug_ui/input.cpp
     platform/debug_ui/mods.cpp
@@ -814,6 +816,8 @@ endif()
 mp_websocket_tls(metroid_prime_port)
 # The RetroAchievements requests (platform/port_retroach.cpp).
 target_include_directories(metroid_prime_port PRIVATE extern/rcheevos/include)
+# Its badges (platform/debug_ui/achievement_toast.cpp).
+target_link_libraries(metroid_prime_port PRIVATE PNG::PNG)
 if(ANDROID AND OpenSSL_FOUND)
     # The OpenSSL linked in is private to the game library. Exporting its
     # symbols would let them interpose on, or be interposed by, another copy in

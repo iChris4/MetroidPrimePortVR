@@ -966,7 +966,7 @@
   The logic is `PortLiveSplit::Tracker` (`platform/include/port_livesplit.h`,
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
-- Achievements (F1 > Game > Achievements, `achievements`, default off; off under Original
+- Achievements (F1 > Achievements, `achievements`, default off; off under Original
   experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice at the
   bottom left. What a loaded save holds and the items the cheats or the console's `give` add
   earn none on their own, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
@@ -976,7 +976,8 @@
   GameCube game (3154), in Casual mode only, which is what RetroAchievements allows ports. Ones
   earned offline or before logging in are sent the next time a game is played. The password is
   sent once, over TLS, and not kept; the name and a login token are, in `retroachievements.txt`
-  in the user folder, until logging out. Switched off, nothing is sent
+  in the user folder, until logging out. Switched off, nothing is sent.
+  The set's names and pictures are shown then, the pictures kept in `retroachievements_badges`
   (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks

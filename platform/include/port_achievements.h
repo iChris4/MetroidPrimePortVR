@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-// Achievements (F1 > Game > Achievements, setting `achievements`), kept on this PC in
+// Achievements (F1 > Achievements, setting `achievements`), kept on this PC in
 // achievements.txt in the user folder. Logged in to RetroAchievements, they also go to that
 // account (port_retroach.h): each is one of its GameCube set's, with names of our own here.
 //
@@ -525,7 +525,14 @@ void OnGameLoaded();
 // From the bosses' AI and CStateManager::ApplyLocalDamage (see Watcher).
 Watcher& Watch();
 bool Earned(size_t row);
-// The notice for the last one earned, in the game's font; call between BeginScene and EndScene.
+// The notices, oldest first: the overlay takes each to show it (PortDebug::DrawAchievementToast).
+struct Notice {
+  size_t row = 0;
+  bool sample = false;
+};
+bool TakeNotice(Notice& out);
+// In the headset, where the overlay isn't: the notice in the game's font. Call between BeginScene
+// and EndScene.
 void Draw();
 // Shows a sample notice (the F1 menu's Test button).
 void ShowSample();

@@ -150,7 +150,8 @@ EOutcome Session::FetchSet() {
     for (uint32_t i = 0; i < response.num_achievements; ++i) {
       const rc_api_achievement_definition_t& a = response.achievements[i];
       if (a.category == RC_ACHIEVEMENT_CATEGORY_PROMOTED) {
-        mSet[a.id] = {a.title != nullptr ? a.title : "", a.description != nullptr ? a.description : ""};
+        mSet[a.id] = {a.title != nullptr ? a.title : "", a.description != nullptr ? a.description : "",
+                      a.points, a.badge_url != nullptr ? a.badge_url : ""};
       }
     }
     mHasSet = true;
@@ -285,9 +286,25 @@ bool ParseLogin(const std::string& text, std::string& user, std::string& token) 
   return !user.empty() && !token.empty();
 }
 
+bool SplitUrl(const std::string& url, std::string& host, std::string& path) {
+  const std::string scheme = "https://";
+  if (url.compare(0, scheme.size(), scheme) != 0) {
+    return false; // never a password or a token in the clear
+  }
+  const size_t slash = url.find('/', scheme.size());
+  if (slash == std::string::npos) {
+    return false;
+  }
+  host = url.substr(scheme.size(), slash - scheme.size());
+  path = url.substr(slash);
+  const std::string own = "retroachievements.org";
+  return host == own || (host.size() > own.size() + 1 &&
+                         host.compare(host.size() - own.size() - 1, std::string::npos, "." + own) == 0);
+}
+
 std::string FormatLogin(const std::string& user, const std::string& token) {
   return "# Your RetroAchievements login: a token, not your password. Don't share this file.\n"
-         "# Log out under F1 > Game > Achievements, or delete it.\nuser " +
+         "# Log out under F1 > Achievements, or delete it.\nuser " +
          user + "\ntoken " + token + "\n";
 }
 
@@ -320,18 +337,28 @@ struct Runtime {
   // For the main thread.
   Status status;
   std::map< uint32_t, Session::Names > names;
+  std::map< uint32_t, std::string > badges;
+
+  std::set< uint32_t > badgesTried; // the worker's own
 
   Reply Post(const Request& request) {
     Reply reply;
-    const std::string scheme = "https://";
-    if (request.url.compare(0, scheme.size(), scheme) != 0) {
-      return reply; // never a password or a token in the clear
-    }
-    const size_t slash = request.url.find('/', scheme.size());
-    if (slash == std::string::npos) {
+    std::string host;
+    std::string path;
+    if (!SplitUrl(request.url, host, path)) {
       return reply;
     }
-    const std::string host = request.url.substr(scheme.size(), slash - scheme.size());
+    const std::string headers = UserAgent() + "Content-Type: " + request.contentType + "\r\n";
+    PortWs::Client client;
+    client.SetCancelFlag(&cancel);
+    if (!client.HttpPost(host, 443, path, 20000, true, headers, request.body, reply.status, reply.body, 4u << 20)) {
+      PortLog::Write("[retroachievements] no reply: %s\n", client.Error());
+      return {};
+    }
+    return reply;
+  }
+
+  static std::string UserAgent() {
 #if defined(_WIN32)
     const char* system = "Windows";
 #elif defined(__APPLE__)
@@ -341,17 +368,68 @@ struct Runtime {
 #else
     const char* system = "Linux";
 #endif
-    const std::string headers = std::string("User-Agent: PrimedGun/") + MP_PRIMEDGUN_VERSION + " (" + system +
-                                "; +https://github.com/iChris4/MetroidPrimePortVR) rcheevos/12.5.0\r\nContent-Type: " +
-                                request.contentType + "\r\n";
-    PortWs::Client client;
-    client.SetCancelFlag(&cancel);
-    if (!client.HttpPost(host, 443, request.url.substr(slash), 20000, true, headers, request.body, reply.status,
-                         reply.body, 4u << 20)) {
-      PortLog::Write("[retroachievements] no reply: %s\n", client.Error());
-      return {};
+    return std::string("User-Agent: PrimedGun/") + MP_PRIMEDGUN_VERSION + " (" + system +
+           "; +https://github.com/iChris4/MetroidPrimePortVR) rcheevos/12.5.0\r\n";
+  }
+
+  // Downloads a few of the pictures not here yet, the earned ones' first. One that fails isn't
+  // tried again until the next start.
+  void FetchBadges(const std::string& login, const std::map< uint32_t, Session::Names >& set,
+                   const std::vector< Earned >& first) {
+    std::vector< uint32_t > order;
+    for (const Earned& one : first) {
+      order.push_back(one.id);
     }
-    return reply;
+    for (const auto& [id, names] : set) {
+      order.push_back(id);
+    }
+    const std::filesystem::path folder = PortUtf8::FromUtf8(login).parent_path() / "retroachievements_badges";
+    std::error_code ec;
+    int fetched = 0;
+    for (const uint32_t id : order) {
+      const auto it = set.find(id);
+      if (it == set.end() || badgesTried.count(id) != 0) {
+        continue;
+      }
+      const std::filesystem::path file = folder / (std::to_string(id) + ".png");
+      if (!std::filesystem::exists(file, ec)) {
+        std::string host;
+        std::string path;
+        if (fetched == 4 || cancel) {
+          return;
+        }
+        ++fetched;
+        badgesTried.insert(id);
+        int status = 0;
+        std::string body;
+        PortWs::Client client;
+        client.SetCancelFlag(&cancel);
+        if (!SplitUrl(it->second.badge, host, path) ||
+            !client.HttpGet(host, 443, path, 10000, true, UserAgent(), status, body, 1u << 20) || status != 200 ||
+            body.compare(0, 4, "\x89PNG") != 0) {
+          continue;
+        }
+        std::filesystem::create_directories(folder, ec);
+        std::filesystem::path part = file;
+        part += ".part";
+        {
+          std::ofstream out(part, std::ios::binary | std::ios::trunc);
+          out << body;
+          out.close();
+          if (out.fail()) {
+            continue;
+          }
+        }
+        std::filesystem::rename(part, file, ec);
+        if (ec) {
+          continue;
+        }
+      }
+      badgesTried.insert(id);
+      const std::u8string name = file.u8string();
+      std::lock_guard< std::mutex > lock(mutex);
+      badges[id] = std::string(name.begin(), name.end());
+    }
   }
 
   void SaveLogin(const std::string& file, const std::string& user, const std::string& token) {
@@ -511,6 +589,12 @@ struct Runtime {
         delay = std::min(delay * 2, 300);
         PortLog::Write("[retroachievements] trying again later\n");
       }
+      if (outcome == kOutcome_Ok && badgesTried.size() < names.size()) {
+        const std::map< uint32_t, Session::Names > set = names;
+        lock.unlock();
+        FetchBadges(file, set, have);
+        lock.lock();
+      }
     }
     workerDone = true;
     wake.notify_all();
@@ -625,6 +709,13 @@ bool SetNames(uint32_t id, Session::Names& out) {
   }
   out = it->second;
   return true;
+}
+
+std::string BadgeFile(uint32_t id) {
+  Runtime& rt = GetRuntime();
+  std::lock_guard< std::mutex > lock(rt.mutex);
+  const auto it = rt.badges.find(id);
+  return it != rt.badges.end() ? it->second : std::string();
 }
 
 } // namespace PortRetroAch
