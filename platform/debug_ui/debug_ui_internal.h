@@ -233,6 +233,8 @@ extern bool sUnlockFusionSuit;
 extern bool sUnlockGalleries;
 extern bool sSpeedrunTimer;
 extern bool sAchievements;
+extern int sAchievementPlace;
+extern int sAchievementSize;
 extern bool sLiveSplit;
 extern std::string sLiveSplitAddress;
 extern bool sLiveSplitSplitUpgrades;
@@ -480,12 +482,16 @@ void DrawGalleryWindow();
 void PhotoTouchEvent(const SDL_Event& event);
 void DrawStaleImportToast();
 void BeginTopToastStack();
+// How far down the ones drawn so far this frame reach.
+float TopToastStackBottom();
 void DrawPhotoUI();
 void DrawResumePrompt();
 void DrawUpdateToast();
 void DrawNoteToast();
-// Bottom left, for each achievement earned.
+// For each achievement earned, where sAchievementPlace says.
 void DrawAchievementToast();
+// Shows a sample at once, unless a real one is up.
+void PreviewAchievementToast();
 // The set's picture at the cursor, dimmed until earned.
 void DrawAchievementBadge(uint32_t id, bool earned, float size);
 #if defined(PORT_TOUCH_OVERLAY)

@@ -106,6 +106,7 @@ float sTopToastNextY = 0.f;
 } // namespace
 
 void BeginTopToastStack() { sTopToastNextY = 16.f; }
+float TopToastStackBottom() { return sTopToastNextY; }
 
 
 namespace {

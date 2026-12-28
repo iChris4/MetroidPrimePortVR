@@ -1342,6 +1342,14 @@ bool Achievements() {
 
 void SetAchievements(bool enabled) { StoreSetting(sAchievements, enabled); }
 
+void SetAchievementPlace(int place) {
+  StoreSetting(sAchievementPlace, place >= 0 && place < kAchievementPlace_Count ? place : kAchievementPlace_BottomLeft);
+}
+
+void SetAchievementSize(int size) {
+  StoreSetting(sAchievementSize, size >= 0 && size < kAchievementSize_Count ? size : kAchievementSize_Medium);
+}
+
 bool LiveSplit() { return Loaded(sLiveSplit); }
 
 void SetLiveSplit(bool enabled) {

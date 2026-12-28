@@ -125,13 +125,26 @@ void DrawAchievementsTab() {
   if (ImGui::Checkbox("Achievements (experimental)", &achievements)) {
     SetAchievements(achievements);
   }
-  ItemHelp("Items, bosses, maps, rooms and scans, with a notice at the bottom left. What a save "
+  ItemHelp("Items, bosses, maps, rooms and scans, with a notice for each. What a save "
            "already holds and items from the cheats don't count; off in randomizer and Archipelago games. "
            "Kept on this PC (achievements.txt), and sent nowhere unless you log in below.");
   SameLineAfterHelp();
   if (ImGui::Button("Test notice")) {
     PortAchievements::ShowSample();
   }
+  int place = sAchievementPlace;
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
+  if (ImGui::Combo("Notice position", &place, "Bottom left\0Bottom center\0Bottom right\0Top left\0Top center\0Top right\0")) {
+    SetAchievementPlace(place);
+    PreviewAchievementToast();
+  }
+  int size = sAchievementSize;
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
+  if (ImGui::Combo("Notice size", &size, "Small\0Medium\0Large\0")) {
+    SetAchievementSize(size);
+    PreviewAchievementToast();
+  }
+  ItemHelp("Changing either shows a sample. In the headset the notice is a line of text at the bottom left.");
   if (sAchievements) {
     DrawRetroAchievements();
   }

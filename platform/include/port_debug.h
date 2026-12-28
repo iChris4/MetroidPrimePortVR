@@ -691,6 +691,19 @@ void SetSpeedrunTimer(bool enabled);
 // Achievements, kept on this PC (port_achievements.h). Off under Original experience.
 bool Achievements();
 void SetAchievements(bool enabled);
+// Where the overlay shows their notice, and how large.
+enum EAchievementPlace {
+  kAchievementPlace_BottomLeft,
+  kAchievementPlace_BottomCenter,
+  kAchievementPlace_BottomRight,
+  kAchievementPlace_TopLeft,
+  kAchievementPlace_TopCenter,
+  kAchievementPlace_TopRight,
+  kAchievementPlace_Count
+};
+enum EAchievementSize { kAchievementSize_Small, kAchievementSize_Medium, kAchievementSize_Large, kAchievementSize_Count };
+void SetAchievementPlace(int place);
+void SetAchievementSize(int size);
 bool LiveSplit();
 void SetLiveSplit(bool enabled);
 std::string LiveSplitAddress();

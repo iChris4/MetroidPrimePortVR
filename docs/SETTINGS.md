@@ -967,8 +967,10 @@
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
 - Achievements (F1 > Achievements, `achievements`, default off; off under Original
-  experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice at the
-  bottom left. What a loaded save holds and the items the cheats or the console's `give` add
+  experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice for
+  each: `achievement_place` puts it at 0 bottom left (the default), 1 bottom center, 2 bottom
+  right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
+  1 medium (the default) or 2 large. What a loaded save holds and the items the cheats or the console's `give` add
   earn none on their own, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
   folder, an id and the Unix time a line. The logic is `PortAchievements::Tracker`
   and `Watcher` (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).

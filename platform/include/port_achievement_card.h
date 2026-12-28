@@ -47,30 +47,49 @@ inline void DrawTrophy(ImDrawList* list, const ImVec2& at, float size, float alp
   list->AddRectFilled(p(0.33f, 0.71f), p(0.67f, 0.8f), gold, size * 0.03f);
 }
 
-// Bottom left of the area at `origin`, `size` large.
-inline void Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, const Card& card, double age) {
+// Where the card goes and how large it is.
+struct Place {
+  float x = 0.f;     // 0 left, 0.5 centre, 1 right
+  bool top = false;  // else at the bottom
+  float scale = 1.f; // times the overlay's text size
+  float down = 0.f;  // at the top, clear of what's already this far down
+};
+
+// On the area at `origin`, `size` large. It slides in from the nearest side; centred, from above or below.
+inline void Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, const Card& card, const Place& place,
+                 double age) {
   ImFont* font = ImGui::GetFont();
-  const float text = ImGui::GetFontSize();
+  const float margin = ImGui::GetFontSize() * 1.2f;
+  // The shortest card is just under 20 of its text sizes wide: smaller where that doesn't fit.
+  const float text = std::min(ImGui::GetFontSize() * place.scale, (size.x - margin * 2.f) / 20.f);
   const float titleSize = text * 1.3f;
   const float smallSize = text * 0.92f;
   const float pad = text * 0.7f;
   const float gap = text * 0.25f;
-  const float badge = std::max(text * 4.2f, 64.f);
-  const float widest = std::max(text * 12.f, std::min(text * 24.f, size.x - badge - pad * 5.f));
+  const float badge = text * 4.2f;
+  const float widest = std::max(text * 4.f, std::min(text * 24.f, size.x - badge - pad * 3.f - margin * 2.f));
 
   const ImVec2 header = font->CalcTextSizeA(smallSize, FLT_MAX, 0.f, card.header);
   const ImVec2 points = font->CalcTextSizeA(smallSize, FLT_MAX, 0.f, card.points);
   const ImVec2 title = font->CalcTextSizeA(titleSize, FLT_MAX, widest, card.title);
   const ImVec2 description = font->CalcTextSizeA(text, FLT_MAX, widest, card.description);
   const float headerWidth = header.x + (points.x > 0.f ? points.x + pad * 1.5f : 0.f);
-  const float width = std::max({headerWidth, title.x, description.x, text * 12.f});
+  const float width = std::max({headerWidth, title.x, description.x, std::min(text * 12.f, widest)});
   const float textHeight = header.y + gap + title.y + gap + description.y;
   const float inner = std::max(badge, textHeight);
   const ImVec2 card_(badge + width + pad * 3.f, inner + pad * 2.f);
 
   const float slide = Slide(age);
-  const float margin = text * 1.2f;
-  const ImVec2 at(origin.x + margin - (1.f - slide) * (card_.x + margin), origin.y + size.y - margin - card_.y);
+  const float away = 1.f - slide;
+  ImVec2 at(origin.x + margin + (size.x - margin * 2.f - card_.x) * place.x,
+            place.top ? origin.y + std::max(margin, place.down) : origin.y + size.y - margin - card_.y);
+  if (place.x == 0.f) {
+    at.x -= away * (card_.x + margin);
+  } else if (place.x == 1.f) {
+    at.x += away * (card_.x + margin);
+  } else {
+    at.y += away * (card_.y + margin) * (place.top ? -1.f : 1.f);
+  }
   const ImVec2 end(at.x + card_.x, at.y + card_.y);
   const float round = text * 0.5f;
 

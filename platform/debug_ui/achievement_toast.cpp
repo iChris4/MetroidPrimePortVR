@@ -25,6 +25,9 @@ namespace {
 // Decoded once each and kept: the set has 62, 64 x 64.
 std::map< uint32_t, ImTextureID > sBadges;
 
+PortAchievements::Notice sNotice; // the one on screen
+double sSince = -1.0;             // when it appeared, below 0 for none
+
 bool DecodePng(const std::vector< uint8_t >& file, uint32_t& width, uint32_t& height, std::vector< uint8_t >& rgba) {
   png_image image = {};
   image.version = PNG_IMAGE_VERSION;
@@ -87,9 +90,16 @@ void DrawAchievementBadge(uint32_t id, bool earned, float size) {
   ImGui::Dummy(ImVec2(size, size));
 }
 
+void PreviewAchievementToast() {
+  const double now = ImGui::GetTime();
+  if (sSince >= 0.0 && !sNotice.sample && now - sSince <= PortAchievementCard::kShownFor) {
+    return;
+  }
+  sNotice = {0, true};
+  sSince = now;
+}
+
 void DrawAchievementToast() {
-  static PortAchievements::Notice sNotice;
-  static double sSince = -1.0;
   // In the headset PortAchievements::Draw shows it in the game's picture instead.
   if (PortVr::OpenXRIsRunning()) {
     return;
@@ -112,8 +122,13 @@ void DrawAchievementToast() {
   card.description = known ? names.description.c_str() : a.description;
   card.points = points.c_str();
   card.badge = Badge(a.set);
+  PortAchievementCard::Place place;
+  place.x = static_cast< float >(sAchievementPlace % 3) * 0.5f;
+  place.top = sAchievementPlace >= kAchievementPlace_TopLeft;
+  place.scale = sAchievementSize == kAchievementSize_Small ? 0.75f : sAchievementSize == kAchievementSize_Large ? 1.4f : 1.f;
+  place.down = sAchievementPlace == kAchievementPlace_TopCenter ? TopToastStackBottom() : 0.f;
   const ImGuiViewport* viewport = ImGui::GetMainViewport();
-  PortAchievementCard::Draw(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size, card, now - sSince);
+  PortAchievementCard::Draw(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size, card, place, now - sSince);
 }
 
 } // namespace PortDebug
