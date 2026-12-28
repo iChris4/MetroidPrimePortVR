@@ -219,6 +219,7 @@ void DrawGameTab() {
   DrawGameAudio();
   DrawLanguageSection();
   DrawSpeedrunSection();
+  DrawAchievementsSection();
 }
 
 void DrawControlsTab() {

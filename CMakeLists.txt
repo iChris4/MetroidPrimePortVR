@@ -403,6 +403,7 @@ set(MP_PORT_SOURCES
     platform/port_discord.cpp
     platform/port_update_check.cpp
     platform/port_livesplit.cpp
+    platform/port_achievements.cpp
     platform/port_tracker.cpp
     platform/port_beam_doors.cpp
     platform/port_beam_doors_side.cpp
@@ -1809,6 +1810,7 @@ if(MP_BUILD_TESTS)
         target_link_libraries(port_update_check_tests PRIVATE ws2_32)
     endif()
     mp_websocket_tls(port_update_check_tests)
+    mp_port_test(port_achievements_tests SOURCES tests/port_achievements.cpp INCLUDES platform/include)
     mp_port_test(port_livesplit_tests SOURCES tests/port_livesplit.cpp INCLUDES platform/include)
     mp_port_test(port_savestate_tests
         SOURCES tests/port_savestate.cpp platform/port_savestate_format.cpp

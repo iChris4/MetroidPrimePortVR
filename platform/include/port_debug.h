@@ -688,6 +688,9 @@ void SetMouseAction(int button, int action);
 // "host:port" while enabled.
 bool SpeedrunTimer();
 void SetSpeedrunTimer(bool enabled);
+// Achievements, kept on this PC (port_achievements.h). Off under Original experience.
+bool Achievements();
+void SetAchievements(bool enabled);
 bool LiveSplit();
 void SetLiveSplit(bool enabled);
 std::string LiveSplitAddress();

@@ -966,6 +966,13 @@
   The logic is `PortLiveSplit::Tracker` (`platform/include/port_livesplit.h`,
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
+- Achievements (F1 > Game > Achievements, `achievements`, default off; off under Original
+  experience): a first set of five, earned by the game's own item pickups, with a notice at
+  the bottom left. What a loaded save holds, the cheats and the console's `give` earn
+  nothing, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in
+  the user folder, an id a line; nothing is sent anywhere. The logic is
+  `PortAchievements::Tracker` (`platform/include/port_achievements.h`, covered by
+  `port_achievements_tests`).
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks
   `api.github.com/repos/Odrannnn/MetroidPrimePort/releases/latest` (an HTTPS

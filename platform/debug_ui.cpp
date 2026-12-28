@@ -236,6 +236,7 @@ unsigned ParseDriverWorkarounds(std::string_view rest) {
 bool sUnlockFusionSuit = false;
 bool sUnlockGalleries = false;
 bool sSpeedrunTimer = false;
+bool sAchievements = false;
 bool sLiveSplit = false;
 std::string sLiveSplitAddress = "127.0.0.1:16834";
 bool sLiveSplitSplitUpgrades = true;

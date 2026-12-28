@@ -25,6 +25,7 @@
 #include "Collision/CMaterialFilter.hpp"
 #include "MetroidPrime/CGameArea.hpp"
 #include "port_map_pickups.h"
+#include "port_achievements.h"
 #endif
 #include "port_randomizer.h"
 #include "rstl/math.hpp"
@@ -271,6 +272,9 @@ void CScriptPickup::Touch(CActor& act, CStateManager& mgr) {
     if (!apOwned) {
       mgr.PlayerState()->InitializePowerUp(itemType, x260_capacity);
       mgr.PlayerState()->IncrPickUp(itemType, x25c_amount);
+#ifdef TARGET_PC
+      PortAchievements::OnPickup(*mgr.GetPlayerState(), static_cast< int >(itemType));
+#endif
       if (mgr.GetWorld() != nullptr) {
         PortRandomizer::LogPickupGrant(
             static_cast< uint32_t >(mgr.GetWorld()->IGetWorldAssetId()),

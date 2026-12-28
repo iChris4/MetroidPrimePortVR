@@ -67,6 +67,7 @@
 extern "C" void AIPortPoll(void);
 #include "port_console.h"
 #include "port_speedrun_timer.h"
+#include "port_achievements.h"
 #ifdef MP_ENABLE_SMOKE_DRIVER
 #include "port_smoke.h"
 extern bool PortSmokeFrame(unsigned frame);
@@ -1308,6 +1309,7 @@ int CMain::RsMain(int argc, const char* const* argv) {
         CGraphics::SetSimTimePresentLag(0.f);
         CGraphics::SetRenderTimePresentLag(0.f);
         PortSpeedrunTimer::Draw();
+        PortAchievements::Draw();
         DrawDebugMetrics(t1, archSupport->GetStopwatch2());
 
         double t2 = archSupport->GetStopwatch2().GetElapsedTime();

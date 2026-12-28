@@ -9,6 +9,7 @@
 #include "port_paths.h"
 #include "port_discord.h"
 #include "port_update_check.h"
+#include "port_achievements.h"
 #include "port_livesplit.h"
 #include "port_skip_cutscenes.h"
 
@@ -280,6 +281,33 @@ void DrawSpeedrunSection() {
   }
   ImGui::SetItemTooltip("Also splits on each new upgrade or artifact (not expansions or energy tanks).");
 
+}
+
+void DrawAchievementsSection() {
+  ImGui::SeparatorText("Achievements");
+  const bool locked = BeginOriginalLocked();
+  bool achievements = sAchievements;
+  if (ImGui::Checkbox("Achievements (experimental)", &achievements)) {
+    SetAchievements(achievements);
+  }
+  ItemHelp("Earned by finding items in play, with a notice at the bottom left. What a save "
+           "already holds and the cheats don't count; off in randomizer and Archipelago games. "
+           "Kept on this PC (achievements.txt); nothing is sent anywhere.");
+  SameLineAfterHelp();
+  if (ImGui::Button("Test notice")) {
+    PortAchievements::ShowSample();
+  }
+  for (size_t i = 0; i < PortAchievements::kList.size(); ++i) {
+    const PortAchievements::Achievement& a = PortAchievements::kList[i];
+    if (PortAchievements::Earned(i)) {
+      ImGui::TextColored(ThemeGoodColor(), "[x] %s", a.name);
+    } else {
+      ImGui::TextDisabled("[  ] %s", a.name);
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(a.description);
+  }
+  EndOriginalLocked(locked);
 }
 
 void DrawDiscordSection() {

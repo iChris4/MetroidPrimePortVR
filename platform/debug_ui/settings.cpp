@@ -503,6 +503,7 @@ const SettingKey kSettingKeys[] = {
      },
      true, "keep_depth", "unmonitored_fence,validation"},
     BoolKey< &sSpeedrunTimer >("speedrun_timer"),
+    BoolKey< &sAchievements >("achievements"),
     BoolKey< &sLiveSplit >("livesplit"),
     {"livesplit_address",
      [](const std::string& value) {
