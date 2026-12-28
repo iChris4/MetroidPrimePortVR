@@ -533,6 +533,10 @@ void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_
 void Tick();
 // A game was loaded or started: what it holds isn't earned now.
 void OnGameLoaded();
+// A cheat was used (an item given, a teleport...): nothing more is earned until a game is loaded.
+// PortDebug::CheatsOn counts as one for as long as it holds.
+void NoteCheat();
+bool CheatUsed();
 // From the bosses' AI and CStateManager::ApplyLocalDamage (see Watcher).
 Watcher& Watch();
 // Here, or on the RetroAchievements account logged in to.

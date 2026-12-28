@@ -1485,6 +1485,12 @@ bool BoostSteerSet() { return sBoostSteer; }
 bool BoostSteer() { return sBoostSteer && CheatsApply(); }
 void SetBoostSteer(bool enabled) { sBoostSteer = enabled; }
 
+bool CheatsOn() {
+  return CheatsApply() && (Invulnerable() || PhazonBeamCheat() || InfiniteAmmoSet() != 0 || sMoonJump || sBoostAnywhere ||
+                           sBoostSteer || sBoostSpeedScale != 1.f || sBoostDurationScale != 1.f ||
+                           DamageTakenMultiplier() < 1.f || DamageDealtMultiplier() > 1.f);
+}
+
 bool LogFile() { return Loaded(sLogFile); }
 void SetLogFile(bool enabled) { StoreSetting(sLogFile, enabled); }
 

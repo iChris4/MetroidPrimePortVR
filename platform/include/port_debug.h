@@ -726,6 +726,9 @@ void SetModsEnabled(bool enabled);
 // port's additions (render scale, MSAA, aspect, wide HUD, FOV, interpolation,
 // sim rate, mods, unlocks, the gameplay assists, turbo, ...) return retail's
 // values; the saved settings are not changed, so turning it off restores them.
+// A cheat that changes play is on, or the custom difficulty is easier than the game's: no
+// achievements meanwhile (port_achievements.h).
+bool CheatsOn();
 // Input aids, cheats, save states, the randomizer/Archipelago, timers and
 // Discord follow their own settings.
 bool OriginalExperience();

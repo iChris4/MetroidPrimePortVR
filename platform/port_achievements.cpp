@@ -73,6 +73,7 @@ const std::chrono::seconds kShownFor(8);
 Tracker sTracker;
 Watcher sWatcher;
 bool sLoaded = false;
+bool sCheated = false; // since the game was loaded
 std::deque< Notice > sNotices; // in the headset the front one is on screen
 Clock::time_point sShownSince;
 TCachedToken< CRasterFont >* sFont = nullptr;
@@ -165,9 +166,10 @@ Counts Count(const CPlayerState& state, int item) {
 
 namespace {
 
-// A shuffled game hands items out in another order, and Original experience adds nothing.
+// A shuffled game hands items out in another order, and Original experience adds nothing. Nor does
+// a game cheated in.
 bool Active() {
-  return PortDebug::Achievements() && !PortRandomizer::Enabled() && !PortAp::RandomizedGame();
+  return PortDebug::Achievements() && !PortRandomizer::Enabled() && !PortAp::RandomizedGame() && !CheatUsed();
 }
 
 bool HardMode() { return gpGameState != nullptr && gpGameState->GetHardMode(); }
@@ -270,6 +272,21 @@ void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_
 void OnGameLoaded() {
   sWatcher.Rebase();
   sTracker.Rearm();
+  sCheated = false;
+}
+
+void NoteCheat() {
+  if (!sCheated) {
+    PortLog::Write("[achievements] a cheat was used: none until a game is loaded\n");
+  }
+  sCheated = true;
+}
+
+bool CheatUsed() {
+  if (!sCheated && PortDebug::CheatsOn()) {
+    NoteCheat();
+  }
+  return sCheated;
 }
 
 Watcher& Watch() { return sWatcher; }
@@ -318,7 +335,7 @@ void Tick() {
   // An elevator ride or a load isn't leaving the game.
   const bool session = sLastPlayed != Clock::time_point() && now - sLastPlayed < std::chrono::seconds(60);
   PortRetroAch::Update(PortPaths::UserFolder() + "retroachievements.txt", earned, session, sPresence,
-                       !PortDebug::AchievementSpectator());
+                       PortRetroAch::kSendAwards && !PortDebug::AchievementSpectator());
 }
 
 bool Earned(size_t row) {

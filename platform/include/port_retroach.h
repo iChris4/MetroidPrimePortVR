@@ -23,6 +23,12 @@
 
 namespace PortRetroAch {
 
+// Off: nothing is sent, only read. RetroAchievements' rules for ports (their docs, "Recomps &
+// Decomps", December 9, 2026) want the server's own conditions evaluated by rcheevos over the
+// console's memory addresses, and the game identified by the disc's hash. Watcher and Tracker
+// decide here instead, and kGameId is fixed, so what they decide must not reach an account.
+inline constexpr bool kSendAwards = false;
+
 inline constexpr uint32_t kGameId = 3154; // Metroid Prime (GameCube)
 
 struct Request {

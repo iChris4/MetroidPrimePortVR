@@ -409,7 +409,7 @@ struct Runtime {
     const char* system = "Linux";
 #endif
     return std::string("User-Agent: PrimedGun/") + MP_PRIMEDGUN_VERSION + " (" + system +
-           "; +https://github.com/iChris4/MetroidPrimePortVR) rcheevos/12.5.0\r\n";
+           ") rcheevos/12.5.0\r\n";
   }
 
   // Downloads a few of the pictures not here yet, the earned ones' first. One that fails isn't
@@ -590,8 +590,8 @@ struct Runtime {
           outcome = kOutcome_Ok;
         }
       }
-      started = started && inPlay;
-      if (outcome == kOutcome_Ok && inPlay && !started) {
+      started = started && inPlay && sending;
+      if (outcome == kOutcome_Ok && inPlay && sending && !started) {
         outcome = session.Start();
         started = outcome == kOutcome_Ok;
         nextPing = {};
@@ -599,7 +599,7 @@ struct Runtime {
           PortLog::Write("[retroachievements] session started, casual mode\n");
         }
       }
-      if (outcome == kOutcome_Ok && started && sending) {
+      if (outcome == kOutcome_Ok && started) {
         outcome = session.Sync(have, static_cast< int64_t >(std::time(nullptr)));
       }
       if (outcome == kOutcome_Ok && started && Clock::now() >= nextPing) {

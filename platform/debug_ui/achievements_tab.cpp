@@ -32,8 +32,7 @@ void DrawRetroAchievements() {
         at[i] = 0;
       }
     }
-    ItemHelp("Sends the achievements earned here, earlier ones too, to your account: the GameCube "
-             "game's set, Casual mode only. Only a login token is kept, in retroachievements.txt in "
+    ItemHelp("Shows the achievements your account already has. Nothing earned here is sent to it. Only a login token is kept, in retroachievements.txt in "
              "the user folder: don't share that file.");
     if (!status.message.empty()) {
       ImGui::TextWrapped("%s", status.message.c_str());
@@ -49,11 +48,11 @@ void DrawRetroAchievements() {
     break;
   default:
     ImGui::TextColored(ThemeGoodColor(), "RetroAchievements: %s, Casual mode", status.user.c_str());
-    ImGui::Text("On your account: %d. Waiting to be sent: %d.", status.onAccount, status.waiting);
-    if (status.waiting > 0 && sAchievementSpectator) {
-      ImGui::TextUnformatted("Spectator mode is on: they wait here.");
-    } else if (status.waiting > 0 && !status.inSession) {
-      ImGui::TextUnformatted("Load a game to send them.");
+    ImGui::Text("On your account: %d.", status.onAccount);
+    if (!PortRetroAch::kSendAwards) {
+      ImGui::TextWrapped("Read only: what you earn here isn't sent to it.");
+    } else if (status.waiting > 0) {
+      ImGui::Text("Waiting to be sent: %d.", status.waiting);
     }
     break;
   }
@@ -127,8 +126,8 @@ void DrawAchievementsTab() {
     SetAchievements(achievements);
   }
   ItemHelp("Items, bosses, maps, rooms and scans, with a notice for each. What a save "
-           "already holds and items from the cheats don't count; off in randomizer and Archipelago games. "
-           "Kept on this PC (achievements.txt), and sent nowhere unless you log in below.");
+           "already holds doesn't count. Cheats stop them until a game is loaded; off in randomizer and Archipelago games. "
+           "Kept on this PC (achievements.txt), and sent nowhere.");
   SameLineAfterHelp();
   if (ImGui::Button("Test notice")) {
     PortAchievements::ShowSample();
@@ -139,12 +138,14 @@ void DrawAchievementsTab() {
   }
   ItemHelp("Shows the notice again for achievements you already have, here or on your "
            "RetroAchievements account, once for each game loaded. Nothing you have is lost.");
-  bool spectator = sAchievementSpectator;
-  if (ImGui::Checkbox("Spectator mode", &spectator)) {
-    SetAchievementSpectator(spectator);
+  if (PortRetroAch::kSendAwards) {
+    bool spectator = sAchievementSpectator;
+    if (ImGui::Checkbox("Spectator mode", &spectator)) {
+      SetAchievementSpectator(spectator);
+    }
+    ItemHelp("Sends no achievements to RetroAchievements while it's on. They're still earned here, "
+             "and go when it's turned off.");
   }
-  ItemHelp("Sends no achievements to RetroAchievements while it's on. They're still earned here, "
-           "and go when it's turned off.");
   int place = sAchievementPlace;
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
   if (ImGui::Combo("Notice position", &place, "Bottom left\0Bottom center\0Bottom right\0Top left\0Top center\0Top right\0")) {
@@ -158,6 +159,12 @@ void DrawAchievementsTab() {
     PreviewAchievementToast();
   }
   ItemHelp("Changing either shows a sample. In the headset the notice is a line of text at the bottom left.");
+  if (sAchievements && PortAchievements::CheatUsed()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+    ImGui::TextWrapped("Cheats were used, or the difficulty is easier than normal: nothing more is earned until "
+                       "they're off and a game is loaded.");
+    ImGui::PopStyleColor();
+  }
   if (sAchievements) {
     DrawRetroAchievements();
   }

@@ -4,6 +4,7 @@
 // Every reply ends with a line `=> ok` or `=> err: <why>`. tools/mpcon.py is
 // the client. Commands that touch the game run inside the state manager's
 // tick, where every object pointer is live; the rest run once per frame.
+#include "port_achievements.h"
 #include "port_ap_world.h"
 #include "port_apclient.h"
 #include "port_beam_doors.h"
@@ -5473,6 +5474,16 @@ void PortConsoleTick(CStateManager& mgr) {
   }
   if (!sHasCommand || !IsTickCommand(sCmd.args[0])) {
     return;
+  }
+  // The rest that changes play: PortDebug tells of the ones F1 has too.
+  static const char* const kCheats[] = {"give",  "take",   "heal", "refill", "kill",      "freeze", "shoot", "enter", "tp",
+                                        "goto",  "lift",   "send", "fire",   "bossfight", "layers", "grappleat"};
+  if (sCmd.args.size() > 1 || sCmd.args[0] == "heal" || sCmd.args[0] == "refill") {
+    for (const char* name : kCheats) {
+      if (sCmd.args[0] == name) {
+        PortAchievements::NoteCheat();
+      }
+    }
   }
   RunTick(mgr);
 }

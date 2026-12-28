@@ -970,19 +970,18 @@
   experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice for
   each: `achievement_place` puts it at 0 bottom left (the default), 1 bottom center, 2 bottom
   right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
-  1 medium (the default) or 2 large. What a loaded save holds and the items the cheats or the console's `give` add
-  earn none on their own, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
+  1 medium (the default) or 2 large. What a loaded save holds
+  earns none, and randomizer and Archipelago games are left out. A cheat, a teleport or a difficulty
+  easier than the game's stops them until a game is loaded. Kept in `achievements.txt` in the user
   folder, an id and the Unix time a line. The logic is `PortAchievements::Tracker`
   and `Watcher` (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).
-  Logged in to RetroAchievements there, they also go to that account: the existing set of the
-  GameCube game (3154), in Casual mode only, which is what RetroAchievements allows ports. Ones
-  earned offline or before logging in are sent the next time a game is played. The password is
-  sent once, over TLS, and not kept; the name and a login token are, in `retroachievements.txt`
-  in the user folder, until logging out. Switched off, nothing is sent.
+  Logging in to RetroAchievements there shows what the account already has. Nothing earned here is
+  sent to it (`PortRetroAch::kSendAwards`): its rules for ports want its own conditions evaluated by
+  rcheevos instead. The password is sent once, over TLS, and not kept; the name and a login token
+  are, in `retroachievements.txt` in the user folder, until logging out.
   What the account already has counts as earned in the list, and gives no notice: `achievement_encore`
   (Encore mode, default off) shows it again for any already earned, once for each game loaded.
-  `achievement_spectator` (Spectator mode, default off) sends none while it's on; they go when it's
-  turned off. There is no hardcore mode, which ports may not use.
+  `achievement_spectator` has no effect while nothing is sent.
   The set's names and pictures are shown then, the pictures kept in `retroachievements_badges`
   (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
 - Update check (F1 > System > Updates; on by default, `update_check`,
