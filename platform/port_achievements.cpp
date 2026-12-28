@@ -10,6 +10,9 @@
 #include "Kyoto/Text/CTextColor.hpp"
 #include "Kyoto/Text/CTextRenderBuffer.hpp"
 #include "MetaRender/CCubeRenderer.hpp"
+#include "MetroidPrime/CMemoryCard.hpp"
+#include "MetroidPrime/CWorldSaveGameInfo.hpp"
+#include "MetroidPrime/Player/CGameState.hpp"
 #include "port_apclient.h"
 #include "port_debug.h"
 #include "port_disc_verify.h"
@@ -20,7 +23,6 @@
 #include "vr/openxr_integration.h"
 
 #include <array>
-#include <cstdio>
 #include <string>
 #include <chrono>
 #include <deque>
@@ -146,16 +148,18 @@ void Tick() {
     sLastBoss = sSnapshot.boss;
     sRam->Write(sSnapshot);
     static bool sTold = false;
-    if (!sTold && sSnapshot.hasGame && sSnapshot.worlds.size() > 1) {
-      // The conditions go by the retail order of these.
+    if (!sTold && sSnapshot.running && gpMemoryCard != nullptr) {
+      // The conditions for the Research log go by the scans' order: told, to compare.
       sTold = true;
-      std::string order;
-      for (const PortGuestMemory::World& world : sSnapshot.worlds) {
-        char id[16];
-        std::snprintf(id, sizeof(id), " %08x", world.id);
-        order += id;
+      std::string research;
+      const rstl::vector< CMemoryCard::ScanState >& scans = gpMemoryCard->GetScanStates();
+      for (int i = 0; i < scans.size(); ++i) {
+        if (scans[i].second == CWorldSaveGameInfo::kSC_Research) {
+          research += " " + std::to_string(i);
+        }
       }
-      PortLog::Write("[achievements] worlds%s, %zu scans\n", order.c_str(), sSnapshot.state.scans.size());
+      PortLog::Write("[achievements] %zu worlds, %zu scans, research%s\n", sSnapshot.worlds.size(),
+                     sSnapshot.state.scans.size(), research.c_str());
     }
   }
   sClient->Frame(active);

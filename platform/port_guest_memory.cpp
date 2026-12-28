@@ -19,6 +19,8 @@
 #include "MetroidPrime/TCastTo.hpp"
 #include "port_debug.h"
 
+#include <algorithm>
+
 // A friend of the classes whose fields have no accessor.
 struct PortGuestAccess {
   static uint32_t Bits(float value) {
@@ -73,6 +75,10 @@ struct PortGuestAccess {
       }
       to.worlds.push_back(world);
     }
+    // By id, as CMemoryCard lists them and so a game loaded or started has them; the state made at
+    // boot can have the disc's order.
+    std::sort(to.worlds.begin(), to.worlds.end(),
+              [](const PortGuestMemory::World& a, const PortGuestMemory::World& b) { return a.id < b.id; });
   }
 
   // The fields the conditions read of a boss. One a boss doesn't have is 0: the conditions check
