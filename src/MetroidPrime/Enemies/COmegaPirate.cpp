@@ -1,4 +1,7 @@
 #include "MetroidPrime/Enemies/COmegaPirate.hpp"
+#ifdef TARGET_PC
+#include "port_achievements.h"
+#endif
 
 #include "Collision/CRayCastResult.hpp"
 #include "Kyoto/Animation/CInt32POINode.hpp"
@@ -344,6 +347,9 @@ void COmegaPirate::AcceptScriptMsg(EScriptObjectMessage msg, TUniqueId uid, CSta
 }
 
 void COmegaPirate::Think(float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Seen(PortAchievements::kBoss_Omega, this);
+#endif
   if (!GetActive()) {
     return;
   }
@@ -1629,7 +1635,14 @@ bool COmegaPirate::ShouldMove(CStateManager&, float) {
   return GetStateMachineTime() > xb64_stateTime;
 }
 
-bool COmegaPirate::Landed(CStateManager&, float) { return xb4c_armorPiecesHealed >= 4; }
+bool COmegaPirate::Landed(CStateManager&, float) {
+#ifdef TARGET_PC
+  if (xb4c_armorPiecesHealed >= 4) {
+    PortAchievements::Watch().Fail(PortAchievements::kBoss_Omega);
+  }
+#endif
+  return xb4c_armorPiecesHealed >= 4;
+}
 
 void COmegaPirate::SpawnNextQueuedTrooperPirate(CStateManager& mgr, float dt) {
   if (xac8_ < static_cast< int >(xab4_.size())) {

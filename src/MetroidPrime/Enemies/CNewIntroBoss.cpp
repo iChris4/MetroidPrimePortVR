@@ -1,4 +1,7 @@
 #include "MetroidPrime/Enemies/CNewIntroBoss.hpp"
+#ifdef TARGET_PC
+#include "port_achievements.h"
+#endif
 
 #include "Kyoto/Animation/CPOINode.hpp"
 #include "MetroidPrime/CCollisionActorManager.hpp"
@@ -198,6 +201,9 @@ rstl::optional_object< CAABox > CNewIntroBoss::GetTouchBounds() const {
 }
 
 void CNewIntroBoss::Think(float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Seen(PortAchievements::kBoss_Queen, this);
+#endif
   CPatterned::Think(dt, mgr);
   if (x638_ < 0.2f) {
     x638_ += dt;
@@ -293,6 +299,9 @@ void CNewIntroBoss::Patrol(CStateManager& mgr, EStateMsg msg, float arg) {
 }
 
 void CNewIntroBoss::Attack(CStateManager& mgr, EStateMsg msg, float arg) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Fail(PortAchievements::kBoss_Queen);
+#endif
   switch (msg) {
   case kStateMsg_Activate:
     x56c_stateProg = 0;

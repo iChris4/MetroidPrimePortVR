@@ -345,8 +345,8 @@ void DrawAchievementsSection() {
   if (ImGui::Checkbox("Achievements (experimental)", &achievements)) {
     SetAchievements(achievements);
   }
-  ItemHelp("Earned by finding items in play, with a notice at the bottom left. What a save "
-           "already holds and the cheats don't count; off in randomizer and Archipelago games. "
+  ItemHelp("Items, bosses, maps, rooms and scans, with a notice at the bottom left. What a save "
+           "already holds and items from the cheats don't count; off in randomizer and Archipelago games. "
            "Kept on this PC (achievements.txt), and sent nowhere unless you log in below.");
   SameLineAfterHelp();
   if (ImGui::Button("Test notice")) {

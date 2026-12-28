@@ -1,4 +1,7 @@
 #include "MetroidPrime/Enemies/CMetroidPrimeStage2.hpp"
+#ifdef TARGET_PC
+#include "port_achievements.h"
+#endif
 
 #include "Collision/CCollidableSphere.hpp"
 #include "Collision/CCollisionInfoList.hpp"
@@ -244,6 +247,9 @@ void CMetroidPrimeStage2::UpdateHealthInfo(CStateManager& mgr) {
 }
 
 void CMetroidPrimeStage2::Think(float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Seen(PortAchievements::kBoss_Essence, this);
+#endif
   if (GetActive()) {
     CPatterned::Think(dt, mgr);
     if (IsAlive()) {
@@ -528,6 +534,11 @@ void CMetroidPrimeStage2::FadeIn(CStateManager& mgr, EStateMsg msg, float dt) {
 }
 
 void CMetroidPrimeStage2::FadeOut(CStateManager& mgr, EStateMsg msg, float dt) {
+#ifdef TARGET_PC
+  if (msg == kStateMsg_Activate) {
+    PortAchievements::Watch().EssenceChange();
+  }
+#endif
   switch (msg) {
   case kStateMsg_Activate:
     StartSpectralFade(mgr);
@@ -623,6 +634,11 @@ void CMetroidPrimeStage2::Taunt(CStateManager& mgr, EStateMsg msg, float dt) {
 }
 
 void CMetroidPrimeStage2::Dead(CStateManager& mgr, EStateMsg msg, float dt) {
+#ifdef TARGET_PC
+  if (msg == kStateMsg_Activate) {
+    PortAchievements::Watch().Dead(PortAchievements::kBoss_Essence);
+  }
+#endif
   CPatterned::Dead(mgr, msg, dt);
   switch (msg) {
   case kStateMsg_Update:

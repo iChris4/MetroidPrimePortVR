@@ -1,5 +1,8 @@
 #include "MetroidPrime/Enemies/CFlaahgra.hpp"
 #ifdef TARGET_PC
+#include "port_achievements.h"
+#endif
+#ifdef TARGET_PC
 #include "port_savestate_boss.h"
 #endif
 
@@ -215,6 +218,9 @@ void CFlaahgra::PreThink(float dt, CStateManager& mgr) {
 }
 
 void CFlaahgra::Think(float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Seen(PortAchievements::kBoss_Flaahgra, this);
+#endif
   if (GetActive()) {
     CPatterned::Think(dt, mgr);
     x6c8_boneTracking->Update(dt);
@@ -1060,6 +1066,11 @@ void CFlaahgra::Dizzy(CStateManager& mgr, EStateMsg msg, float arg) {
 }
 
 void CFlaahgra::Cover(CStateManager& mgr, EStateMsg msg, float arg) {
+#ifdef TARGET_PC
+  if (msg == kStateMsg_Activate) {
+    PortAchievements::Watch().Fail(PortAchievements::kBoss_Flaahgra);
+  }
+#endif
   static const pas::ESeverity kCoverSeverities[] = {pas::kS_Eight, pas::kS_Seven};
   switch (msg) {
   case kStateMsg_Activate:
@@ -1118,6 +1129,11 @@ void CFlaahgra::Cover(CStateManager& mgr, EStateMsg msg, float arg) {
 }
 
 void CFlaahgra::Dead(CStateManager& mgr, EStateMsg msg, float arg) {
+#ifdef TARGET_PC
+  if (msg == kStateMsg_Activate) {
+    PortAchievements::Watch().Dead(PortAchievements::kBoss_Flaahgra);
+  }
+#endif
   switch (msg) {
   case kStateMsg_Activate:
     x568_state = (x450_bodyController->GetFallState() != pas::kFS_Zero ||

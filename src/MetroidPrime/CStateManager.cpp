@@ -21,6 +21,7 @@
 #include "port_discord.h"
 #include "port_hold_toggle.h"
 #include "port_livesplit.h"
+#include "port_achievements.h"
 #include "port_log.h"
 #include "port_motion_watch.h"
 #include "port_room_env.h"
@@ -2161,6 +2162,11 @@ bool CStateManager::ApplyLocalDamage(const CVector3f& pos, const CVector3f& dir,
          x8b8_playerState->HasPowerUp(CPlayerState::kIT_PhazonSuit))) {
       return false;
     }
+#ifdef TARGET_PC
+    if (damage > 0.f) {
+      PortAchievements::Watch().SamusHurt(); // the Invulnerable cheat doesn't hide a hit
+    }
+#endif
     if (PortDebug::Invulnerable()) {
       return false;
     }

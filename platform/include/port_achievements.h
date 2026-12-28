@@ -12,9 +12,13 @@
 // achievements.txt in the user folder. Logged in to RetroAchievements, they also go to that
 // account (port_retroach.h): each is one of its GameCube set's, with names of our own here.
 //
-// They are earned by the game's own item pickups (CScriptPickup), so what a loaded save holds,
-// the cheats and the console's `give` never earn one. The Tracker is pure so it can be tested
-// without the game; the glue in port_achievements.cpp feeds it.
+// Items count from the game's own pickups (CScriptPickup), so the cheats and the console's `give`
+// never earn one. The rest are changes seen from one frame in play to the next, from the frame
+// after a load on, so what a save holds doesn't either. The Tracker and the Watcher are pure so
+// they can be tested without the game; the glue in port_achievements.cpp feeds them.
+//
+// What earns each follows PrimeRecomp's runtime/hle/achievements.c (MIT, see
+// packaging/licenses/primerecomp-MIT.txt).
 
 class CPlayerState;
 
@@ -23,6 +27,7 @@ namespace PortAchievements {
 // CPlayerState::EItemType, checked in port_achievements.cpp.
 enum EItem {
   kItem_None = -1,
+  kItem_Missiles = 4,
   kItem_IceBeam = 1,
   kItem_WaveBeam = 2,
   kItem_PlasmaBeam = 3,
@@ -53,6 +58,38 @@ enum EKind {
   kKind_Before,    // ... with `other` not held yet
   kKind_Artifacts, // the 12th Chozo Artifact
   kKind_Percent,   // the item percentage reaches `item`
+  kKind_Event,     // `item` is an EEvent
+  kKind_EventHard, // ... in Hard mode
+};
+
+enum EEvent {
+  kEvent_Queen,
+  kEvent_Escape,
+  kEvent_EscapeFast,
+  kEvent_HiveTotem,
+  kEvent_ThardusCold,
+  kEvent_Ridley,
+  kEvent_Prime,
+  kEvent_FastFinish,
+  kEvent_QueenQuick,
+  kEvent_FlaahgraMirrors,
+  kEvent_OmegaArmor,
+  kEvent_RidleyClean,
+  kEvent_EssenceQuick,
+  kEvent_MapFrigate,
+  kEvent_MapChozo,
+  kEvent_MapPhendrana,
+  kEvent_MapMines,
+  kEvent_RoomsTallon,
+  kEvent_RoomsChozo,
+  kEvent_RoomsMagmoor,
+  kEvent_RoomsPhendrana,
+  kEvent_RoomsMines,
+  kEvent_Scans25,
+  kEvent_Scans50,
+  kEvent_Scans100,
+  kEvent_Research,
+  kEvent_Count
 };
 
 struct Achievement {
@@ -65,7 +102,7 @@ struct Achievement {
   int other;
 };
 
-inline constexpr std::array< Achievement, 32 > kList = {{
+inline constexpr std::array< Achievement, 62 > kList = {{
     {"morph_ball", "Small Spaces", "Find the Morph Ball.", 437019, kKind_Item, kItem_MorphBall, kItem_None},
     {"charge_beam", "Hold Fire", "Find the Charge Beam.", 410522, kKind_Item, kItem_ChargeBeam, kItem_None},
     {"morph_ball_bombs", "Rolling Thunder", "Find the Morph Ball Bombs.", 403541, kKind_Item, kItem_MorphBallBombs, kItem_None},
@@ -98,7 +135,258 @@ inline constexpr std::array< Achievement, 32 > kList = {{
     {"items_25", "Packing Light", "Reach 25% of the items.", 437026, kKind_Percent, 25, kItem_None},
     {"items_50", "Getting Heavy", "Reach 50% of the items.", 410530, kKind_Percent, 50, kItem_None},
     {"items_100", "Not One Missed", "Reach 100% of the items.", 403551, kKind_Percent, 100, kItem_None},
+    {"queen", "Long Live the Queen", "Defeat the Parasite Queen.", 403538, kKind_Event, kEvent_Queen, kItem_None},
+    {"escape", "Soft Landing", "Escape the Frigate Orpheon.", 403539, kKind_Event, kEvent_Escape, kItem_None},
+    {"hive_totem", "Nest Cleared", "Defeat the Hive Mecha and find the Missile Launcher.", 403540, kKind_Event, kEvent_HiveTotem, kItem_None},
+    {"ridley", "Clipped Wings", "Defeat Meta Ridley and enter the Impact Crater.", 403547, kKind_Event, kEvent_Ridley, kItem_None},
+    {"prime", "Planet Saved", "Defeat Metroid Prime.", 437022, kKind_Event, kEvent_Prime, kItem_None},
+    {"escape_fast", "No Rush at All", "Escape the Frigate Orpheon with 4:00 or more left.", 420453, kKind_Event, kEvent_EscapeFast, kItem_None},
+    {"thardus_cold", "Bare Eyes", "Defeat Thardus without using the Thermal Visor.", 403663, kKind_Event, kEvent_ThardusCold, kItem_None},
+    {"fast_finish", "Beat the Clock", "Defeat Metroid Prime in 3:30 or less.", 428437, kKind_Event, kEvent_FastFinish, kItem_None},
+    {"queen_quick", "Hold Your Breath", "Defeat the Parasite Queen before she attacks.", 434917, kKind_Event, kEvent_QueenQuick, kItem_None},
+    {"flaahgra_mirrors", "Lights Out", "Defeat Flaahgra before it turns a mirror back to the sun.", 443049, kKind_Event, kEvent_FlaahgraMirrors, kItem_None},
+    {"omega_armor", "Stay Broken", "Defeat the Omega Pirate before he regrows all of his armor.", 434933, kKind_Event, kEvent_OmegaArmor, kItem_None},
+    {"ridley_clean", "Grounded", "Take no damage from Meta Ridley's fight once he can't fly.", 432201, kKind_Event, kEvent_RidleyClean, kItem_None},
+    {"essence_quick", "Quick Change", "Defeat Metroid Prime's Essence before her fourth change.", 434916, kKind_Event, kEvent_EssenceQuick, kItem_None},
+    {"hard_queen", "Hard: Long Live the Queen", "Defeat the Parasite Queen in Hard mode.", 437023, kKind_EventHard, kEvent_Queen, kItem_None},
+    {"hard_hive_totem", "Hard: Nest Cleared", "Defeat the Hive Mecha in Hard mode.", 410529, kKind_EventHard, kEvent_HiveTotem, kItem_None},
+    {"hard_ridley", "Hard: Clipped Wings", "Defeat Meta Ridley in Hard mode.", 410532, kKind_EventHard, kEvent_Ridley, kItem_None},
+    {"hard_prime", "Hard: Planet Saved", "Defeat Metroid Prime in Hard mode.", 206016, kKind_EventHard, kEvent_Prime, kItem_None},
+    {"map_frigate", "Ship's Plans", "Use the Frigate Orpheon's map station.", 403548, kKind_Event, kEvent_MapFrigate, kItem_None},
+    {"map_chozo", "Old Roads", "Use the Chozo Ruins' map station.", 426349, kKind_Event, kEvent_MapChozo, kItem_None},
+    {"map_phendrana", "Snow Tracks", "Use Phendrana Drifts' map station.", 426350, kKind_Event, kEvent_MapPhendrana, kItem_None},
+    {"map_mines", "Mine Plans", "Use the Phazon Mines' map station.", 432204, kKind_Event, kEvent_MapMines, kItem_None},
+    {"rooms_tallon", "Local Guide", "Visit every room of Tallon Overworld.", 432203, kKind_Event, kEvent_RoomsTallon, kItem_None},
+    {"rooms_chozo", "Archaeologist", "Visit every room of the Chozo Ruins.", 403549, kKind_Event, kEvent_RoomsChozo, kItem_None},
+    {"rooms_magmoor", "Lava Walk", "Visit every room of Magmoor Caverns.", 437027, kKind_Event, kEvent_RoomsMagmoor, kItem_None},
+    {"rooms_phendrana", "Snowed In", "Visit every room of Phendrana Drifts.", 403550, kKind_Event, kEvent_RoomsPhendrana, kItem_None},
+    {"rooms_mines", "Deep Shift", "Visit every room of the Phazon Mines.", 426351, kKind_Event, kEvent_RoomsMines, kItem_None},
+    {"scans_25", "First Pages", "Complete 25% of the scans.", 410534, kKind_Event, kEvent_Scans25, kItem_None},
+    {"scans_50", "Half the Library", "Complete 50% of the scans.", 403552, kKind_Event, kEvent_Scans50, kItem_None},
+    {"scans_100", "The Whole Library", "Complete 100% of the scans.", 432205, kKind_Event, kEvent_Scans100, kItem_None},
+    {"research", "Peer Reviewed", "Complete the Log Book's Research section.", 434919, kKind_Event, kEvent_Research, kItem_None},
 }};
+
+// Worlds and rooms by asset id.
+enum EWorld { kWorld_Frigate, kWorld_Tallon, kWorld_Chozo, kWorld_Magmoor, kWorld_Phendrana, kWorld_Mines, kWorld_Crater, kWorld_Count };
+inline constexpr std::array< uint32_t, kWorld_Count > kWorldIds = {
+    0x158EFE17, 0x39F2DE28, 0x83F6FF6F, 0x3EF8237C, 0xA8BE6291, 0xB1AC4D65, 0xC13B09D1};
+inline constexpr uint32_t kRoomHiveTotem = 0xC8309DF6;
+inline constexpr uint32_t kRoomQuarantineCave = 0x70181194;
+
+enum EBoss { kBoss_Queen, kBoss_Flaahgra, kBoss_Omega, kBoss_Ridley, kBoss_Essence, kBoss_Count };
+
+// Turns what the game is doing into events. One per game: Rebase() at every load.
+class Watcher {
+public:
+  struct Frame {
+    uint32_t world = 0;
+    uint32_t room = 0;
+    float escape = 0.f; // seconds left, 0 when it isn't running
+    double playTime = 0.0; // seconds
+    bool thermalVisor = false; // in use
+    bool spiderBall = false;   // held
+  };
+  struct Place {
+    bool mapStation = false;
+    int visited = 0;
+    int total = 0;
+  };
+  // Read now and then: it takes longer.
+  struct Totals {
+    std::array< Place, kWorld_Count > worlds;
+    int scans = 0;
+    int scansTotal = 0;
+    int research = 0;
+    int researchTotal = 0;
+  };
+
+  void Rebase() { *this = Watcher(); }
+
+  void OnFrame(const Frame& now) {
+    if (mHaveFrame) {
+      const Frame& was = mFrame;
+      if (now.world != was.world) {
+        if (was.world == kWorldIds[kWorld_Frigate] && now.world == kWorldIds[kWorld_Tallon]) {
+          Add(kEvent_Escape);
+          if (mEscapeLast >= 240.f) {
+            Add(kEvent_EscapeFast);
+          }
+        }
+        if (now.world == kWorldIds[kWorld_Crater]) {
+          Add(kEvent_Ridley);
+        }
+        // The Impact Crater is left for another known world on foot, for the ending otherwise.
+        if (was.world == kWorldIds[kWorld_Crater] && !Known(now.world)) {
+          Add(kEvent_Prime);
+          if (now.playTime > 0.0 && now.playTime <= 3.5 * 3600.0) {
+            Add(kEvent_FastFinish);
+          }
+        }
+        mEscapeLast = 0.f;
+      } else if (now.world == kWorldIds[kWorld_Frigate] && was.escape <= 0.f && now.escape > 0.f) {
+        // The countdown starts as she falls into the reactor.
+        Add(kEvent_Queen);
+        Decide(kBoss_Queen, kEvent_QueenQuick);
+      }
+    }
+    if (now.world == kWorldIds[kWorld_Frigate] && now.escape > 0.f) {
+      mEscapeLast = now.escape;
+    }
+    if (now.room == kRoomQuarantineCave && !now.spiderBall) {
+      if (!mThardus) {
+        mThardus = true;
+        mThardusThermal = false;
+      }
+      mThardusThermal = mThardusThermal || now.thermalVisor;
+    }
+    mFrame = now;
+    mHaveFrame = true;
+  }
+
+  void OnTotals(const Totals& now) {
+    if (mHaveTotals) {
+      const Totals& was = mTotals;
+      static constexpr struct {
+        EWorld world;
+        int map;
+        int rooms;
+      } kPlaces[] = {
+          {kWorld_Frigate, kEvent_MapFrigate, -1},
+          {kWorld_Tallon, -1, kEvent_RoomsTallon},
+          {kWorld_Chozo, kEvent_MapChozo, kEvent_RoomsChozo},
+          {kWorld_Magmoor, -1, kEvent_RoomsMagmoor},
+          {kWorld_Phendrana, kEvent_MapPhendrana, kEvent_RoomsPhendrana},
+          {kWorld_Mines, kEvent_MapMines, kEvent_RoomsMines},
+      };
+      for (const auto& p : kPlaces) {
+        const Place& a = was.worlds[p.world];
+        const Place& b = now.worlds[p.world];
+        if (p.map >= 0 && !a.mapStation && b.mapStation) {
+          Add(static_cast< EEvent >(p.map));
+        }
+        if (p.rooms >= 0 && b.total > 0 && a.visited < b.total && b.visited >= b.total) {
+          Add(static_cast< EEvent >(p.rooms));
+        }
+      }
+      const int before = Percent(was);
+      const int after = Percent(now);
+      if (before < 25 && after >= 25) {
+        Add(kEvent_Scans25);
+      }
+      if (before < 50 && after >= 50) {
+        Add(kEvent_Scans50);
+      }
+      if (before < 100 && after >= 100) {
+        Add(kEvent_Scans100);
+      }
+      if (now.researchTotal > 0 && was.research < now.researchTotal && now.research >= now.researchTotal) {
+        Add(kEvent_Research);
+      }
+    }
+    mTotals = now;
+    mHaveTotals = true;
+  }
+
+  // An item picked up in play; `first` when it wasn't held.
+  void OnPickup(int item, uint32_t room, bool first) {
+    if (item == kItem_Missiles && room == kRoomHiveTotem) {
+      Add(kEvent_HiveTotem);
+    }
+    if (item == kItem_SpiderBall && first && mThardus) {
+      if (!mThardusThermal) {
+        Add(kEvent_ThardusCold);
+      }
+      mThardus = false;
+    }
+    if (item == kItem_PhazonSuit && first) {
+      Decide(kBoss_Omega, kEvent_OmegaArmor);
+    }
+  }
+
+  // The boss fights, from the bosses' own AI. A fight starts with the first Seen of a boss.
+  void Seen(EBoss boss, const void* object) {
+    if (mBoss[boss].object != object) {
+      mBoss[boss] = Boss();
+      mBoss[boss].object = object;
+    }
+  }
+  // What a challenge forbids happened: the Queen's breath, Flaahgra going to turn a mirror, the
+  // Omega Pirate's armor whole again.
+  void Fail(EBoss boss) { mBoss[boss].failed = true; }
+  void RidleyOnFoot() { mBoss[kBoss_Ridley].armed = true; }
+  void SamusHurt() {
+    if (mBoss[kBoss_Ridley].armed) {
+      mBoss[kBoss_Ridley].failed = true;
+    }
+  }
+  void EssenceChange() {
+    if (++mBoss[kBoss_Essence].changes >= 4) {
+      mBoss[kBoss_Essence].failed = true;
+    }
+  }
+  void Dead(EBoss boss) {
+    switch (boss) {
+    case kBoss_Flaahgra:
+      Decide(boss, kEvent_FlaahgraMirrors);
+      break;
+    case kBoss_Ridley:
+      if (mBoss[boss].armed) {
+        Decide(boss, kEvent_RidleyClean);
+      }
+      mBoss[boss].armed = false;
+      break;
+    case kBoss_Essence:
+      Decide(boss, kEvent_EssenceQuick);
+      break;
+    default:
+      break;
+    }
+  }
+
+  std::vector< EEvent > Take() {
+    std::vector< EEvent > events;
+    events.swap(mEvents);
+    return events;
+  }
+
+private:
+  struct Boss {
+    const void* object = nullptr;
+    bool failed = false;
+    bool armed = false;
+    bool decided = false;
+    int changes = 0;
+  };
+
+  static bool Known(uint32_t world) {
+    for (const uint32_t id : kWorldIds) {
+      if (id == world) {
+        return true;
+      }
+    }
+    return false;
+  }
+  static int Percent(const Totals& t) { return t.scansTotal > 0 ? t.scans * 100 / t.scansTotal : 0; }
+  void Add(EEvent event) { mEvents.push_back(event); }
+  void Decide(EBoss boss, EEvent event) {
+    Boss& b = mBoss[boss];
+    if (b.object != nullptr && !b.decided && !b.failed) {
+      Add(event);
+    }
+    b.decided = true;
+  }
+
+  Frame mFrame;
+  Totals mTotals;
+  bool mHaveFrame = false;
+  bool mHaveTotals = false;
+  float mEscapeLast = 0.f;
+  bool mThardus = false; // in Quarantine Cave, the Spider Ball not found yet
+  bool mThardusThermal = false;
+  std::array< Boss, kBoss_Count > mBoss = {};
+  std::vector< EEvent > mEvents;
+};
 
 // The inventory around a pickup.
 struct Counts {
@@ -138,11 +426,23 @@ public:
       case kKind_Percent:
         met = before.percent < a.item && after.percent >= a.item;
         break;
+      case kKind_Event:
+      case kKind_EventHard:
+        break;
       }
-      if (met && !mEarned[i]) {
-        mEarned[i] = true;
-        mWhen[i] = now;
-        earned.push_back(i);
+      if (met) {
+        Earn(i, now, earned);
+      }
+    }
+    return earned;
+  }
+
+  std::vector< size_t > Event(EEvent event, bool hard, int64_t now) {
+    std::vector< size_t > earned;
+    for (size_t i = 0; i < kList.size(); ++i) {
+      const Achievement& a = kList[i];
+      if (a.item == event && (a.kind == kKind_Event || (a.kind == kKind_EventHard && hard))) {
+        Earn(i, now, earned);
       }
     }
     return earned;
@@ -200,6 +500,14 @@ public:
   }
 
 private:
+  void Earn(size_t row, int64_t now, std::vector< size_t >& earned) {
+    if (!mEarned[row]) {
+      mEarned[row] = true;
+      mWhen[row] = now;
+      earned.push_back(row);
+    }
+  }
+
   std::array< bool, kList.size() > mEarned = {};
   std::array< int64_t, kList.size() > mWhen = {};
   std::vector< std::string > mUnknown;
@@ -209,9 +517,13 @@ private:
 
 // From CScriptPickup: the inventory before the item goes in, then once it has.
 Counts Count(const CPlayerState& state, int item);
-void OnPickup(const CPlayerState& state, int item, const Counts& before);
-// Once a frame: hands what's earned to RetroAchievements while achievements are on.
+void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_t room);
+// Once a frame: looks for what else was earned, and hands it to RetroAchievements.
 void Tick();
+// A game was loaded or started: what it holds isn't earned now.
+void OnGameLoaded();
+// From the bosses' AI and CStateManager::ApplyLocalDamage (see Watcher).
+Watcher& Watch();
 bool Earned(size_t row);
 // The notice for the last one earned, in the game's font; call between BeginScene and EndScene.
 void Draw();

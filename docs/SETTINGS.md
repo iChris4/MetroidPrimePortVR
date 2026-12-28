@@ -967,11 +967,11 @@
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
 - Achievements (F1 > Game > Achievements, `achievements`, default off; off under Original
-  experience): 32 of them, earned by the game's own item pickups, with a notice at the bottom
-  left. What a loaded save holds, the cheats and the console's `give` earn nothing, and
-  randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
+  experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice at the
+  bottom left. What a loaded save holds and the items the cheats or the console's `give` add
+  earn none on their own, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
   folder, an id and the Unix time a line. The logic is `PortAchievements::Tracker`
-  (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).
+  and `Watcher` (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).
   Logged in to RetroAchievements there, they also go to that account: the existing set of the
   GameCube game (3154), in Casual mode only, which is what RetroAchievements allows ports. Ones
   earned offline or before logging in are sent the next time a game is played. The password is

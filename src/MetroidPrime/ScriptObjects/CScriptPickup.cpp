@@ -277,7 +277,10 @@ void CScriptPickup::Touch(CActor& act, CStateManager& mgr) {
       mgr.PlayerState()->InitializePowerUp(itemType, x260_capacity);
       mgr.PlayerState()->IncrPickUp(itemType, x25c_amount);
 #ifdef TARGET_PC
-      PortAchievements::OnPickup(*mgr.GetPlayerState(), static_cast< int >(itemType), achievementCounts);
+      PortAchievements::OnPickup(
+          *mgr.GetPlayerState(), static_cast< int >(itemType), achievementCounts,
+          mgr.GetWorld() != nullptr ? static_cast< uint32_t >(mgr.GetWorld()->IGetAreaAlways(GetAreaId())->IGetAreaAssetId())
+                                    : 0u);
 #endif
       if (mgr.GetWorld() != nullptr) {
         PortRandomizer::LogPickupGrant(

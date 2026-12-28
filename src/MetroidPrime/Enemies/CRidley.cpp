@@ -1,4 +1,7 @@
 #include "MetroidPrime/Enemies/CRidley.hpp"
+#ifdef TARGET_PC
+#include "port_achievements.h"
+#endif
 #include "Kyoto/Animation/CPASAnimParmData.hpp"
 #include "Kyoto/Audio/CSfxManager.hpp"
 #include "Kyoto/CSimplePool.hpp"
@@ -1152,6 +1155,9 @@ void CRidley::UpdateWingElectricity(CStateManager& mgr, float dt) {
 }
 
 void CRidley::Think(float dt, CStateManager& mgr) {
+#ifdef TARGET_PC
+  PortAchievements::Watch().Seen(PortAchievements::kBoss_Ridley, this);
+#endif
   if (!GetActive()) {
     return;
   }
@@ -1954,6 +1960,11 @@ void CRidley::CoverAttack(CStateManager& mgr, EStateMsg msg, float arg) {
 }
 
 void CRidley::Dead(CStateManager& mgr, EStateMsg msg, float arg) {
+#ifdef TARGET_PC
+  if (msg == kStateMsg_Activate) {
+    PortAchievements::Watch().Dead(PortAchievements::kBoss_Ridley);
+  }
+#endif
   switch (msg) {
   case kStateMsg_Activate:
     mgr.SetBossParams(kInvalidUniqueId, 0.f, 0);
@@ -2076,6 +2087,11 @@ bool CRidley::Attacked(CStateManager& mgr, float arg) { return xa31_24_ && xa31_
 bool CRidley::HitSomething(CStateManager& mgr, float arg) { return xa32_27_ || xc64_aiStage == 3; }
 
 bool CRidley::SetAIStage(CStateManager& mgr, float arg) {
+#ifdef TARGET_PC
+  if (arg >= 3.f) { // on foot, his wings destroyed
+    PortAchievements::Watch().RidleyOnFoot();
+  }
+#endif
   xc64_aiStage = arg;
   return true;
 }
