@@ -220,6 +220,21 @@ int main() {
   }
   std::filesystem::remove_all(folder);
 
+  // The list's groups.
+  const auto group = [](const char* description, bool missable, bool story) {
+    Row row;
+    row.description = description;
+    row.missable = missable;
+    row.story = story;
+    return GroupOf(row);
+  };
+  REQUIRE(group("Defeat the boss on Hard Mode.", false, false) == kGroup_Hard);
+  REQUIRE(group("Defeat the boss.", false, true) == kGroup_Bosses);
+  REQUIRE(group("Defeat the boss unhurt.", true, false) == kGroup_Challenges);
+  REQUIRE(group("Obtain a beam.", false, true) == kGroup_Upgrades);
+  REQUIRE(group("Download a map.", true, false) == kGroup_Exploration);
+  REQUIRE(group("Something new.", false, false) == kGroup_Other);
+
   // Never hardcore, never a secret in a URL, always the real server over https.
   for (const Request& r : server.seen) {
     REQUIRE(r.body.find("h=1") == std::string::npos);

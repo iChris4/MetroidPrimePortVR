@@ -95,11 +95,28 @@ void DrawList(const PortRetroAch::Client& client) {
   ImGui::Spacing();
   ImGui::ProgressBar(static_cast< float >(status.unlocked) / static_cast< float >(status.total), ImVec2(-1.f, 0.f),
                      progress.c_str());
-  for (const bool unlocked : {false, true}) {
-    ImGui::SeparatorText(unlocked ? "Unlocked" : "Locked");
+  static const char* const kNames[PortRetroAch::kGroup_Count] = {"Bosses and story", "Challenges", "Upgrades",
+                                                                 "Exploration",      "Hard mode",  "Other"};
+  for (int group = 0; group < PortRetroAch::kGroup_Count; ++group) {
+    int unlocked = 0;
+    int total = 0;
     for (const PortRetroAch::Row& row : client.List()) {
-      if (row.unlocked == unlocked) {
-        DrawRow(row);
+      if (PortRetroAch::GroupOf(row) == group) {
+        ++total;
+        unlocked += row.unlocked ? 1 : 0;
+      }
+    }
+    if (total == 0) {
+      continue;
+    }
+    const std::string title =
+        std::string(kNames[group]) + "  " + std::to_string(unlocked) + " / " + std::to_string(total);
+    ImGui::SeparatorText(title.c_str());
+    for (const bool done : {false, true}) { // the ones still to earn first
+      for (const PortRetroAch::Row& row : client.List()) {
+        if (row.unlocked == done && PortRetroAch::GroupOf(row) == group) {
+          DrawRow(row);
+        }
       }
     }
   }

@@ -66,9 +66,24 @@ struct Row {
   std::string progress; // "12/29", or empty
   uint32_t points = 0;
   std::string badge; // its picture's name, for BadgeFile
+  bool missable = false; // as the set marks it
+  bool story = false;    // the game can't be finished without it
   bool unlocked = false;
   bool unsupported = false;
 };
+
+// How the F1 list is divided, only for show: by the set's own marks and descriptions, so one added
+// later finds its place too.
+enum EGroup {
+  kGroup_Bosses,
+  kGroup_Challenges,
+  kGroup_Upgrades,
+  kGroup_Exploration,
+  kGroup_Hard,
+  kGroup_Other,
+  kGroup_Count
+};
+EGroup GroupOf(const Row& row);
 
 struct Event {
   std::string title;

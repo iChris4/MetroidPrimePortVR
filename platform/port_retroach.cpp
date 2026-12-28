@@ -122,6 +122,25 @@ std::string UserAgent() {
   return std::string("PrimedGun/") + MP_PRIMEDGUN_VERSION + " (" + system + ") " + library;
 }
 
+EGroup GroupOf(const Row& row) {
+  const std::string& text = row.description;
+  const auto has = [&text](const char* words) { return text.find(words) != std::string::npos; };
+  const auto starts = [&text](const char* word) { return text.compare(0, std::char_traits< char >::length(word), word) == 0; };
+  if (has("Hard Mode")) {
+    return kGroup_Hard;
+  }
+  if (starts("Visit") || starts("Download") || has("scan rate") || has("item co") || has("Log Book")) {
+    return kGroup_Exploration;
+  }
+  if (row.missable) {
+    return kGroup_Challenges;
+  }
+  if (starts("Obtain") || starts("Recover") || starts("Collect")) {
+    return kGroup_Upgrades;
+  }
+  return row.story || starts("Defeat") ? kGroup_Bosses : kGroup_Other;
+}
+
 // The jobs, one after another on one thread; what each leaves to do runs in Frame.
 struct Client::Impl {
   using Work = std::function< void() >;
@@ -273,6 +292,9 @@ struct Client::Impl {
 
 namespace {
 
+// The server's own notices ("Unknown Emulator") come as achievements from here on.
+constexpr uint32_t kNotice = 101000000;
+
 Row MakeRow(const rc_client_achievement_t& a) {
   Row row;
   row.id = a.id;
@@ -285,6 +307,8 @@ Row MakeRow(const rc_client_achievement_t& a) {
       row.badge += *c;
     }
   }
+  row.missable = a.type == RC_CLIENT_ACHIEVEMENT_TYPE_MISSABLE;
+  row.story = a.type == RC_CLIENT_ACHIEVEMENT_TYPE_PROGRESSION || a.type == RC_CLIENT_ACHIEVEMENT_TYPE_WIN;
   row.unlocked = a.unlocked != RC_CLIENT_ACHIEVEMENT_UNLOCKED_NONE;
   row.unsupported = a.bucket == RC_CLIENT_ACHIEVEMENT_BUCKET_UNSUPPORTED;
   return row;
@@ -541,6 +565,9 @@ void Client::Refresh() {
     }
     for (uint32_t i = 0; i < bucket.num_achievements; ++i) {
       const rc_client_achievement_t& a = *bucket.achievements[i];
+      if (a.id >= kNotice) {
+        continue;
+      }
       const Row row = MakeRow(a);
       ++mStatus.total;
       mStatus.unlocked += row.unlocked ? 1 : 0;
