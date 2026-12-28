@@ -25,11 +25,13 @@ namespace PortRetroAch {
 
 // Off: nothing is sent, only read. RetroAchievements' rules for ports (their docs, "Recomps &
 // Decomps", December 9, 2026) want the server's own conditions evaluated by rcheevos over the
-// console's memory addresses, and the game identified by the disc's hash. Watcher and Tracker
-// decide here instead, and kGameId is fixed, so what they decide must not reach an account.
+// console's memory addresses. Watcher and Tracker decide here instead, so what they decide must
+// not reach an account.
 inline constexpr bool kSendAwards = false;
 
-inline constexpr uint32_t kGameId = 3154; // Metroid Prime (GameCube)
+// The disc's hash, which tells the server the game (port_retroach_disc.cpp). Empty when it can't
+// be read. Slow: not on the main thread.
+std::string DiscHash();
 
 struct Request {
   std::string url;
@@ -60,8 +62,9 @@ public:
 
   // With a password, or with the token of an earlier login.
   EOutcome Login(const std::string& user, const std::string& password, const std::string& token);
-  // The set's achievements, with its own names.
-  EOutcome FetchSet();
+  // The set of the disc with that hash, with its own names and conditions. Refused when
+  // RetroAchievements doesn't know the disc.
+  EOutcome FetchSet(const std::string& hash);
   // What the account has, without starting a session.
   EOutcome FetchUnlocks();
   // Tells the server the game is being played; it answers with what the account has.
@@ -73,6 +76,9 @@ public:
   void Forget();
 
   bool HasSet() const { return mHasSet; }
+  // The server's reply with the set, as it came: no login in it.
+  const std::string& SetReply() const { return mSetReply; }
+  uint32_t Game() const { return mGame; }
   bool HasUnlocks() const { return mHasUnlocks; }
   const std::set< uint32_t >& Unlocks() const { return mUnlocked; }
   bool Has(uint32_t id) const { return mUnlocked.count(id) != 0; }
@@ -97,6 +103,8 @@ private:
   std::string mMessage;
   std::map< uint32_t, Names > mSet;
   bool mHasSet = false;
+  std::string mSetReply;
+  uint32_t mGame = 0;
   bool mHasUnlocks = false;
   std::set< uint32_t > mUnlocked;
   std::set< uint32_t > mRefused;

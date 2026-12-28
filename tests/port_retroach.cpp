@@ -1,7 +1,10 @@
 // The RetroAchievements conversation against a stand-in server.
+#include "port_disc_verify.h"
 #include "port_retroach.h"
 #include "port_test.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -9,11 +12,52 @@ extern const char kMpPrimedGunVersion[] = "test";
 
 using namespace PortRetroAch;
 
+// A stand-in disc: a header, an apploader and a DOL of two sections.
+namespace PortDiscVerify {
+namespace {
+const std::vector< uint8_t >& Disc() {
+  static const std::vector< uint8_t > disc = [] {
+    std::vector< uint8_t > d(0x6000);
+    for (size_t i = 0; i < d.size(); ++i) {
+      d[i] = static_cast< uint8_t >(i * 7);
+    }
+    const auto put = [&d](size_t at, uint32_t value) {
+      for (int i = 0; i < 4; ++i) {
+        d[at + i] = static_cast< uint8_t >(value >> (24 - 8 * i));
+      }
+    };
+    put(0x1c, 0xC2339F3D);
+    put(0x420, 0x3000); // the DOL
+    put(0x2454, 0x100); // the apploader's sizes
+    put(0x2458, 0x40);
+    for (int i = 0; i < 18; ++i) {
+      put(0x3000 + i * 4, i == 0 ? 0x100 : i == 7 ? 0x1000 : 0);
+      put(0x3090 + i * 4, i == 0 ? 0xF00 : i == 7 ? 0x800 : 0);
+    }
+    return d;
+  }();
+  return disc;
+}
+int sHandle;
+} // namespace
+std::string ImagePath() { return "disc.rvz"; }
+void* OpenDisc(const std::string&) { return &sHandle; }
+size_t ReadDisc(void*, int64_t offset, void* out, size_t size) {
+  const std::vector< uint8_t >& disc = Disc();
+  const size_t at = std::min(static_cast< size_t >(offset), disc.size());
+  const size_t got = std::min(size, disc.size() - at);
+  std::copy_n(disc.begin() + static_cast< ptrdiff_t >(at), got, static_cast< uint8_t* >(out));
+  return got;
+}
+void CloseDisc(void*) {}
+} // namespace PortDiscVerify
+
 namespace {
 
 struct Server {
   std::vector< Request > seen;
   bool down = false;
+  std::string discHash;
   uint32_t refuse = 0;
   bool refuseOffset = false;
 
@@ -33,11 +77,14 @@ struct Server {
       }
       return {401, R"({"Success":false,"Error":"Invalid user/password combination. Please try again.","Status":401,"Code":"invalid_credentials"})"};
     }
-    if (Has(body, "r=patch")) {
-      return {200, R"({"Success":true,"PatchData":{"ID":3154,"Title":"Metroid Prime","ConsoleID":16,"ImageIcon":"/i.png","ImageIconURL":"https://x/i.png","RichPresencePatch":"","Achievements":[)"
-                   R"({"ID":437019,"MemAddr":"0=1","Title":"First","Description":"One","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
-                   R"({"ID":410522,"MemAddr":"0=1","Title":"Second","Description":"Two","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
-                   R"({"ID":999,"MemAddr":"0=1","Title":"Draft","Description":"No","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":5,"Type":null,"Rarity":1.0,"RarityHardcore":1.0}],"Leaderboards":[]}})"};
+    if (Has(body, "r=achievementsets")) {
+      if (!Has(body, "m=" + discHash)) {
+        return {404, R"({"Success":false,"Error":"Unknown game.","Code":"not_found","Status":404})"};
+      }
+      return {200, R"({"Success":true,"GameId":3154,"Title":"Metroid Prime","ConsoleId":16,"ImageIconUrl":"https://x/i.png","RichPresenceGameId":3154,"RichPresencePatch":"","Sets":[{"AchievementSetId":1,"GameId":3154,"Title":null,"Type":"core","ImageIconUrl":"https://x/i.png","Achievements":[)"
+      R"({"ID":437019,"MemAddr":"0=1","Title":"First","Description":"One","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
+      R"({"ID":410522,"MemAddr":"0=1","Title":"Second","Description":"Two","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
+      R"({"ID":999,"MemAddr":"0=1","Title":"Draft","Description":"No","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":5,"Type":null,"Rarity":1.0,"RarityHardcore":1.0}],"Leaderboards":[]}]})"};
     }
     if (Has(body, "r=unlocks")) {
       return {200, Has(body, "h=1") ? R"({"Success":true,"UserUnlocks":[437019],"GameID":3154,"HardcoreMode":true})"
@@ -85,7 +132,15 @@ int main() {
 
   // Before the set is known nothing has a place in it, so nothing is sent.
   REQUIRE(session.Sync({{437019, 0}}, 1000) == kOutcome_Ok && server.Awards() == 0);
-  REQUIRE(session.FetchSet() == kOutcome_Ok && session.HasSet());
+  // The game is told by the disc: a stand-in one. rc_hash takes the DOL's section offsets from the
+  // start of the disc.
+  const std::string hash = DiscHash();
+  REQUIRE(hash == "8802a8148b8c5d1f28930e6e604998e6");
+  server.discHash = hash;
+  REQUIRE(session.FetchSet("") == kOutcome_Refused && !session.HasSet());
+  REQUIRE(session.FetchSet("0123456789abcdef0123456789abcdef") == kOutcome_Refused && !session.HasSet());
+  REQUIRE(session.FetchSet(hash) == kOutcome_Ok && session.HasSet() && session.Game() == 3154);
+  REQUIRE(session.SetReply().find("MemAddr") != std::string::npos);
   REQUIRE(session.Set().size() == 2 && session.Set().at(437019).title == "First");
   REQUIRE(session.Set().at(437019).points == 5 && session.Set().at(437019).badge == "u");
   // What the account has, in either mode, before a game is played.

@@ -133,35 +133,50 @@ EOutcome Session::Login(const std::string& user, const std::string& password, co
   return outcome;
 }
 
-EOutcome Session::FetchSet() {
-  rc_api_fetch_game_data_request_t params = {};
+EOutcome Session::FetchSet(const std::string& hash) {
+  if (hash.empty()) {
+    mMessage = "The disc can't be read.";
+    return kOutcome_Refused;
+  }
+  rc_api_fetch_game_sets_request_t params = {};
   params.username = mUser.c_str();
   params.api_token = mToken.c_str();
-  params.game_id = kGameId;
+  params.game_hash = hash.c_str();
   ApiRequest api;
-  if (rc_api_init_fetch_game_data_request_hosted(&api.raw, &params, nullptr) != RC_OK) {
+  if (rc_api_init_fetch_game_sets_request_hosted(&api.raw, &params, nullptr) != RC_OK) {
     return kOutcome_Refused;
   }
   const Reply reply = Send(mTransport, api);
-  rc_api_fetch_game_data_response_t response = {};
+  rc_api_fetch_game_sets_response_t response = {};
   const rc_api_server_response_t server = ServerReply(reply);
   EOutcome outcome;
-  if (rc_api_process_fetch_game_data_server_response(&response, &server) == RC_OK &&
-      response.response.succeeded) {
+  if (rc_api_process_fetch_game_sets_server_response(&response, &server) == RC_OK && response.response.succeeded &&
+      response.id != 0) {
     mSet.clear();
-    for (uint32_t i = 0; i < response.num_achievements; ++i) {
-      const rc_api_achievement_definition_t& a = response.achievements[i];
-      if (a.category == RC_ACHIEVEMENT_CATEGORY_PROMOTED) {
-        mSet[a.id] = {a.title != nullptr ? a.title : "", a.description != nullptr ? a.description : "",
-                      a.points, a.badge_url != nullptr ? a.badge_url : ""};
+    for (uint32_t s = 0; s < response.num_sets; ++s) {
+      const rc_api_achievement_set_definition_t& set = response.sets[s];
+      if (set.type != RC_ACHIEVEMENT_SET_TYPE_CORE) {
+        continue;
+      }
+      for (uint32_t i = 0; i < set.num_achievements; ++i) {
+        const rc_api_achievement_definition_t& a = set.achievements[i];
+        if (a.category == RC_ACHIEVEMENT_CATEGORY_PROMOTED) {
+          mSet[a.id] = {a.title != nullptr ? a.title : "", a.description != nullptr ? a.description : "",
+                        a.points, a.badge_url != nullptr ? a.badge_url : ""};
+        }
       }
     }
+    mGame = response.session_game_id != 0 ? response.session_game_id : response.id;
+    mSetReply = reply.body;
     mHasSet = true;
     outcome = kOutcome_Ok;
+  } else if (response.response.succeeded || reply.status == 404) {
+    mMessage = "RetroAchievements doesn't know this disc.";
+    outcome = kOutcome_Refused;
   } else {
     outcome = Failed(reply, response.response.error_message);
   }
-  rc_api_destroy_fetch_game_data_response(&response);
+  rc_api_destroy_fetch_game_sets_response(&response);
   return outcome;
 }
 
@@ -172,7 +187,7 @@ EOutcome Session::FetchUnlocks() {
     rc_api_fetch_user_unlocks_request_t params = {};
     params.username = mUser.c_str();
     params.api_token = mToken.c_str();
-    params.game_id = kGameId;
+    params.game_id = mGame;
     params.hardcore = hardcore;
     ApiRequest api;
     if (rc_api_init_fetch_user_unlocks_request_hosted(&api.raw, &params, nullptr) != RC_OK) {
@@ -204,7 +219,7 @@ EOutcome Session::Start() {
   rc_api_start_session_request_t params = {};
   params.username = mUser.c_str();
   params.api_token = mToken.c_str();
-  params.game_id = kGameId;
+  params.game_id = mGame;
   params.hardcore = 0;
   ApiRequest api;
   if (rc_api_init_start_session_request_hosted(&api.raw, &params, nullptr) != RC_OK) {
@@ -290,7 +305,7 @@ EOutcome Session::Ping(const std::string& presence) {
   rc_api_ping_request_t params = {};
   params.username = mUser.c_str();
   params.api_token = mToken.c_str();
-  params.game_id = kGameId;
+  params.game_id = mGame;
   params.rich_presence = presence.c_str();
   params.hardcore = 0;
   ApiRequest api;
@@ -472,6 +487,15 @@ struct Runtime {
     }
   }
 
+  // The set's conditions, to check the memory they read against what the port has. No login in it.
+  static void KeepSet(const std::string& login, const std::string& hash, const Session& session) {
+    std::ofstream out(PortUtf8::FromUtf8(login).parent_path() / "retroachievements_set.json",
+                      std::ios::binary | std::ios::trunc);
+    out << session.SetReply();
+    PortLog::Write("[retroachievements] disc %s is game %u, %zu achievements\n", hash.c_str(), session.Game(),
+                   session.Set().size());
+  }
+
   void SaveLogin(const std::string& file, const std::string& user, const std::string& token) {
     const std::filesystem::path path = PortUtf8::FromUtf8(file);
     std::filesystem::path part = path;
@@ -580,7 +604,12 @@ struct Runtime {
         rejected = outcome == kOutcome_Refused;
       }
       if (outcome == kOutcome_Ok && !session.HasSet()) {
-        outcome = session.FetchSet();
+        const std::string hash = DiscHash();
+        PortLog::Write("[retroachievements] disc hash %s\n", hash.empty() ? "unknown" : hash.c_str());
+        outcome = session.FetchSet(hash);
+        if (outcome == kOutcome_Ok) {
+          KeepSet(file, hash, session);
+        }
       }
       // Before a game is loaded too, for the list. Not worth stopping for: Start tells it again.
       if (outcome == kOutcome_Ok && !session.HasUnlocks() && !unlocksRefused) {
