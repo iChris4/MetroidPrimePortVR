@@ -979,6 +979,10 @@
   earned offline or before logging in are sent the next time a game is played. The password is
   sent once, over TLS, and not kept; the name and a login token are, in `retroachievements.txt`
   in the user folder, until logging out. Switched off, nothing is sent.
+  What the account already has counts as earned in the list, and gives no notice: `achievement_encore`
+  (Encore mode, default off) shows it again for any already earned, once for each game loaded.
+  `achievement_spectator` (Spectator mode, default off) sends none while it's on; they go when it's
+  turned off. There is no hardcore mode, which ports may not use.
   The set's names and pictures are shown then, the pictures kept in `retroachievements_badges`
   (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
 - Update check (F1 > System > Updates; on by default, `update_check`,

@@ -39,6 +39,10 @@ struct Server {
                    R"({"ID":410522,"MemAddr":"0=1","Title":"Second","Description":"Two","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
                    R"({"ID":999,"MemAddr":"0=1","Title":"Draft","Description":"No","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":5,"Type":null,"Rarity":1.0,"RarityHardcore":1.0}],"Leaderboards":[]}})"};
     }
+    if (Has(body, "r=unlocks")) {
+      return {200, Has(body, "h=1") ? R"({"Success":true,"UserUnlocks":[437019],"GameID":3154,"HardcoreMode":true})"
+                                    : R"({"Success":true,"UserUnlocks":[410522],"GameID":3154,"HardcoreMode":false})"};
+    }
     if (Has(body, "r=startsession")) {
       return {200, R"({"Success":true,"HardcoreUnlocks":[],"Unlocks":[{"ID":410522,"When":1700000000}],"ServerNow":1700000001})"};
     }
@@ -84,6 +88,12 @@ int main() {
   REQUIRE(session.FetchSet() == kOutcome_Ok && session.HasSet());
   REQUIRE(session.Set().size() == 2 && session.Set().at(437019).title == "First");
   REQUIRE(session.Set().at(437019).points == 5 && session.Set().at(437019).badge == "u");
+  // What the account has, in either mode, before a game is played.
+  server.down = true;
+  REQUIRE(session.FetchUnlocks() == kOutcome_Later && !session.HasUnlocks());
+  server.down = false;
+  REQUIRE(session.FetchUnlocks() == kOutcome_Ok && session.HasUnlocks());
+  REQUIRE(session.Has(410522) && session.Has(437019) && session.Unlocks().size() == 2);
   REQUIRE(session.Start() == kOutcome_Ok);
   REQUIRE(session.Has(410522) && !session.Has(437019));
 
@@ -121,7 +131,7 @@ int main() {
   }
 
   session.Forget();
-  REQUIRE(session.Token().empty() && session.User().empty() && !session.Has(410522));
+  REQUIRE(session.Token().empty() && session.User().empty() && !session.Has(410522) && !session.HasUnlocks());
 
   std::string host;
   std::string path;

@@ -398,7 +398,7 @@ struct Counts {
 class Tracker {
 public:
   // An item picked up in play; `holds(item)` tells whether Samus has another one. Returns the
-  // rows of kList this earned for the first time.
+  // rows of kList this earned for the first time (see SetEncore).
   template < class Holds >
   std::vector< size_t > Pickup(int item, const Counts& before, const Counts& after, bool hard, int64_t now,
                                Holds holds) {
@@ -499,14 +499,25 @@ public:
     return text;
   }
 
+  // Encore: one earned before is returned again, once per game loaded. The date stays the first.
+  void SetEncore(bool encore) { mEncore = encore; }
+  void Rearm() { mSeen = {}; }
+
 private:
   void Earn(size_t row, int64_t now, std::vector< size_t >& earned) {
-    if (!mEarned[row]) {
+    const bool first = !mEarned[row];
+    if (first) {
       mEarned[row] = true;
       mWhen[row] = now;
+    }
+    if (first || (mEncore && !mSeen[row])) {
       earned.push_back(row);
     }
+    mSeen[row] = true;
   }
+
+  bool mEncore = false;
+  std::array< bool, kList.size() > mSeen = {}; // since the game was loaded
 
   std::array< bool, kList.size() > mEarned = {};
   std::array< int64_t, kList.size() > mWhen = {};
@@ -524,6 +535,7 @@ void Tick();
 void OnGameLoaded();
 // From the bosses' AI and CStateManager::ApplyLocalDamage (see Watcher).
 Watcher& Watch();
+// Here, or on the RetroAchievements account logged in to.
 bool Earned(size_t row);
 // The notices, oldest first: the overlay takes each to show it (PortDebug::DrawAchievementToast).
 struct Notice {

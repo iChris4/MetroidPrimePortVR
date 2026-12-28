@@ -56,6 +56,8 @@ public:
   EOutcome Login(const std::string& user, const std::string& password, const std::string& token);
   // The set's achievements, with its own names.
   EOutcome FetchSet();
+  // What the account has, without starting a session.
+  EOutcome FetchUnlocks();
   // Tells the server the game is being played; it answers with what the account has.
   EOutcome Start();
   // Sends each one the set has and the account doesn't. One refused isn't sent again until the
@@ -65,6 +67,8 @@ public:
   void Forget();
 
   bool HasSet() const { return mHasSet; }
+  bool HasUnlocks() const { return mHasUnlocks; }
+  const std::set< uint32_t >& Unlocks() const { return mUnlocked; }
   bool Has(uint32_t id) const { return mUnlocked.count(id) != 0; }
   const std::string& User() const { return mUser; }
   const std::string& Token() const { return mToken; }
@@ -87,6 +91,7 @@ private:
   std::string mMessage;
   std::map< uint32_t, Names > mSet;
   bool mHasSet = false;
+  bool mHasUnlocks = false;
   std::set< uint32_t > mUnlocked;
   std::set< uint32_t > mRefused;
 };
@@ -111,17 +116,20 @@ struct Status {
   std::string user;
   std::string message; // why the last login failed, or empty
   bool inSession = false;
-  int onAccount = 0; // of the ones earned here
-  int waiting = 0;
+  int onAccount = 0; // of the set, wherever they were earned
+  int waiting = 0;   // earned here, not on the account yet
 };
 
 // Once a frame while achievements are on: what's earned, and whether a game is being played.
+// With `send` off (spectator mode) what's earned waits here.
 // The first call reads the login kept from before. Not called, nothing is sent.
 void Update(const std::string& loginFile, const std::vector< Earned >& earned, bool playing,
-            const std::string& presence);
+            const std::string& presence, bool send);
 void Login(const std::string& user, const std::string& password);
 void Logout();
 Status GetStatus();
+// Whether the account has it, once known.
+bool OnAccount(uint32_t id);
 // The set's own name and description, once known.
 bool SetNames(uint32_t id, Session::Names& out);
 // The achievement's picture (PNG) once downloaded, else empty. Kept in retroachievements_badges

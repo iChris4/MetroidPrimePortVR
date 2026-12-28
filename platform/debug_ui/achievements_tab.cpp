@@ -49,10 +49,11 @@ void DrawRetroAchievements() {
     break;
   default:
     ImGui::TextColored(ThemeGoodColor(), "RetroAchievements: %s, Casual mode", status.user.c_str());
-    if (status.inSession) {
-      ImGui::Text("On your account: %d. Waiting to be sent: %d.", status.onAccount, status.waiting);
-    } else {
-      ImGui::TextUnformatted("Load a game to send what you earned.");
+    ImGui::Text("On your account: %d. Waiting to be sent: %d.", status.onAccount, status.waiting);
+    if (status.waiting > 0 && sAchievementSpectator) {
+      ImGui::TextUnformatted("Spectator mode is on: they wait here.");
+    } else if (status.waiting > 0 && !status.inSession) {
+      ImGui::TextUnformatted("Load a game to send them.");
     }
     break;
   }
@@ -132,6 +133,18 @@ void DrawAchievementsTab() {
   if (ImGui::Button("Test notice")) {
     PortAchievements::ShowSample();
   }
+  bool encore = sAchievementEncore;
+  if (ImGui::Checkbox("Encore mode", &encore)) {
+    SetAchievementEncore(encore);
+  }
+  ItemHelp("Shows the notice again for achievements you already have, here or on your "
+           "RetroAchievements account, once for each game loaded. Nothing you have is lost.");
+  bool spectator = sAchievementSpectator;
+  if (ImGui::Checkbox("Spectator mode", &spectator)) {
+    SetAchievementSpectator(spectator);
+  }
+  ItemHelp("Sends no achievements to RetroAchievements while it's on. They're still earned here, "
+           "and go when it's turned off.");
   int place = sAchievementPlace;
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
   if (ImGui::Combo("Notice position", &place, "Bottom left\0Bottom center\0Bottom right\0Top left\0Top center\0Top right\0")) {

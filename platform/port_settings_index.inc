@@ -330,6 +330,8 @@
 {"Archipelago", "Chat", "", "Send", "chat message say send"},
 {"Achievements", "", "Achievements", "Achievements (experimental)", "achievements trophies unlock notice"},
 {"Achievements", "", "Achievements", "Test notice", "achievements sample message"},
+{"Achievements", "", "Achievements", "Encore mode", "achievements again repeat already earned retroachievements replay"},
+{"Achievements", "", "Achievements", "Spectator mode", "achievements retroachievements send submit offline"},
 {"Achievements", "", "Achievements", "Notice position", "achievements banner popup corner left right top bottom center"},
 {"Achievements", "", "Achievements", "Notice size", "achievements banner popup small medium large scale"},
 {"Achievements", "", "Achievements", "RetroAchievements name", "retroachievements account user login"},

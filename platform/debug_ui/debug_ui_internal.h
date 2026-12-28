@@ -233,6 +233,8 @@ extern bool sUnlockFusionSuit;
 extern bool sUnlockGalleries;
 extern bool sSpeedrunTimer;
 extern bool sAchievements;
+extern bool sAchievementEncore;
+extern bool sAchievementSpectator;
 extern int sAchievementPlace;
 extern int sAchievementSize;
 extern bool sLiveSplit;

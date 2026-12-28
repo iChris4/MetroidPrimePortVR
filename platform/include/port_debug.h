@@ -691,6 +691,12 @@ void SetSpeedrunTimer(bool enabled);
 // Achievements, kept on this PC (port_achievements.h). Off under Original experience.
 bool Achievements();
 void SetAchievements(bool enabled);
+// Encore: the notice again for ones already earned. Spectator: nothing earned is sent to
+// RetroAchievements while it's on.
+bool AchievementEncore();
+void SetAchievementEncore(bool enabled);
+bool AchievementSpectator();
+void SetAchievementSpectator(bool enabled);
 // Where the overlay shows their notice, and how large.
 enum EAchievementPlace {
   kAchievementPlace_BottomLeft,

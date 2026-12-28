@@ -98,6 +98,7 @@ void Session::Forget() {
   mUser.clear();
   Wipe(mToken);
   mMessage.clear();
+  mHasUnlocks = false;
   mUnlocked.clear();
   mRefused.clear();
 }
@@ -121,6 +122,7 @@ EOutcome Session::Login(const std::string& user, const std::string& password, co
       response.username != nullptr && response.api_token != nullptr) {
     mUser = response.username;
     mToken = response.api_token;
+    mHasUnlocks = false;
     mUnlocked.clear();
     mRefused.clear();
     outcome = kOutcome_Ok;
@@ -163,6 +165,41 @@ EOutcome Session::FetchSet() {
   return outcome;
 }
 
+EOutcome Session::FetchUnlocks() {
+  std::set< uint32_t > unlocked;
+  // The server keeps the two modes apart; this only reads, and either counts as having it.
+  for (const uint32_t hardcore : {0u, 1u}) {
+    rc_api_fetch_user_unlocks_request_t params = {};
+    params.username = mUser.c_str();
+    params.api_token = mToken.c_str();
+    params.game_id = kGameId;
+    params.hardcore = hardcore;
+    ApiRequest api;
+    if (rc_api_init_fetch_user_unlocks_request_hosted(&api.raw, &params, nullptr) != RC_OK) {
+      return kOutcome_Refused;
+    }
+    const Reply reply = Send(mTransport, api);
+    rc_api_fetch_user_unlocks_response_t response = {};
+    const rc_api_server_response_t server = ServerReply(reply);
+    EOutcome outcome = kOutcome_Ok;
+    if (rc_api_process_fetch_user_unlocks_server_response(&response, &server) == RC_OK &&
+        response.response.succeeded) {
+      for (uint32_t i = 0; i < response.num_achievement_ids; ++i) {
+        unlocked.insert(response.achievement_ids[i]);
+      }
+    } else {
+      outcome = Failed(reply, response.response.error_message);
+    }
+    rc_api_destroy_fetch_user_unlocks_response(&response);
+    if (outcome != kOutcome_Ok) {
+      return outcome;
+    }
+  }
+  mUnlocked = unlocked;
+  mHasUnlocks = true;
+  return kOutcome_Ok;
+}
+
 EOutcome Session::Start() {
   rc_api_start_session_request_t params = {};
   params.username = mUser.c_str();
@@ -187,6 +224,7 @@ EOutcome Session::Start() {
     for (uint32_t i = 0; i < response.num_hardcore_unlocks; ++i) {
       mUnlocked.insert(response.hardcore_unlocks[i].achievement_id);
     }
+    mHasUnlocks = true;
     outcome = kOutcome_Ok;
   } else {
     outcome = Failed(reply, response.response.error_message);
@@ -326,6 +364,7 @@ struct Runtime {
   std::vector< Earned > earned;
   Clock::time_point lastUpdate{};
   bool playing = false;
+  bool send = true;
   std::string presence;
   bool askLogin = false;
   bool askLogout = false;
@@ -338,6 +377,7 @@ struct Runtime {
   Status status;
   std::map< uint32_t, Session::Names > names;
   std::map< uint32_t, std::string > badges;
+  std::set< uint32_t > account; // what it has, of the set
 
   std::set< uint32_t > badgesTried; // the worker's own
 
@@ -463,6 +503,7 @@ struct Runtime {
     Session session([this](const Request& request) { return Post(request); });
     bool verified = false;
     bool started = false;
+    bool unlocksRefused = false;
     int delay = 30;
     Clock::time_point nextTry{};
     Clock::time_point nextPing{};
@@ -478,6 +519,7 @@ struct Runtime {
         Wipe(keptToken);
         keptUser.clear();
         session.Forget();
+        account.clear();
         verified = started = false;
         status = {};
         DeleteLogin(file);
@@ -494,6 +536,7 @@ struct Runtime {
         lock.lock();
         verified = outcome == kOutcome_Ok;
         started = false;
+        account.clear();
         status = {};
         if (verified) {
           keptUser = session.User();
@@ -521,7 +564,8 @@ struct Runtime {
         status.inSession = started;
         continue;
       }
-      const std::vector< Earned > have = earned;
+      std::vector< Earned > have = earned;
+      const bool sending = send;
       const bool inPlay = playing;
       const std::string where = presence;
       const std::string user = keptUser;
@@ -538,6 +582,14 @@ struct Runtime {
       if (outcome == kOutcome_Ok && !session.HasSet()) {
         outcome = session.FetchSet();
       }
+      // Before a game is loaded too, for the list. Not worth stopping for: Start tells it again.
+      if (outcome == kOutcome_Ok && !session.HasUnlocks() && !unlocksRefused) {
+        outcome = session.FetchUnlocks();
+        if (outcome == kOutcome_Refused) {
+          unlocksRefused = true;
+          outcome = kOutcome_Ok;
+        }
+      }
       started = started && inPlay;
       if (outcome == kOutcome_Ok && inPlay && !started) {
         outcome = session.Start();
@@ -547,7 +599,7 @@ struct Runtime {
           PortLog::Write("[retroachievements] session started, casual mode\n");
         }
       }
-      if (outcome == kOutcome_Ok && started) {
+      if (outcome == kOutcome_Ok && started && sending) {
         outcome = session.Sync(have, static_cast< int64_t >(std::time(nullptr)));
       }
       if (outcome == kOutcome_Ok && started && Clock::now() >= nextPing) {
@@ -563,6 +615,7 @@ struct Runtime {
         Wipe(keptToken);
         keptUser.clear();
         DeleteLogin(file);
+        account.clear();
         status = {};
         status.message = "RetroAchievements asks you to log in again.";
         PortLog::Write("[retroachievements] the kept login was turned down\n");
@@ -574,10 +627,16 @@ struct Runtime {
       status.inSession = started;
       status.onAccount = status.waiting = 0;
       for (const Earned& one : have) {
-        if (names.count(one.id) != 0) {
-          ++(session.Has(one.id) ? status.onAccount : status.waiting);
+        status.waiting += names.count(one.id) != 0 && !session.Has(one.id) ? 1 : 0;
+      }
+      account.clear();
+      for (const uint32_t id : session.Unlocks()) {
+        if (names.count(id) != 0) {
+          account.insert(id);
+          have.push_back({id, 0}); // their pictures first too
         }
       }
+      status.onAccount = static_cast< int >(account.size());
       if (outcome == kOutcome_Ok) {
         status.status = kStatus_Online;
         delay = 30;
@@ -643,7 +702,7 @@ Runtime& GetRuntime() {
 } // namespace
 
 void Update(const std::string& loginFile, const std::vector< Earned >& earned, bool playing,
-            const std::string& presence) {
+            const std::string& presence, bool send) {
   Runtime& rt = GetRuntime();
   std::lock_guard< std::mutex > lock(rt.mutex);
   if (!rt.loaded) {
@@ -665,6 +724,7 @@ void Update(const std::string& loginFile, const std::vector< Earned >& earned, b
   rt.earned = earned;
   rt.playing = playing;
   rt.presence = presence;
+  rt.send = send;
   if (more) {
     rt.wake.notify_all();
   }
@@ -698,6 +758,12 @@ Status GetStatus() {
   Runtime& rt = GetRuntime();
   std::lock_guard< std::mutex > lock(rt.mutex);
   return rt.status;
+}
+
+bool OnAccount(uint32_t id) {
+  Runtime& rt = GetRuntime();
+  std::lock_guard< std::mutex > lock(rt.mutex);
+  return rt.account.count(id) != 0;
 }
 
 bool SetNames(uint32_t id, Session::Names& out) {

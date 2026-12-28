@@ -175,7 +175,10 @@ bool HardMode() { return gpGameState != nullptr && gpGameState->GetHardMode(); }
 void Announce(const std::vector< size_t >& earned) {
   for (const size_t row : earned) {
     PortLog::Write("[achievements] earned %s\n", kList[row].id);
-    Notify(row, false);
+    // One the account already had is no news, unless encore asks for it.
+    if (PortDebug::AchievementEncore() || !PortRetroAch::OnAccount(kList[row].set)) {
+      Notify(row, false);
+    }
   }
   if (!earned.empty()) {
     Save();
@@ -256,6 +259,7 @@ void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_
     return;
   }
   EnsureLoaded();
+  sTracker.SetEncore(PortDebug::AchievementEncore());
   Announce(sTracker.Pickup(item, before, Count(state, item), HardMode(),
                            static_cast< int64_t >(std::time(nullptr)), [&state](int other) {
                              return state.HasPowerUp(static_cast< CPlayerState::EItemType >(other));
@@ -263,7 +267,10 @@ void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_
   sWatcher.OnPickup(item, room, !before.held);
 }
 
-void OnGameLoaded() { sWatcher.Rebase(); }
+void OnGameLoaded() {
+  sWatcher.Rebase();
+  sTracker.Rearm();
+}
 
 Watcher& Watch() { return sWatcher; }
 
@@ -289,6 +296,7 @@ void Tick() {
       sNextTotals = now + std::chrono::seconds(1);
     }
     LookAround(*mgr, totals);
+    sTracker.SetEncore(PortDebug::AchievementEncore());
     for (const EEvent event : sWatcher.Take()) {
       Announce(sTracker.Event(event, HardMode(), static_cast< int64_t >(std::time(nullptr))));
     }
@@ -309,12 +317,13 @@ void Tick() {
   }
   // An elevator ride or a load isn't leaving the game.
   const bool session = sLastPlayed != Clock::time_point() && now - sLastPlayed < std::chrono::seconds(60);
-  PortRetroAch::Update(PortPaths::UserFolder() + "retroachievements.txt", earned, session, sPresence);
+  PortRetroAch::Update(PortPaths::UserFolder() + "retroachievements.txt", earned, session, sPresence,
+                       !PortDebug::AchievementSpectator());
 }
 
 bool Earned(size_t row) {
   EnsureLoaded();
-  return sTracker.Earned(row);
+  return sTracker.Earned(row) || (row < kList.size() && PortRetroAch::OnAccount(kList[row].set));
 }
 
 void ShowSample() { Notify(0, true); }

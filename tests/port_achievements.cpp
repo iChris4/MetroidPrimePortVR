@@ -248,6 +248,19 @@ int main() {
     REQUIRE(!Tracker().Event(static_cast< EEvent >(e), false, 100).empty());
   }
 
+  // Encore: again, once per game loaded, the first date kept.
+  Tracker encore;
+  REQUIRE(encore.Event(kEvent_Queen, false, 100).size() == 1);
+  encore.SetEncore(true);
+  REQUIRE(encore.Event(kEvent_Queen, false, 200).empty());
+  encore.Rearm();
+  REQUIRE((Ids(encore.Event(kEvent_Queen, false, 300)) == Set{"queen"}));
+  REQUIRE(encore.Event(kEvent_Queen, false, 300).empty());
+  REQUIRE(encore.When(Row("queen")) == 100);
+  encore.SetEncore(false);
+  encore.Rearm();
+  REQUIRE(encore.Event(kEvent_Queen, false, 400).empty());
+
   // Saved and read back.
   Tracker back;
   back.Load(t.Save());

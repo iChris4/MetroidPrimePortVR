@@ -504,6 +504,8 @@ const SettingKey kSettingKeys[] = {
      true, "keep_depth", "unmonitored_fence,validation"},
     BoolKey< &sSpeedrunTimer >("speedrun_timer"),
     BoolKey< &sAchievements >("achievements"),
+    BoolKey< &sAchievementEncore >("achievement_encore"),
+    BoolKey< &sAchievementSpectator >("achievement_spectator"),
     {"achievement_place",
      [](const std::string& value) {
        const int place = std::atoi(value.c_str());
