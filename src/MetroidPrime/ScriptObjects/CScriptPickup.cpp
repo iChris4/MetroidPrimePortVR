@@ -270,10 +270,14 @@ void CScriptPickup::Touch(CActor& act, CStateManager& mgr) {
         PortAp::AnnouncePickup(randoWorld, randoArea, randoEntity);
     }
     if (!apOwned) {
+#ifdef TARGET_PC
+      const PortAchievements::Counts achievementCounts =
+          PortAchievements::Count(*mgr.GetPlayerState(), static_cast< int >(itemType));
+#endif
       mgr.PlayerState()->InitializePowerUp(itemType, x260_capacity);
       mgr.PlayerState()->IncrPickUp(itemType, x25c_amount);
 #ifdef TARGET_PC
-      PortAchievements::OnPickup(*mgr.GetPlayerState(), static_cast< int >(itemType));
+      PortAchievements::OnPickup(*mgr.GetPlayerState(), static_cast< int >(itemType), achievementCounts);
 #endif
       if (mgr.GetWorld() != nullptr) {
         PortRandomizer::LogPickupGrant(

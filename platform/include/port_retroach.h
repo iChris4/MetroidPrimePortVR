@@ -1,0 +1,123 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+// RetroAchievements (retroachievements.org): sends the achievements earned here
+// (port_achievements.h) to the player's account, to the existing set of the GameCube game.
+//
+// RetroAchievements lets ports use a game's set in Casual mode without approval: the set as it
+// is, never a hardcore unlock, and a User-Agent of their own. So nothing here can ask for a
+// hardcore unlock.
+//
+// The password is sent once, over verified TLS, for the token the server returns. Only the name
+// and the token are kept, in retroachievements.txt in the user folder; logging out deletes it.
+// Neither is ever logged.
+//
+// The protocol and the achievement ids follow PrimeRecomp's runtime/retroach.c (MIT, see
+// packaging/licenses/primerecomp-MIT.txt). Requests and replies are rcheevos' (extern/rcheevos).
+
+namespace PortRetroAch {
+
+inline constexpr uint32_t kGameId = 3154; // Metroid Prime (GameCube)
+
+struct Request {
+  std::string url;
+  std::string body; // sent as a POST; never part of the URL or the log
+  std::string contentType;
+};
+struct Reply {
+  int status = 0; // HTTP status, 0 for no reply
+  std::string body;
+};
+using Transport = std::function< Reply(const Request&) >;
+
+struct Earned {
+  uint32_t id = 0;
+  int64_t when = 0; // Unix time, 0 if not known
+};
+
+enum EOutcome {
+  kOutcome_Ok,
+  kOutcome_Later,   // the server can't be reached or is busy: try again
+  kOutcome_Refused, // the server said no: Message()
+};
+
+// The conversation with the server, without a thread or a file so it can be tested.
+class Session {
+public:
+  explicit Session(Transport transport) : mTransport(std::move(transport)) {}
+
+  // With a password, or with the token of an earlier login.
+  EOutcome Login(const std::string& user, const std::string& password, const std::string& token);
+  // The set's achievements, with its own names.
+  EOutcome FetchSet();
+  // Tells the server the game is being played; it answers with what the account has.
+  EOutcome Start();
+  // Sends each one the set has and the account doesn't. One refused isn't sent again until the
+  // next Start.
+  EOutcome Sync(const std::vector< Earned >& earned, int64_t now);
+  EOutcome Ping(const std::string& presence);
+  void Forget();
+
+  bool HasSet() const { return mHasSet; }
+  bool Has(uint32_t id) const { return mUnlocked.count(id) != 0; }
+  const std::string& User() const { return mUser; }
+  const std::string& Token() const { return mToken; }
+  const std::string& Message() const { return mMessage; }
+  struct Names {
+    std::string title;
+    std::string description;
+  };
+  const std::map< uint32_t, Names >& Set() const { return mSet; }
+
+private:
+  EOutcome Award(const Earned& earned, int64_t now);
+  EOutcome Failed(const Reply& reply, const char* why);
+
+  Transport mTransport;
+  std::string mUser;
+  std::string mToken;
+  std::string mMessage;
+  std::map< uint32_t, Names > mSet;
+  bool mHasSet = false;
+  std::set< uint32_t > mUnlocked;
+  std::set< uint32_t > mRefused;
+};
+
+// retroachievements.txt: "user <name>" and "token <token>".
+bool ParseLogin(const std::string& text, std::string& user, std::string& token);
+std::string FormatLogin(const std::string& user, const std::string& token);
+
+// Port glue: one background thread. Main thread calls only, none of them blocks.
+
+enum EStatus {
+  kStatus_LoggedOut,
+  kStatus_Working,
+  kStatus_Online,
+  kStatus_Offline, // logged in, the server can't be reached now
+};
+struct Status {
+  EStatus status = kStatus_LoggedOut;
+  std::string user;
+  std::string message; // why the last login failed, or empty
+  bool inSession = false;
+  int onAccount = 0; // of the ones earned here
+  int waiting = 0;
+};
+
+// Once a frame while achievements are on: what's earned, and whether a game is being played.
+// The first call reads the login kept from before. Not called, nothing is sent.
+void Update(const std::string& loginFile, const std::vector< Earned >& earned, bool playing,
+            const std::string& presence);
+void Login(const std::string& user, const std::string& password);
+void Logout();
+Status GetStatus();
+// The set's own name and description, once known.
+bool SetNames(uint32_t id, Session::Names& out);
+
+} // namespace PortRetroAch

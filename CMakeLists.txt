@@ -404,6 +404,8 @@ set(MP_PORT_SOURCES
     platform/port_update_check.cpp
     platform/port_livesplit.cpp
     platform/port_achievements.cpp
+    platform/port_retroach.cpp
+    extern/rcheevos/rcheevos_unity.c
     platform/port_tracker.cpp
     platform/port_beam_doors.cpp
     platform/port_beam_doors_side.cpp
@@ -810,6 +812,8 @@ else()
     message(STATUS "OpenSSL not found: wss:// disabled")
 endif()
 mp_websocket_tls(metroid_prime_port)
+# The RetroAchievements requests (platform/port_retroach.cpp).
+target_include_directories(metroid_prime_port PRIVATE extern/rcheevos/include)
 if(ANDROID AND OpenSSL_FOUND)
     # The OpenSSL linked in is private to the game library. Exporting its
     # symbols would let them interpose on, or be interposed by, another copy in
@@ -1811,6 +1815,15 @@ if(MP_BUILD_TESTS)
     endif()
     mp_websocket_tls(port_update_check_tests)
     mp_port_test(port_achievements_tests SOURCES tests/port_achievements.cpp INCLUDES platform/include)
+    mp_port_test(port_retroach_tests
+        SOURCES tests/port_retroach.cpp platform/port_retroach.cpp platform/port_ws.cpp
+            extern/rcheevos/rcheevos_unity.c
+        INCLUDES platform/include extern/rcheevos/include
+        DEFINITIONS TARGET_PC)
+    if(WIN32)
+        target_link_libraries(port_retroach_tests PRIVATE ws2_32)
+    endif()
+    mp_websocket_tls(port_retroach_tests)
     mp_port_test(port_livesplit_tests SOURCES tests/port_livesplit.cpp INCLUDES platform/include)
     mp_port_test(port_savestate_tests
         SOURCES tests/port_savestate.cpp platform/port_savestate_format.cpp

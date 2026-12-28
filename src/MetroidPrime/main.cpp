@@ -1309,6 +1309,7 @@ int CMain::RsMain(int argc, const char* const* argv) {
         CGraphics::SetSimTimePresentLag(0.f);
         CGraphics::SetRenderTimePresentLag(0.f);
         PortSpeedrunTimer::Draw();
+        PortAchievements::Tick();
         PortAchievements::Draw();
         DrawDebugMetrics(t1, archSupport->GetStopwatch2());
 

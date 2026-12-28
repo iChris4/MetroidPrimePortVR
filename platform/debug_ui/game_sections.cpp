@@ -11,6 +11,7 @@
 #include "port_update_check.h"
 #include "port_achievements.h"
 #include "port_livesplit.h"
+#include "port_retroach.h"
 #include "port_skip_cutscenes.h"
 
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
@@ -283,6 +284,60 @@ void DrawSpeedrunSection() {
 
 }
 
+namespace {
+// Logging in to RetroAchievements. The password leaves the box as soon as it's handed over.
+void DrawRetroAchievements() {
+  static char sUser[64];
+  static char sPassword[128];
+  const PortRetroAch::Status status = PortRetroAch::GetStatus();
+  if (status.status == PortRetroAch::kStatus_LoggedOut) {
+    ImGui::InputTextWithHint("RetroAchievements name", "your retroachievements.org name", sUser, sizeof(sUser));
+    bool login = ImGui::InputTextWithHint("RetroAchievements password", "sent once, never kept", sPassword,
+                                          sizeof(sPassword),
+                                          ImGuiInputTextFlags_Password | ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::BeginDisabled(sUser[0] == 0 || sPassword[0] == 0);
+    login = ImGui::Button("Log in to RetroAchievements") || login;
+    ImGui::EndDisabled();
+    if (login && sUser[0] != 0 && sPassword[0] != 0) {
+      PortRetroAch::Login(sUser, sPassword);
+      volatile char* at = sPassword;
+      for (size_t i = 0; i < sizeof(sPassword); ++i) {
+        at[i] = 0;
+      }
+    }
+    ItemHelp("Sends the achievements earned here, earlier ones too, to your account: the GameCube "
+             "game's set, Casual mode only. Only a login token is kept, in retroachievements.txt in "
+             "the user folder: don't share that file.");
+    if (!status.message.empty()) {
+      ImGui::TextWrapped("%s", status.message.c_str());
+    }
+    return;
+  }
+  switch (status.status) {
+  case PortRetroAch::kStatus_Working:
+    ImGui::TextUnformatted("RetroAchievements: logging in...");
+    break;
+  case PortRetroAch::kStatus_Offline:
+    ImGui::Text("RetroAchievements: %s, can't be reached now, trying again later", status.user.c_str());
+    break;
+  default:
+    ImGui::TextColored(ThemeGoodColor(), "RetroAchievements: %s, Casual mode", status.user.c_str());
+    if (status.inSession) {
+      ImGui::Text("On your account: %d. Waiting to be sent: %d.", status.onAccount, status.waiting);
+    } else {
+      ImGui::TextUnformatted("Load a game to send what you earned.");
+    }
+    break;
+  }
+  if (!status.message.empty()) {
+    ImGui::TextWrapped("%s", status.message.c_str());
+  }
+  if (ImGui::Button("Log out of RetroAchievements")) {
+    PortRetroAch::Logout();
+  }
+}
+} // namespace
+
 void DrawAchievementsSection() {
   ImGui::SeparatorText("Achievements");
   const bool locked = BeginOriginalLocked();
@@ -292,20 +347,27 @@ void DrawAchievementsSection() {
   }
   ItemHelp("Earned by finding items in play, with a notice at the bottom left. What a save "
            "already holds and the cheats don't count; off in randomizer and Archipelago games. "
-           "Kept on this PC (achievements.txt); nothing is sent anywhere.");
+           "Kept on this PC (achievements.txt), and sent nowhere unless you log in below.");
   SameLineAfterHelp();
   if (ImGui::Button("Test notice")) {
     PortAchievements::ShowSample();
   }
+  if (sAchievements) {
+    DrawRetroAchievements();
+  }
   for (size_t i = 0; i < PortAchievements::kList.size(); ++i) {
     const PortAchievements::Achievement& a = PortAchievements::kList[i];
+    // Logged in, the set's own names.
+    PortRetroAch::Session::Names names;
+    const bool known = PortRetroAch::SetNames(a.set, names) && !names.title.empty();
+    const char* name = known ? names.title.c_str() : a.name;
     if (PortAchievements::Earned(i)) {
-      ImGui::TextColored(ThemeGoodColor(), "[x] %s", a.name);
+      ImGui::TextColored(ThemeGoodColor(), "[x] %s", name);
     } else {
-      ImGui::TextDisabled("[  ] %s", a.name);
+      ImGui::TextDisabled("[  ] %s", name);
     }
     ImGui::SameLine();
-    ImGui::TextUnformatted(a.description);
+    ImGui::TextUnformatted(known ? names.description.c_str() : a.description);
   }
   EndOriginalLocked(locked);
 }

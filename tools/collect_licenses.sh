@@ -35,6 +35,7 @@ copy "$ROOT/NOTICE" port-notice.txt
 copy "$ROOT/extern/aurora/LICENSE" aurora.txt
 copy "$ROOT/extern/musyx/LICENSE" musyx.txt
 copy "$ROOT/extern/astcenc/LICENSE.txt" astcenc.txt
+copy "$ROOT/extern/rcheevos/LICENSE" rcheevos.txt
 copy "$ROOT/extern/GamepadMotionHelpers/LICENSE" gamepadmotionhelpers.txt
 copy "$ROOT/extern/adrenotools/LICENSE" adrenotools.txt
 copy "$ROOT/extern/adrenotools/lib/linkernsbypass/LICENSE" linkernsbypass.txt

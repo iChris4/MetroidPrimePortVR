@@ -1625,6 +1625,18 @@ bool Client::Connect(const std::string& host, uint16_t port, const std::string& 
 bool Client::HttpGet(const std::string& host, uint16_t port, const std::string& path, int timeoutMs, bool secure,
                      const std::string& extraHeaders, int& status, std::string& body, size_t maxBody,
                      const TlsOptions& tls) {
+  return HttpExchange(host, port, path, timeoutMs, secure, extraHeaders, nullptr, status, body, maxBody, tls);
+}
+
+bool Client::HttpPost(const std::string& host, uint16_t port, const std::string& path, int timeoutMs, bool secure,
+                      const std::string& extraHeaders, const std::string& post, int& status, std::string& body,
+                      size_t maxBody, const TlsOptions& tls) {
+  return HttpExchange(host, port, path, timeoutMs, secure, extraHeaders, &post, status, body, maxBody, tls);
+}
+
+bool Client::HttpExchange(const std::string& host, uint16_t port, const std::string& path, int timeoutMs,
+                          bool secure, const std::string& extraHeaders, const std::string* post, int& status,
+                          std::string& body, size_t maxBody, const TlsOptions& tls) {
   DropConnection();
   mReceiveBuffer.clear();
   mError.clear();
@@ -1655,8 +1667,13 @@ bool Client::HttpGet(const std::string& host, uint16_t port, const std::string& 
     hostHeader = "[" + host + "]";
   if (port != (secure ? 443 : 80))
     hostHeader += ":" + std::to_string(port);
-  const std::string request = "GET " + path + " HTTP/1.1\r\nHost: " + hostHeader +
-                              "\r\nConnection: close\r\nAccept-Encoding: identity\r\n" + extraHeaders + "\r\n";
+  std::string request = (post != nullptr ? "POST " : "GET ") + path + " HTTP/1.1\r\nHost: " + hostHeader +
+                        "\r\nConnection: close\r\nAccept-Encoding: identity\r\n" + extraHeaders;
+  if (post != nullptr)
+    request += "Content-Length: " + std::to_string(post->size()) + "\r\n";
+  request += "\r\n";
+  if (post != nullptr)
+    request += *post;
   std::string ioError;
   const int remainingForSend = RemainingMs(deadline, infinite);
   if (remainingForSend < 0 || !SendBytes(request, remainingForSend, ioError))

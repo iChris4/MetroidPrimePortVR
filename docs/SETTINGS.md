@@ -967,12 +967,17 @@
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
 - Achievements (F1 > Game > Achievements, `achievements`, default off; off under Original
-  experience): a first set of five, earned by the game's own item pickups, with a notice at
-  the bottom left. What a loaded save holds, the cheats and the console's `give` earn
-  nothing, and randomizer and Archipelago games are left out. Kept in `achievements.txt` in
-  the user folder, an id a line; nothing is sent anywhere. The logic is
-  `PortAchievements::Tracker` (`platform/include/port_achievements.h`, covered by
-  `port_achievements_tests`).
+  experience): 32 of them, earned by the game's own item pickups, with a notice at the bottom
+  left. What a loaded save holds, the cheats and the console's `give` earn nothing, and
+  randomizer and Archipelago games are left out. Kept in `achievements.txt` in the user
+  folder, an id and the Unix time a line. The logic is `PortAchievements::Tracker`
+  (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).
+  Logged in to RetroAchievements there, they also go to that account: the existing set of the
+  GameCube game (3154), in Casual mode only, which is what RetroAchievements allows ports. Ones
+  earned offline or before logging in are sent the next time a game is played. The password is
+  sent once, over TLS, and not kept; the name and a login token are, in `retroachievements.txt`
+  in the user folder, until logging out. Switched off, nothing is sent
+  (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks
   `api.github.com/repos/Odrannnn/MetroidPrimePort/releases/latest` (an HTTPS

@@ -10,15 +10,19 @@
 #include "Kyoto/Text/CTextColor.hpp"
 #include "Kyoto/Text/CTextRenderBuffer.hpp"
 #include "MetaRender/CCubeRenderer.hpp"
+#include "MetroidPrime/CStateManager.hpp"
+#include "MetroidPrime/Player/CGameState.hpp"
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "port_apclient.h"
 #include "port_debug.h"
 #include "port_log.h"
 #include "port_paths.h"
 #include "port_randomizer.h"
+#include "port_retroach.h"
 #include "port_utf8_path.h"
 
 #include <chrono>
+#include <ctime>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -28,11 +32,27 @@
 namespace PortAchievements {
 namespace {
 
-static_assert(kItemMorphBallBombs == CPlayerState::kIT_MorphBallBombs);
-static_assert(kItemThermalVisor == CPlayerState::kIT_ThermalVisor);
-static_assert(kItemChargeBeam == CPlayerState::kIT_ChargeBeam);
-static_assert(kItemMorphBall == CPlayerState::kIT_MorphBall);
-static_assert(kItemVariaSuit == CPlayerState::kIT_VariaSuit);
+static_assert(int(kItem_IceBeam) == int(CPlayerState::kIT_IceBeam));
+static_assert(int(kItem_WaveBeam) == int(CPlayerState::kIT_WaveBeam));
+static_assert(int(kItem_PlasmaBeam) == int(CPlayerState::kIT_PlasmaBeam));
+static_assert(int(kItem_MorphBallBombs) == int(CPlayerState::kIT_MorphBallBombs));
+static_assert(int(kItem_PowerBombs) == int(CPlayerState::kIT_PowerBombs));
+static_assert(int(kItem_Flamethrower) == int(CPlayerState::kIT_Flamethrower));
+static_assert(int(kItem_ThermalVisor) == int(CPlayerState::kIT_ThermalVisor));
+static_assert(int(kItem_ChargeBeam) == int(CPlayerState::kIT_ChargeBeam));
+static_assert(int(kItem_SuperMissile) == int(CPlayerState::kIT_SuperMissile));
+static_assert(int(kItem_GrappleBeam) == int(CPlayerState::kIT_GrappleBeam));
+static_assert(int(kItem_XRayVisor) == int(CPlayerState::kIT_XRayVisor));
+static_assert(int(kItem_IceSpreader) == int(CPlayerState::kIT_IceSpreader));
+static_assert(int(kItem_SpaceJumpBoots) == int(CPlayerState::kIT_SpaceJumpBoots));
+static_assert(int(kItem_MorphBall) == int(CPlayerState::kIT_MorphBall));
+static_assert(int(kItem_BoostBall) == int(CPlayerState::kIT_BoostBall));
+static_assert(int(kItem_SpiderBall) == int(CPlayerState::kIT_SpiderBall));
+static_assert(int(kItem_GravitySuit) == int(CPlayerState::kIT_GravitySuit));
+static_assert(int(kItem_VariaSuit) == int(CPlayerState::kIT_VariaSuit));
+static_assert(int(kItem_PhazonSuit) == int(CPlayerState::kIT_PhazonSuit));
+static_assert(int(kItem_Wavebuster) == int(CPlayerState::kIT_Wavebuster));
+static_assert(int(kItem_Nature) == int(CPlayerState::kIT_Nature));
 
 using Clock = std::chrono::steady_clock;
 
@@ -123,15 +143,28 @@ void Build(CRasterFont& font, const std::string& text) {
 
 } // namespace
 
-void OnPickup(const CPlayerState& state, int item) {
+Counts Count(const CPlayerState& state, int item) {
+  Counts counts;
+  counts.held = state.HasPowerUp(static_cast< CPlayerState::EItemType >(item));
+  for (int i = CPlayerState::kIT_Truth; i <= CPlayerState::kIT_Newborn; ++i) {
+    counts.artifacts += state.HasPowerUp(static_cast< CPlayerState::EItemType >(i)) ? 1 : 0;
+  }
+  counts.percent = state.CalculateItemCollectionRate();
+  return counts;
+}
+
+void OnPickup(const CPlayerState& state, int item, const Counts& before) {
   // A shuffled game hands items out in another order, and Original experience adds nothing.
   if (!PortDebug::Achievements() || PortRandomizer::Enabled() || PortAp::RandomizedGame()) {
     return;
   }
   EnsureLoaded();
-  const std::vector< size_t > earned = sTracker.Pickup(item, [&state](int other) {
-    return state.HasPowerUp(static_cast< CPlayerState::EItemType >(other));
-  });
+  const bool hard = gpGameState != nullptr && gpGameState->GetHardMode();
+  const std::vector< size_t > earned =
+      sTracker.Pickup(item, before, Count(state, item), hard, static_cast< int64_t >(std::time(nullptr)),
+                      [&state](int other) {
+                        return state.HasPowerUp(static_cast< CPlayerState::EItemType >(other));
+                      });
   for (const size_t row : earned) {
     PortLog::Write("[achievements] earned %s\n", kList[row].id);
     Notify(std::string("Achievement: ") + kList[row].name);
@@ -139,6 +172,31 @@ void OnPickup(const CPlayerState& state, int item) {
   if (!earned.empty()) {
     Save();
   }
+}
+
+void Tick() {
+  static Clock::time_point sNext;
+  const Clock::time_point now = Clock::now();
+  if (now < sNext || !PortDebug::Achievements() || PortPaths::UserFolder().empty()) {
+    return;
+  }
+  sNext = now + std::chrono::milliseconds(500);
+  EnsureLoaded();
+  std::vector< PortRetroAch::Earned > earned;
+  for (size_t i = 0; i < kList.size(); ++i) {
+    if (sTracker.Earned(i)) {
+      earned.push_back({kList[i].set, sTracker.When(i)});
+    }
+  }
+  const CStateManager* mgr = PortDebug::StateManager();
+  const bool playing = mgr != nullptr && mgr->GetPlayerState() != nullptr && !PortRandomizer::Enabled() &&
+                       !PortAp::RandomizedGame();
+  std::string presence;
+  if (playing) {
+    presence = "Playing, " + std::to_string(mgr->GetPlayerState()->CalculateItemCollectionRate()) +
+               "% of the items";
+  }
+  PortRetroAch::Update(PortPaths::UserFolder() + "retroachievements.txt", earned, playing, presence);
 }
 
 bool Earned(size_t row) {
