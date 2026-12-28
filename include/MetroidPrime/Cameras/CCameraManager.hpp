@@ -25,6 +25,9 @@ class CScriptWater;
 class CStateManager;
 
 class CCameraManager {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
   static float sFirstPersonFOV;
   static float sThirdPersonFOV;
   static float sNearPlane;

@@ -967,23 +967,21 @@
   covered by `port_livesplit_tests`). Console: `timer <0|1>`, `igt <seconds>`,
   `livesplit <0|1> | addr <host:port> | send <command> | status`.
 - Achievements (F1 > Achievements, `achievements`, default off; off under Original
-  experience): 62 of them, for items, bosses, map stations, rooms and scans, with a notice for
-  each: `achievement_place` puts it at 0 bottom left (the default), 1 bottom center, 2 bottom
-  right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
-  1 medium (the default) or 2 large. What a loaded save holds
-  earns none, and randomizer and Archipelago games are left out. A cheat, a teleport or a difficulty
-  easier than the game's stops them until a game is loaded. Kept in `achievements.txt` in the user
-  folder, an id and the Unix time a line. The logic is `PortAchievements::Tracker`
-  and `Watcher` (`platform/include/port_achievements.h`, covered by `port_achievements_tests`).
-  Logging in to RetroAchievements there shows what the account already has. Nothing earned here is
-  sent to it (`PortRetroAch::kSendAwards`): its rules for ports want its own conditions evaluated by
-  rcheevos instead. The password is sent once, over TLS, and not kept; the name and a login token
-  are, in `retroachievements.txt` in the user folder, until logging out.
-  What the account already has counts as earned in the list, and gives no notice: `achievement_encore`
-  (Encore mode, default off) shows it again for any already earned, once for each game loaded.
-  `achievement_spectator` has no effect while nothing is sent.
-  The set's names and pictures are shown then, the pictures kept in `retroachievements_badges`
-  (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
+  experience): RetroAchievements' set for the GameCube game, with an account there. It follows their
+  rules for ports (docs.retroachievements.org, "Recomps & Decomps"): the disc's hash tells the game,
+  the server sends the set, and their own library (`extern/rcheevos`) evaluates its conditions over
+  the console's memory, which `PortGuestMemory` (`platform/include/port_guest_memory.h`, covered by
+  `port_guest_memory_tests`) lays out from the port's objects. The USA discs 0-00 and 0-02 for now.
+  Casual mode only. Randomizer and Archipelago games are left out, and a cheat, a teleport or a
+  difficulty easier than the game's stops them until a game is loaded. The password is sent once,
+  over TLS, and not kept; the name and a login token are, in `retroachievements.txt` in the user
+  folder, until logging out. Pictures are kept in `retroachievements_badges`. Switched off, nothing
+  is sent (`platform/include/port_retroach.h`, covered by `port_retroach_tests`).
+  `achievement_encore` (Encore mode, default off) lets the ones the account has be earned again,
+  once each time the game is started; `achievement_spectator` (Spectator mode, default off) sends
+  nothing. `achievement_place` puts the notice at 0 bottom left (the default), 1 bottom center,
+  2 bottom right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
+  1 medium (the default) or 2 large.
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks
   `api.github.com/repos/Odrannnn/MetroidPrimePort/releases/latest` (an HTTPS

@@ -22,8 +22,8 @@
 namespace PortDebug {
 namespace {
 
-// Decoded once each and kept: the set has 62, 64 x 64.
-std::map< uint32_t, ImTextureID > sBadges;
+// Decoded once each and kept: 64 x 64.
+std::map< std::string, ImTextureID > sBadges;
 
 PortAchievements::Notice sNotice; // the one on screen
 double sSince = -1.0;             // when it appeared, below 0 for none
@@ -46,12 +46,13 @@ bool DecodePng(const std::vector< uint8_t >& file, uint32_t& width, uint32_t& he
 }
 
 // The set's picture for an achievement, 0 until it's downloaded.
-ImTextureID Badge(uint32_t id) {
-  const auto known = sBadges.find(id);
+ImTextureID Badge(const std::string& badge) {
+  const auto known = sBadges.find(badge);
   if (known != sBadges.end()) {
     return known->second;
   }
-  const std::string path = PortRetroAch::BadgeFile(id);
+  PortRetroAch::Client* client = PortAchievements::Client();
+  const std::string path = client != nullptr ? client->BadgeFile(badge) : std::string();
   if (path.empty()) {
     return 0;
   }
@@ -70,14 +71,14 @@ ImTextureID Badge(uint32_t id) {
   if (DecodePng(file, width, height, rgba)) {
     texture = aurora_imgui_add_texture(width, height, rgba.data());
   }
-  sBadges[id] = texture;
+  sBadges[badge] = texture;
   return texture;
 }
 
 } // namespace
 
-void DrawAchievementBadge(uint32_t id, bool earned, float size) {
-  const ImTextureID texture = Badge(id);
+void DrawAchievementBadge(const std::string& badge, bool earned, float size) {
+  const ImTextureID texture = Badge(badge);
   const ImVec2 at = ImGui::GetCursorScreenPos();
   ImDrawList* list = ImGui::GetWindowDrawList();
   const float alpha = earned ? 1.f : 0.3f;
@@ -95,8 +96,43 @@ void PreviewAchievementToast() {
   if (sSince >= 0.0 && !sNotice.sample && now - sSince <= PortAchievementCard::kShownFor) {
     return;
   }
-  sNotice = {0, true};
+  sNotice = PortAchievements::Sample();
   sSince = now;
+}
+
+// The challenges under way and the progress just made, on the other side of the screen's bottom.
+static void DrawIndicators() {
+  const PortRetroAch::Client* client = PortAchievements::Client();
+  if (client == nullptr || !PortDebug::Achievements()) {
+    return;
+  }
+  const ImGuiViewport* viewport = ImGui::GetMainViewport();
+  ImDrawList* list = ImGui::GetForegroundDrawList();
+  const float text = ImGui::GetFontSize();
+  const float size = text * 2.2f;
+  const bool left = sAchievementPlace == kAchievementPlace_BottomRight;
+  float x = left ? viewport->Pos.x + text : viewport->Pos.x + viewport->Size.x - text - size;
+  const float y = viewport->Pos.y + viewport->Size.y - text - size;
+  const auto icon = [&](const std::string& badge, const std::string& label) {
+    const float width = label.empty() ? 0.f : ImGui::CalcTextSize(label.c_str()).x + text * 0.8f;
+    const ImVec2 at(left ? x : x - width, y);
+    if (width > 0.f) {
+      list->AddRectFilled(at, ImVec2(at.x + size + width, at.y + size), IM_COL32(20, 25, 36, 220), text * 0.3f);
+      list->AddText(ImVec2(at.x + size + text * 0.4f, at.y + (size - text) * 0.5f), IM_COL32_WHITE, label.c_str());
+    }
+    if (const ImTextureID texture = Badge(badge)) {
+      list->AddImage(texture, at, ImVec2(at.x + size, at.y + size));
+    } else {
+      PortAchievementCard::DrawTrophy(list, at, size, 1.f);
+    }
+    x += (left ? 1.f : -1.f) * (size + width + text * 0.4f);
+  };
+  if (const PortRetroAch::Row* progress = client->Progress()) {
+    icon(progress->badge, progress->progress);
+  }
+  for (const PortRetroAch::Row& row : client->Challenges()) {
+    icon(row.badge, std::string());
+  }
 }
 
 void DrawAchievementToast() {
@@ -104,6 +140,7 @@ void DrawAchievementToast() {
   if (PortVr::OpenXRIsRunning()) {
     return;
   }
+  DrawIndicators();
   const double now = ImGui::GetTime();
   if (sSince < 0.0 || now - sSince > PortAchievementCard::kShownFor) {
     sSince = -1.0;
@@ -112,16 +149,14 @@ void DrawAchievementToast() {
     }
     sSince = now;
   }
-  const PortAchievements::Achievement& a = PortAchievements::kList[sNotice.row];
-  PortRetroAch::Session::Names names;
-  const bool known = PortRetroAch::SetNames(a.set, names) && !names.title.empty();
-  const std::string points = known && names.points > 0 ? std::to_string(names.points) + " points" : std::string();
+  const PortRetroAch::Event& event = sNotice.event;
+  const std::string points = event.points > 0 ? std::to_string(event.points) + " points" : std::string();
   PortAchievementCard::Card card;
   card.header = sNotice.sample ? "Test notice" : "Achievement unlocked";
-  card.title = known ? names.title.c_str() : a.name;
-  card.description = known ? names.description.c_str() : a.description;
+  card.title = event.title.c_str();
+  card.description = event.description.c_str();
   card.points = points.c_str();
-  card.badge = Badge(a.set);
+  card.badge = Badge(event.badge);
   PortAchievementCard::Place place;
   place.x = static_cast< float >(sAchievementPlace % 3) * 0.5f;
   place.top = sAchievementPlace >= kAchievementPlace_TopLeft;

@@ -8,6 +8,9 @@
 
 class CWorldSaveGameInfo;
 class CMapWorldInfo {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
 public:
   CMapWorldInfo();
   CMapWorldInfo(CInputStream& in, const CWorldSaveGameInfo&, CAssetId worldResId);

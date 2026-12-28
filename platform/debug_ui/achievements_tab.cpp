@@ -12,11 +12,17 @@
 namespace PortDebug {
 
 namespace {
+void Warning(const char* text) {
+  ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+  ImGui::TextWrapped("%s", text);
+  ImGui::PopStyleColor();
+}
+
 // Logging in to RetroAchievements. The password leaves the box as soon as it's handed over.
-void DrawRetroAchievements() {
+void DrawLogin(PortRetroAch::Client& client) {
   static char sUser[64];
   static char sPassword[128];
-  const PortRetroAch::Status status = PortRetroAch::GetStatus();
+  const PortRetroAch::Status& status = client.GetStatus();
   if (status.status == PortRetroAch::kStatus_LoggedOut) {
     ImGui::InputTextWithHint("RetroAchievements name", "your retroachievements.org name", sUser, sizeof(sUser));
     bool login = ImGui::InputTextWithHint("RetroAchievements password", "sent once, never kept", sPassword,
@@ -26,95 +32,77 @@ void DrawRetroAchievements() {
     login = ImGui::Button("Log in to RetroAchievements") || login;
     ImGui::EndDisabled();
     if (login && sUser[0] != 0 && sPassword[0] != 0) {
-      PortRetroAch::Login(sUser, sPassword);
+      client.Login(sUser, sPassword);
       volatile char* at = sPassword;
       for (size_t i = 0; i < sizeof(sPassword); ++i) {
         at[i] = 0;
       }
     }
-    ItemHelp("Shows the achievements your account already has. Nothing earned here is sent to it. Only a login token is kept, in retroachievements.txt in "
-             "the user folder: don't share that file.");
-    if (!status.message.empty()) {
-      ImGui::TextWrapped("%s", status.message.c_str());
+    ItemHelp("Your retroachievements.org account, for the GameCube game's achievements, in Casual mode. "
+             "Only a login token is kept, in retroachievements.txt in the user folder: don't share that file.");
+  } else {
+    switch (status.status) {
+    case PortRetroAch::kStatus_Working:
+      ImGui::TextUnformatted("RetroAchievements: logging in...");
+      break;
+    case PortRetroAch::kStatus_Offline:
+      ImGui::Text("RetroAchievements: %s, can't be reached now, trying again", status.user.c_str());
+      break;
+    default:
+      ImGui::TextColored(ThemeGoodColor(), "RetroAchievements: %s, Casual mode", status.user.c_str());
+      break;
     }
-    return;
-  }
-  switch (status.status) {
-  case PortRetroAch::kStatus_Working:
-    ImGui::TextUnformatted("RetroAchievements: logging in...");
-    break;
-  case PortRetroAch::kStatus_Offline:
-    ImGui::Text("RetroAchievements: %s, can't be reached now, trying again later", status.user.c_str());
-    break;
-  default:
-    ImGui::TextColored(ThemeGoodColor(), "RetroAchievements: %s, Casual mode", status.user.c_str());
-    ImGui::Text("On your account: %d.", status.onAccount);
-    if (!PortRetroAch::kSendAwards) {
-      ImGui::TextWrapped("Read only: what you earn here isn't sent to it.");
-    } else if (status.waiting > 0) {
-      ImGui::Text("Waiting to be sent: %d.", status.waiting);
+    if (ImGui::Button("Log out of RetroAchievements")) {
+      client.Logout();
+      return;
     }
-    break;
   }
-  if (!status.message.empty()) {
-    ImGui::TextWrapped("%s", status.message.c_str());
-  }
-  if (ImGui::Button("Log out of RetroAchievements")) {
-    PortRetroAch::Logout();
+  if (!client.GetStatus().message.empty()) {
+    Warning(client.GetStatus().message.c_str());
   }
 }
 
-enum EGroup { kGroup_Story, kGroup_Upgrades, kGroup_Challenges, kGroup_Exploration, kGroup_Hard, kGroup_Count };
-const char* const kGroupNames[kGroup_Count] = {"Story", "Upgrades", "Challenges", "Exploration", "Hard mode"};
-
-EGroup GroupOf(const PortAchievements::Achievement& a) {
-  using namespace PortAchievements;
-  switch (a.kind) {
-  case kKind_Item:
-  case kKind_Artifacts:
-    return kGroup_Upgrades;
-  case kKind_ItemHard:
-  case kKind_EventHard:
-    return kGroup_Hard;
-  case kKind_After:
-  case kKind_Before:
-    return kGroup_Challenges;
-  case kKind_Percent:
-    return kGroup_Exploration;
-  case kKind_Event:
-    break;
-  }
-  switch (a.item) {
-  case kEvent_Queen:
-  case kEvent_Escape:
-  case kEvent_HiveTotem:
-  case kEvent_Ridley:
-  case kEvent_Prime:
-    return kGroup_Story;
-  default:
-    return a.item >= kEvent_MapFrigate ? kGroup_Exploration : kGroup_Challenges;
-  }
-}
-
-void DrawRow(const PortAchievements::Achievement& a, bool earned) {
-  // Logged in, the set's own names.
-  PortRetroAch::Session::Names names;
-  const bool known = PortRetroAch::SetNames(a.set, names) && !names.title.empty();
-  const char* name = known ? names.title.c_str() : a.name;
-  DrawAchievementBadge(a.set, earned, ImGui::GetTextLineHeightWithSpacing() * 2.f);
+void DrawRow(const PortRetroAch::Row& row) {
+  DrawAchievementBadge(row.badge, row.unlocked, ImGui::GetTextLineHeightWithSpacing() * 2.f);
   ImGui::SameLine();
   ImGui::BeginGroup();
-  if (earned) {
-    ImGui::TextColored(ThemeGoodColor(), "%s", name);
+  if (row.unlocked) {
+    ImGui::TextColored(ThemeGoodColor(), "%s", row.title.c_str());
   } else {
-    ImGui::TextUnformatted(name);
+    ImGui::TextUnformatted(row.title.c_str());
   }
-  if (known && names.points > 0) {
+  ImGui::SameLine();
+  if (row.progress.empty() || row.unlocked) {
+    ImGui::TextDisabled("%u points", row.points);
+  } else {
+    ImGui::TextDisabled("%u points, %s", row.points, row.progress.c_str());
+  }
+  if (row.unsupported) {
     ImGui::SameLine();
-    ImGui::TextDisabled("%u points", names.points);
+    ImGui::TextDisabled("(not supported)");
   }
-  ImGui::TextWrapped("%s", known ? names.description.c_str() : a.description);
+  ImGui::TextWrapped("%s", row.description.c_str());
   ImGui::EndGroup();
+}
+
+void DrawList(const PortRetroAch::Client& client) {
+  const PortRetroAch::Status& status = client.GetStatus();
+  if (!status.game || status.total == 0) {
+    return;
+  }
+  const std::string progress = std::to_string(status.unlocked) + " / " + std::to_string(status.total) + ", " +
+                               std::to_string(status.points) + " / " + std::to_string(status.allPoints) + " points";
+  ImGui::Spacing();
+  ImGui::ProgressBar(static_cast< float >(status.unlocked) / static_cast< float >(status.total), ImVec2(-1.f, 0.f),
+                     progress.c_str());
+  for (const bool unlocked : {false, true}) {
+    ImGui::SeparatorText(unlocked ? "Unlocked" : "Locked");
+    for (const PortRetroAch::Row& row : client.List()) {
+      if (row.unlocked == unlocked) {
+        DrawRow(row);
+      }
+    }
+  }
 }
 } // namespace
 
@@ -125,9 +113,8 @@ void DrawAchievementsTab() {
   if (ImGui::Checkbox("Achievements (experimental)", &achievements)) {
     SetAchievements(achievements);
   }
-  ItemHelp("Items, bosses, maps, rooms and scans, with a notice for each. What a save "
-           "already holds doesn't count. Cheats stop them until a game is loaded; off in randomizer and Archipelago games. "
-           "Kept on this PC (achievements.txt), and sent nowhere.");
+  ItemHelp("RetroAchievements' set for the GameCube game, in Casual mode. Needs an account there. Cheats stop "
+           "them until a game is loaded; off in randomizer and Archipelago games.");
   SameLineAfterHelp();
   if (ImGui::Button("Test notice")) {
     PortAchievements::ShowSample();
@@ -136,16 +123,13 @@ void DrawAchievementsTab() {
   if (ImGui::Checkbox("Encore mode", &encore)) {
     SetAchievementEncore(encore);
   }
-  ItemHelp("Shows the notice again for achievements you already have, here or on your "
-           "RetroAchievements account, once for each game loaded. Nothing you have is lost.");
-  if (PortRetroAch::kSendAwards) {
-    bool spectator = sAchievementSpectator;
-    if (ImGui::Checkbox("Spectator mode", &spectator)) {
-      SetAchievementSpectator(spectator);
-    }
-    ItemHelp("Sends no achievements to RetroAchievements while it's on. They're still earned here, "
-             "and go when it's turned off.");
+  ItemHelp("Lets you earn again, with the notice, the achievements your account already has: once each "
+           "time the game is started. Nothing you have is lost.");
+  bool spectator = sAchievementSpectator;
+  if (ImGui::Checkbox("Spectator mode", &spectator)) {
+    SetAchievementSpectator(spectator);
   }
+  ItemHelp("Sends nothing to RetroAchievements while it's on. What you earn meanwhile isn't kept.");
   int place = sAchievementPlace;
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
   if (ImGui::Combo("Notice position", &place, "Bottom left\0Bottom center\0Bottom right\0Top left\0Top center\0Top right\0")) {
@@ -159,38 +143,17 @@ void DrawAchievementsTab() {
     PreviewAchievementToast();
   }
   ItemHelp("Changing either shows a sample. In the headset the notice is a line of text at the bottom left.");
-  if (sAchievements && PortAchievements::CheatUsed()) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
-    ImGui::TextWrapped("Cheats were used, or the difficulty is easier than normal: nothing more is earned until "
-                       "they're off and a game is loaded.");
-    ImGui::PopStyleColor();
-  }
   if (sAchievements) {
-    DrawRetroAchievements();
-  }
-
-  int earned[kGroup_Count] = {};
-  int total[kGroup_Count] = {};
-  int allEarned = 0;
-  for (size_t i = 0; i < PortAchievements::kList.size(); ++i) {
-    const EGroup group = GroupOf(PortAchievements::kList[i]);
-    const int one = PortAchievements::Earned(i) ? 1 : 0;
-    ++total[group];
-    earned[group] += one;
-    allEarned += one;
-  }
-  const int all = static_cast< int >(PortAchievements::kList.size());
-  const std::string progress = std::to_string(allEarned) + " / " + std::to_string(all);
-  ImGui::Spacing();
-  ImGui::ProgressBar(static_cast< float >(allEarned) / static_cast< float >(all), ImVec2(-1.f, 0.f), progress.c_str());
-  for (int group = 0; group < kGroup_Count; ++group) {
-    const std::string title = std::string(kGroupNames[group]) + "  " + std::to_string(earned[group]) + " / " +
-                              std::to_string(total[group]);
-    ImGui::SeparatorText(title.c_str());
-    for (size_t i = 0; i < PortAchievements::kList.size(); ++i) {
-      if (GroupOf(PortAchievements::kList[i]) == group) {
-        DrawRow(PortAchievements::kList[i], PortAchievements::Earned(i));
-      }
+    if (*PortAchievements::Unsupported() != 0) {
+      Warning(PortAchievements::Unsupported());
+    }
+    if (PortAchievements::CheatUsed()) {
+      Warning("Cheats were used, or the difficulty is easier than normal: nothing is earned until they're off "
+              "and a game is loaded.");
+    }
+    if (PortRetroAch::Client* client = PortAchievements::Client()) {
+      DrawLogin(*client);
+      DrawList(*client);
     }
   }
   EndOriginalLocked(locked);

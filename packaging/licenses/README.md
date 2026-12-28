@@ -21,6 +21,3 @@ in full in `Apache-2.0.txt`.
 The full GPL v3 text is retained in `packaging/licenses/GPL-3.0.txt`, and
 packaged as `GPL-3.0.txt` for files marked GPL-3.0-or-later. Upstream's MIT grant is preserved verbatim in `native-port-MIT.txt`. Aurora's
 and MusyX's MIT licences remain unchanged.
-
-`primerecomp-MIT.txt` is PrimeRecomp's (https://github.com/gminustwo/primerecomp), whose RetroAchievements client
-`platform/port_retroach.cpp` follows, with the achievement ids in `platform/include/port_achievements.h`.

@@ -406,6 +406,7 @@ set(MP_PORT_SOURCES
     platform/port_update_check.cpp
     platform/port_livesplit.cpp
     platform/port_achievements.cpp
+    platform/port_guest_memory.cpp
     platform/port_retroach.cpp
     platform/port_retroach_disc.cpp
     platform/port_tracker.cpp
@@ -1860,7 +1861,7 @@ if(MP_BUILD_TESTS)
         target_link_libraries(port_update_check_tests PRIVATE ws2_32)
     endif()
     mp_websocket_tls(port_update_check_tests)
-    mp_port_test(port_achievements_tests SOURCES tests/port_achievements.cpp INCLUDES platform/include)
+    mp_port_test(port_guest_memory_tests SOURCES tests/port_guest_memory.cpp INCLUDES platform/include)
     mp_port_test(port_retroach_tests
         SOURCES tests/port_retroach.cpp platform/port_retroach.cpp platform/port_retroach_disc.cpp platform/port_ws.cpp
         INCLUDES platform/include

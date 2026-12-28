@@ -1,4 +1,4 @@
-// Achievements: the glue between CScriptPickup, achievements.txt and the on-screen notice.
+// Achievements: see port_achievements.h.
 #include "port_achievements.h"
 
 #include "Kyoto/CResFactory.hpp"
@@ -10,58 +10,24 @@
 #include "Kyoto/Text/CTextColor.hpp"
 #include "Kyoto/Text/CTextRenderBuffer.hpp"
 #include "MetaRender/CCubeRenderer.hpp"
-#include "MetroidPrime/CGameArea.hpp"
-#include "MetroidPrime/CMapWorldInfo.hpp"
-#include "MetroidPrime/CMemoryCard.hpp"
-#include "MetroidPrime/CStateManager.hpp"
-#include "MetroidPrime/CWorld.hpp"
-#include "MetroidPrime/CWorldSaveGameInfo.hpp"
-#include "MetroidPrime/Player/CGameState.hpp"
-#include "MetroidPrime/Player/CPlayerState.hpp"
-#include "MetroidPrime/Player/CWorldState.hpp"
 #include "port_apclient.h"
 #include "port_debug.h"
+#include "port_disc_verify.h"
+#include "port_guest_memory.h"
 #include "port_log.h"
 #include "port_paths.h"
 #include "port_randomizer.h"
-#include "port_retroach.h"
-#include "port_utf8_path.h"
 #include "vr/openxr_integration.h"
 
+#include <array>
+#include <cstdio>
+#include <string>
 #include <chrono>
-#include <ctime>
 #include <deque>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <system_error>
-#include <unordered_map>
+#include <memory>
 
 namespace PortAchievements {
 namespace {
-
-static_assert(int(kItem_Missiles) == int(CPlayerState::kIT_Missiles));
-static_assert(int(kItem_IceBeam) == int(CPlayerState::kIT_IceBeam));
-static_assert(int(kItem_WaveBeam) == int(CPlayerState::kIT_WaveBeam));
-static_assert(int(kItem_PlasmaBeam) == int(CPlayerState::kIT_PlasmaBeam));
-static_assert(int(kItem_MorphBallBombs) == int(CPlayerState::kIT_MorphBallBombs));
-static_assert(int(kItem_PowerBombs) == int(CPlayerState::kIT_PowerBombs));
-static_assert(int(kItem_Flamethrower) == int(CPlayerState::kIT_Flamethrower));
-static_assert(int(kItem_ThermalVisor) == int(CPlayerState::kIT_ThermalVisor));
-static_assert(int(kItem_ChargeBeam) == int(CPlayerState::kIT_ChargeBeam));
-static_assert(int(kItem_SuperMissile) == int(CPlayerState::kIT_SuperMissile));
-static_assert(int(kItem_GrappleBeam) == int(CPlayerState::kIT_GrappleBeam));
-static_assert(int(kItem_XRayVisor) == int(CPlayerState::kIT_XRayVisor));
-static_assert(int(kItem_IceSpreader) == int(CPlayerState::kIT_IceSpreader));
-static_assert(int(kItem_SpaceJumpBoots) == int(CPlayerState::kIT_SpaceJumpBoots));
-static_assert(int(kItem_MorphBall) == int(CPlayerState::kIT_MorphBall));
-static_assert(int(kItem_BoostBall) == int(CPlayerState::kIT_BoostBall));
-static_assert(int(kItem_SpiderBall) == int(CPlayerState::kIT_SpiderBall));
-static_assert(int(kItem_GravitySuit) == int(CPlayerState::kIT_GravitySuit));
-static_assert(int(kItem_VariaSuit) == int(CPlayerState::kIT_VariaSuit));
-static_assert(int(kItem_PhazonSuit) == int(CPlayerState::kIT_PhazonSuit));
-static_assert(int(kItem_Wavebuster) == int(CPlayerState::kIT_Wavebuster));
-static_assert(int(kItem_Nature) == int(CPlayerState::kIT_Nature));
 
 using Clock = std::chrono::steady_clock;
 
@@ -70,60 +36,22 @@ const float kScale = 1.25f;
 const float kMargin = 10.f;
 const std::chrono::seconds kShownFor(8);
 
-Tracker sTracker;
-Watcher sWatcher;
-bool sLoaded = false;
 bool sCheated = false; // since the game was loaded
+std::unique_ptr< PortGuestMemory::Ram > sRam;
+std::unique_ptr< PortRetroAch::Client > sClient;
+PortGuestMemory::Snapshot sSnapshot;
+uint16_t sLastBoss = 0xffff;
+bool sUnknown = false; // a condition read something Ram doesn't have
 std::deque< Notice > sNotices; // in the headset the front one is on screen
 Clock::time_point sShownSince;
 TCachedToken< CRasterFont >* sFont = nullptr;
 CTextRenderBuffer* sBuffer = nullptr;
 
-std::filesystem::path FilePath() {
-  const std::string& folder = PortPaths::UserFolder();
-  return folder.empty() ? std::filesystem::path() : PortUtf8::FromUtf8(folder + "achievements.txt");
-}
-
-void EnsureLoaded() {
-  if (sLoaded) {
-    return;
-  }
-  sLoaded = true;
-  std::ifstream in(FilePath(), std::ios::binary);
-  if (in) {
-    sTracker.Load(std::string(std::istreambuf_iterator< char >(in), std::istreambuf_iterator< char >()));
-  }
-}
-
-// Written beside and renamed over, so a crash can't leave half a file.
-void Save() {
-  const std::filesystem::path path = FilePath();
-  if (path.empty()) {
-    return;
-  }
-  std::filesystem::path part = path;
-  part += ".part";
-  bool ok = false;
-  {
-    std::ofstream out(part, std::ios::binary | std::ios::trunc);
-    out << sTracker.Save();
-    out.close();
-    ok = !out.fail();
-  }
-  std::error_code ec;
-  if (ok) {
-    std::filesystem::rename(part, path, ec);
-  }
-  if (!ok || ec) {
-    PortLog::Write("[achievements] couldn't write achievements.txt\n");
-  }
-}
-
-void Notify(size_t row, bool sample) {
+void Notify(const Notice& notice) {
   if (sNotices.empty()) {
     sShownSince = Clock::now();
   }
-  sNotices.push_back({row, sample});
+  sNotices.push_back(notice);
 }
 
 void DropBuffer() {
@@ -137,7 +65,12 @@ void Build(CRasterFont& font, const std::string& text) {
   options.SetPaletteEntry(0, CTextColor(255, 220, 120, 255).GetRGBA());
   options.SetPaletteEntry(1, CTextColor(0, 0, 0, 204).GetRGBA());
   options.SetPaletteEntry(2, CTextColor(255, 220, 120, 255).GetRGBA());
-  const std::wstring wide(text.begin(), text.end()); // ASCII only
+  std::wstring wide; // the font has ASCII; UTF-8's other bytes are left out
+  for (const char c : text) {
+    if (c >= ' ' && c <= '~') {
+      wide += static_cast< wchar_t >(c);
+    }
+  }
   DropBuffer();
   sBuffer = rs_new CTextRenderBuffer(CTextRenderBuffer::kM_AllocTally);
   for (int pass = 0; pass < 2; ++pass) {
@@ -152,131 +85,23 @@ void Build(CRasterFont& font, const std::string& text) {
   }
 }
 
-} // namespace
-
-Counts Count(const CPlayerState& state, int item) {
-  Counts counts;
-  counts.held = state.HasPowerUp(static_cast< CPlayerState::EItemType >(item));
-  for (int i = CPlayerState::kIT_Truth; i <= CPlayerState::kIT_Newborn; ++i) {
-    counts.artifacts += state.HasPowerUp(static_cast< CPlayerState::EItemType >(i)) ? 1 : 0;
-  }
-  counts.percent = state.CalculateItemCollectionRate();
-  return counts;
-}
-
-namespace {
-
 // A shuffled game hands items out in another order, and Original experience adds nothing. Nor does
 // a game cheated in.
 bool Active() {
   return PortDebug::Achievements() && !PortRandomizer::Enabled() && !PortAp::RandomizedGame() && !CheatUsed();
 }
 
-bool HardMode() { return gpGameState != nullptr && gpGameState->GetHardMode(); }
-
-void Announce(const std::vector< size_t >& earned) {
-  for (const size_t row : earned) {
-    PortLog::Write("[achievements] earned %s\n", kList[row].id);
-    // One the account already had is no news, unless encore asks for it.
-    if (PortDebug::AchievementEncore() || !PortRetroAch::OnAccount(kList[row].set)) {
-      Notify(row, false);
-    }
-  }
-  if (!earned.empty()) {
-    Save();
-  }
-}
-
-// Rooms, map stations and scans, counted as PortTracker::Collect does.
-Watcher::Totals ReadTotals(const CPlayerState& state) {
-  Watcher::Totals out;
-  if (gpMemoryCard == nullptr || gpGameState == nullptr) {
-    return out;
-  }
-  const rstl::vector< CMemoryCard::MemoryWorld >& worlds = gpMemoryCard->GetMemoryWorlds();
-  for (int i = 0; i < worlds.size(); ++i) {
-    for (int w = 0; w < kWorld_Count; ++w) {
-      if (static_cast< uint32_t >(worlds[i].first) != kWorldIds[w]) {
-        continue;
-      }
-      const rstl::rc_ptr< CMapWorldInfo > info = gpGameState->StateForWorld(worlds[i].first).GetMapWorldInfo();
-      Watcher::Place& place = out.worlds[w];
-      place.mapStation = info->GetMapStationUsed();
-      place.total = worlds[i].second.GetAreaCount();
-      for (int a = 0; a < place.total; ++a) {
-        place.visited += info->IsAreaVisited(TAreaId(a)) ? 1 : 0;
-      }
-    }
-  }
-  std::unordered_map< uint32_t, float > times;
-  const rstl::vector< rstl::pair< CAssetId, float > >& scanTimes = state.GetScanTimes();
-  for (int i = 0; i < scanTimes.size(); ++i) {
-    times[static_cast< uint32_t >(scanTimes[i].first)] = scanTimes[i].second;
-  }
-  const rstl::vector< CMemoryCard::ScanState >& scans = gpMemoryCard->GetScanStates();
-  for (int i = 0; i < scans.size(); ++i) {
-    // The Artifacts have a section of their own and don't count to the scan percentage.
-    const int category = static_cast< int >(scans[i].second);
-    if (category < CWorldSaveGameInfo::kSC_Data || category > CWorldSaveGameInfo::kSC_Research) {
-      continue;
-    }
-    const auto it = times.find(static_cast< uint32_t >(scans[i].first));
-    const int done = it != times.end() && it->second >= 1.f ? 1 : 0;
-    ++out.scansTotal;
-    out.scans += done;
-    if (category == CWorldSaveGameInfo::kSC_Research) {
-      ++out.researchTotal;
-      out.research += done;
-    }
-  }
-  return out;
-}
-
-void LookAround(const CStateManager& mgr, bool totals) {
-  const CPlayerState& state = *mgr.GetPlayerState();
-  const CWorld* world = mgr.GetWorld();
-  if (world == nullptr || gpGameState == nullptr) {
-    return;
-  }
-  Watcher::Frame frame;
-  frame.world = static_cast< uint32_t >(world->IGetWorldAssetId());
-  const TAreaId area = world->GetCurrentAreaId();
-  if (area != kInvalidAreaId) {
-    frame.room = static_cast< uint32_t >(world->IGetAreaAlways(area)->IGetAreaAssetId());
-  }
-  frame.escape = mgr.GetEscapeSequenceTimer();
-  frame.playTime = gpGameState->GetTotalPlayTime();
-  frame.thermalVisor = state.GetActiveVisor(mgr) == CPlayerState::kPV_Thermal;
-  frame.spiderBall = state.HasPowerUp(CPlayerState::kIT_SpiderBall);
-  sWatcher.OnFrame(frame);
-  if (totals) {
-    sWatcher.OnTotals(ReadTotals(state));
-  }
-}
-
 } // namespace
 
-void OnPickup(const CPlayerState& state, int item, const Counts& before, uint32_t room) {
-  if (!Active()) {
-    return;
-  }
-  EnsureLoaded();
-  sTracker.SetEncore(PortDebug::AchievementEncore());
-  Announce(sTracker.Pickup(item, before, Count(state, item), HardMode(),
-                           static_cast< int64_t >(std::time(nullptr)), [&state](int other) {
-                             return state.HasPowerUp(static_cast< CPlayerState::EItemType >(other));
-                           }));
-  sWatcher.OnPickup(item, room, !before.held);
-}
-
 void OnGameLoaded() {
-  sWatcher.Rebase();
-  sTracker.Rearm();
   sCheated = false;
+  if (sClient != nullptr) {
+    sClient->Reset(); // what the game holds changed at once
+  }
 }
 
 void NoteCheat() {
-  if (!sCheated) {
+  if (!sCheated && PortDebug::Achievements()) {
     PortLog::Write("[achievements] a cheat was used: none until a game is loaded\n");
   }
   sCheated = true;
@@ -289,61 +114,75 @@ bool CheatUsed() {
   return sCheated;
 }
 
-Watcher& Watch() { return sWatcher; }
+PortRetroAch::Client* Client() { return sClient.get(); }
+
+const char* Unsupported() {
+  if (sRam != nullptr && !sRam->Supported()) {
+    return "Only the USA discs 0-00 and 0-02 are supported so far.";
+  }
+  return sUnknown ? "RetroAchievements changed the set, and this version can't follow it. Update the game." : "";
+}
 
 void Tick() {
-  static Clock::time_point sNextTotals;
-  static Clock::time_point sNextUpdate;
-  static Clock::time_point sLastPlayed;
   if (!PortDebug::Achievements() || PortPaths::UserFolder().empty()) {
-    sWatcher.Rebase(); // switched on later, counting starts there
-    return;
+    return; // nothing is evaluated or sent
   }
-  if (!Active()) {
-    sWatcher.Rebase();
-  }
-  const Clock::time_point now = Clock::now();
-  const CStateManager* mgr = PortDebug::StateManager();
-  const bool playing = mgr != nullptr && mgr->GetPlayerState() != nullptr && Active();
-  EnsureLoaded();
-  if (playing) {
-    sLastPlayed = now;
-    const bool totals = now >= sNextTotals;
-    if (totals) {
-      sNextTotals = now + std::chrono::seconds(1);
+  if (sClient == nullptr) {
+    std::array< uint8_t, 8 > id = {};
+    const std::string error = PortDiscVerify::ReadDiscHeader(PortDiscVerify::ImagePath(), id.data());
+    if (!error.empty()) {
+      PortLog::Write("[achievements] %s\n", error.c_str());
     }
-    LookAround(*mgr, totals);
-    sTracker.SetEncore(PortDebug::AchievementEncore());
-    for (const EEvent event : sWatcher.Take()) {
-      Announce(sTracker.Event(event, HardMode(), static_cast< int64_t >(std::time(nullptr))));
+    sRam = std::make_unique< PortGuestMemory::Ram >();
+    sRam->SetDisc(id);
+    sClient = std::make_unique< PortRetroAch::Client >(PortRetroAch::MakeHost(
+        [](uint32_t address, uint8_t* out, uint32_t size) { return sRam->Read(address, out, size); },
+        PortPaths::UserFolder()));
+  }
+  sClient->SetModes(PortDebug::AchievementEncore(), PortDebug::AchievementSpectator());
+  const bool active = Active() && sRam->Supported() && !sUnknown;
+  if (active && sClient->GetStatus().game) {
+    PortGuestMemory::Capture(sSnapshot, sLastBoss);
+    sLastBoss = sSnapshot.boss;
+    sRam->Write(sSnapshot);
+    static bool sTold = false;
+    if (!sTold && sSnapshot.hasGame && sSnapshot.worlds.size() > 1) {
+      // The conditions go by the retail order of these.
+      sTold = true;
+      std::string order;
+      for (const PortGuestMemory::World& world : sSnapshot.worlds) {
+        char id[16];
+        std::snprintf(id, sizeof(id), " %08x", world.id);
+        order += id;
+      }
+      PortLog::Write("[achievements] worlds%s, %zu scans\n", order.c_str(), sSnapshot.state.scans.size());
     }
   }
-  if (now < sNextUpdate) {
-    return;
+  sClient->Frame(active);
+  if (!sUnknown && sRam->Unknown() != 0) {
+    sUnknown = true;
+    PortLog::Write("[achievements] the set reads %06x, which isn't known here\n", sRam->Unknown());
   }
-  sNextUpdate = now + std::chrono::milliseconds(500);
-  std::vector< PortRetroAch::Earned > earned;
-  for (size_t i = 0; i < kList.size(); ++i) {
-    if (sTracker.Earned(i)) {
-      earned.push_back({kList[i].set, sTracker.When(i)});
-    }
+  PortRetroAch::Event event;
+  while (sClient->TakeEvent(event)) {
+    Notify({event, false});
   }
-  static std::string sPresence;
-  if (playing) {
-    sPresence = "Playing, " + std::to_string(mgr->GetPlayerState()->CalculateItemCollectionRate()) + "% of the items";
-  }
-  // An elevator ride or a load isn't leaving the game.
-  const bool session = sLastPlayed != Clock::time_point() && now - sLastPlayed < std::chrono::seconds(60);
-  PortRetroAch::Update(PortPaths::UserFolder() + "retroachievements.txt", earned, session, sPresence,
-                       PortRetroAch::kSendAwards && !PortDebug::AchievementSpectator());
 }
 
-bool Earned(size_t row) {
-  EnsureLoaded();
-  return sTracker.Earned(row) || (row < kList.size() && PortRetroAch::OnAccount(kList[row].set));
+Notice Sample() {
+  Notice notice;
+  notice.sample = true;
+  notice.event.title = "Title of the achievement";
+  notice.event.description = "What it was earned for.";
+  notice.event.points = 5;
+  if (sClient != nullptr && !sClient->List().empty()) {
+    const PortRetroAch::Row& row = sClient->List().back();
+    notice.event = {row.title, row.description, row.points, row.badge};
+  }
+  return notice;
 }
 
-void ShowSample() { Notify(0, true); }
+void ShowSample() { Notify(Sample()); }
 
 bool TakeNotice(Notice& out) {
   if (sNotices.empty()) {
@@ -384,7 +223,7 @@ void Draw() {
     return;
   }
   if (sBuffer == nullptr) {
-    Build(font, std::string("Achievement: ") + kList[sNotices.front().row].name);
+    Build(font, "Achievement: " + sNotices.front().event.title);
   }
   // Bottom left; the in-game time has the bottom right.
   const float height = static_cast< float >(font.GetMonoHeight());

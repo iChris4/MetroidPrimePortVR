@@ -1,10 +1,12 @@
-// The RetroAchievements conversation against a stand-in server.
+// RetroAchievements' client against a stand-in server, disc and memory.
 #include "port_disc_verify.h"
 #include "port_retroach.h"
 #include "port_test.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -54,12 +56,12 @@ void CloseDisc(void*) {}
 
 namespace {
 
+// Two achievements: one when the byte at 0x10 becomes 1, one when the byte at 0x11 does.
 struct Server {
   std::vector< Request > seen;
   bool down = false;
-  std::string discHash;
-  uint32_t refuse = 0;
-  bool refuseOffset = false;
+  std::string hash;
+  std::string unlocked;
 
   static bool Has(const std::string& body, const std::string& arg) {
     return ("&" + body + "&").find("&" + arg + "&") != std::string::npos;
@@ -71,34 +73,26 @@ struct Server {
       return {};
     }
     const std::string& body = request.body;
-    if (body.find("r=login") != std::string::npos) {
+    if (Has(body, "r=login2")) {
       if (Has(body, "p=right") || Has(body, "t=TOKEN")) {
-        return {200, R"({"Success":true,"User":"Samus","AccountType":"1","Token":"TOKEN","Score":5,"SoftcoreScore":7,"Messages":0})"};
+        return {200, R"({"Success":true,"User":"Samus","Token":"TOKEN","Score":5,"SoftcoreScore":7,"Messages":0})"};
       }
       return {401, R"({"Success":false,"Error":"Invalid user/password combination. Please try again.","Status":401,"Code":"invalid_credentials"})"};
     }
     if (Has(body, "r=achievementsets")) {
-      if (!Has(body, "m=" + discHash)) {
+      if (!Has(body, "m=" + hash)) {
         return {404, R"({"Success":false,"Error":"Unknown game.","Code":"not_found","Status":404})"};
       }
       return {200, R"({"Success":true,"GameId":3154,"Title":"Metroid Prime","ConsoleId":16,"ImageIconUrl":"https://x/i.png","RichPresenceGameId":3154,"RichPresencePatch":"","Sets":[{"AchievementSetId":1,"GameId":3154,"Title":null,"Type":"core","ImageIconUrl":"https://x/i.png","Achievements":[)"
-      R"({"ID":437019,"MemAddr":"0=1","Title":"First","Description":"One","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
-      R"({"ID":410522,"MemAddr":"0=1","Title":"Second","Description":"Two","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
-      R"({"ID":999,"MemAddr":"0=1","Title":"Draft","Description":"No","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"u","BadgeLockedURL":"u","Flags":5,"Type":null,"Rarity":1.0,"RarityHardcore":1.0}],"Leaderboards":[]}]})"};
-    }
-    if (Has(body, "r=unlocks")) {
-      return {200, Has(body, "h=1") ? R"({"Success":true,"UserUnlocks":[437019],"GameID":3154,"HardcoreMode":true})"
-                                    : R"({"Success":true,"UserUnlocks":[410522],"GameID":3154,"HardcoreMode":false})"};
+      R"({"ID":1,"MemAddr":"0xH000010=1_d0xH000010=0","Title":"First","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"https://media.retroachievements.org/Badge/1.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
+      R"({"ID":2,"MemAddr":"0xH000011=1_d0xH000011=0","Title":"Second","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"2","BadgeURL":"https://media.retroachievements.org/Badge/2.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0})"
+                   R"(],"Leaderboards":[]}]})"};
     }
     if (Has(body, "r=startsession")) {
-      return {200, R"({"Success":true,"HardcoreUnlocks":[],"Unlocks":[{"ID":410522,"When":1700000000}],"ServerNow":1700000001})"};
+      return {200, R"({"Success":true,"HardcoreUnlocks":[],"Unlocks":[)" + unlocked + R"(],"ServerNow":1700000001})"};
     }
     if (Has(body, "r=awardachievement")) {
-      if ((refuse != 0 && Has(body, "a=" + std::to_string(refuse))) ||
-          (refuseOffset && body.find("&o=") != std::string::npos)) {
-        return {422, R"({"Success":false,"Error":"No.","AchievementID":1})"};
-      }
-      return {200, R"({"Success":true,"Score":5,"SoftcoreScore":12,"AchievementID":437019,"AchievementsRemaining":0})"};
+      return {200, R"({"Success":true,"Score":5,"SoftcoreScore":12,"AchievementID":1,"AchievementsRemaining":1})"};
     }
     return {200, R"({"Success":true})"};
   }
@@ -115,88 +109,136 @@ struct Server {
 } // namespace
 
 int main() {
-  Server server;
-  Session session([&server](const Request& request) { return server.Answer(request); });
-
-  REQUIRE(session.Login("Samus", "wrong", "") == kOutcome_Refused);
-  REQUIRE(session.Message().find("Invalid") != std::string::npos);
-  REQUIRE(session.Token().empty());
-  server.down = true;
-  REQUIRE(session.Login("Samus", "right", "") == kOutcome_Later);
-  server.down = false;
-  REQUIRE(session.Login("Samus", "right", "") == kOutcome_Ok);
-  REQUIRE(session.User() == "Samus" && session.Token() == "TOKEN");
-  REQUIRE(session.Login("Samus", "", "TOKEN") == kOutcome_Ok);
-  REQUIRE(session.Login("Samus", "", "OLD") == kOutcome_Refused);
-  REQUIRE(session.Login("Samus", "", "TOKEN") == kOutcome_Ok);
-
-  // Before the set is known nothing has a place in it, so nothing is sent.
-  REQUIRE(session.Sync({{437019, 0}}, 1000) == kOutcome_Ok && server.Awards() == 0);
   // The game is told by the disc: a stand-in one. rc_hash takes the DOL's section offsets from the
   // start of the disc.
-  const std::string hash = DiscHash();
-  REQUIRE(hash == "8802a8148b8c5d1f28930e6e604998e6");
-  server.discHash = hash;
-  REQUIRE(session.FetchSet("") == kOutcome_Refused && !session.HasSet());
-  REQUIRE(session.FetchSet("0123456789abcdef0123456789abcdef") == kOutcome_Refused && !session.HasSet());
-  REQUIRE(session.FetchSet(hash) == kOutcome_Ok && session.HasSet() && session.Game() == 3154);
-  REQUIRE(session.SetReply().find("MemAddr") != std::string::npos);
-  REQUIRE(session.Set().size() == 2 && session.Set().at(437019).title == "First");
-  REQUIRE(session.Set().at(437019).points == 5 && session.Set().at(437019).badge == "u");
-  // What the account has, in either mode, before a game is played.
-  server.down = true;
-  REQUIRE(session.FetchUnlocks() == kOutcome_Later && !session.HasUnlocks());
-  server.down = false;
-  REQUIRE(session.FetchUnlocks() == kOutcome_Ok && session.HasUnlocks());
-  REQUIRE(session.Has(410522) && session.Has(437019) && session.Unlocks().size() == 2);
-  REQUIRE(session.Start() == kOutcome_Ok);
-  REQUIRE(session.Has(410522) && !session.Has(437019));
+  Server server;
+  server.hash = DiscHash();
+  REQUIRE(server.hash == "8802a8148b8c5d1f28930e6e604998e6");
 
-  // Only what the set has and the account doesn't.
-  const std::vector< Earned > earned = {{437019, 400}, {410522, 400}, {999, 400}, {5, 400}};
-  server.down = true;
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Later && !session.Has(437019));
-  server.down = false;
-  server.seen.clear();
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Ok && session.Has(437019));
-  REQUIRE(server.Awards() == 1);
-  REQUIRE(Server::Has(server.seen.back().body, "a=437019"));
-  REQUIRE(Server::Has(server.seen.back().body, "h=0")); // Casual
-  REQUIRE(Server::Has(server.seen.back().body, "o=600"));
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Ok && server.Awards() == 1); // once
+  uint8_t memory[0x20] = {};
+  const std::filesystem::path folder = std::filesystem::temp_directory_path() / "port_retroach_tests";
+  std::filesystem::remove_all(folder);
+  std::filesystem::create_directories(folder);
+  const auto file = folder / "retroachievements.txt";
+  Host host;
+  host.read = [&memory](uint32_t address, uint8_t* out, uint32_t size) -> uint32_t {
+    if (address + size > sizeof(memory)) {
+      return 0;
+    }
+    std::memcpy(out, memory + address, size);
+    return size;
+  };
+  host.post = [&server](const Request& request) { return server.Answer(request); };
+  host.get = [](const std::string&, std::string& body) {
+    body = "\x89PNG...";
+    return true;
+  };
+  host.hash = DiscHash;
+  host.folder = folder.string() + "/";
+  host.threaded = false;
+  const auto frames = [](Client& client, int n, bool evaluate = true) {
+    for (int i = 0; i < n; ++i) {
+      client.Frame(evaluate);
+    }
+  };
 
-  // Refused with the time since: once more without. Refused again: not until the next session.
-  REQUIRE(session.Start() == kOutcome_Ok);
-  server.refuseOffset = true;
-  server.seen.clear();
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Ok && session.Has(437019) && server.Awards() == 2);
-  REQUIRE(session.Start() == kOutcome_Ok);
-  server.refuse = 437019;
-  server.seen.clear();
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Ok && !session.Has(437019));
-  const int tries = server.Awards();
-  REQUIRE(session.Sync(earned, 1000) == kOutcome_Ok && server.Awards() == tries);
-  REQUIRE(session.Ping("Playing") == kOutcome_Ok);
+  Event event;
+  {
+    Client client(host);
+    frames(client, 5);
+    REQUIRE(client.GetStatus().status == kStatus_LoggedOut && server.seen.empty()); // nothing sent before a login
+    client.Login("Samus", "wrong");
+    frames(client, 5);
+    REQUIRE(client.GetStatus().status == kStatus_LoggedOut && !client.GetStatus().message.empty());
+    REQUIRE(!std::filesystem::exists(file));
+    client.Login("Samus", "right");
+    frames(client, 5);
+    REQUIRE(client.GetStatus().status == kStatus_Online && client.GetStatus().game && client.GetStatus().user == "Samus");
+    REQUIRE(std::filesystem::exists(file) && client.List().size() == 2 && client.GetStatus().allPoints == 10);
+    REQUIRE(!client.BadgeFile("1").empty());
 
-  // Never a hardcore unlock, never a secret in a URL, always the real server over https.
+    memory[0x10] = 1;
+    frames(client, 3);
+    REQUIRE(client.TakeEvent(event) && event.title == "First" && event.points == 5 && !client.TakeEvent(event));
+    REQUIRE(server.Awards() == 1 && Server::Has(server.seen.back().body, "h=0")); // Casual
+    REQUIRE(client.GetStatus().unlocked == 1);
+
+    // Not evaluated: a change meanwhile isn't one when it's on again.
+    frames(client, 3, false);
+    memory[0x11] = 1;
+    frames(client, 3, false);
+    frames(client, 5);
+    REQUIRE(!client.TakeEvent(event) && server.Awards() == 1);
+    memory[0x11] = 0;
+    frames(client, 3);
+  }
+  {
+    // The kept login; what the account has isn't earned again, unless in encore mode.
+    server.unlocked = R"({"ID":1,"When":1700000000})";
+    memory[0x10] = 0;
+    Client client(host);
+    frames(client, 5);
+    REQUIRE(client.GetStatus().game && client.GetStatus().unlocked == 1);
+    memory[0x10] = 1;
+    frames(client, 3);
+    REQUIRE(!client.TakeEvent(event));
+    memory[0x10] = 0;
+    client.SetModes(true, false);
+    frames(client, 5);
+    REQUIRE(client.GetStatus().game);
+    memory[0x10] = 1;
+    frames(client, 3);
+    REQUIRE(client.TakeEvent(event) && event.title == "First");
+
+    // Spectator mode sends nothing.
+    client.SetModes(false, true);
+    frames(client, 5);
+    const int awards = server.Awards();
+    memory[0x11] = 1;
+    frames(client, 3);
+    REQUIRE(client.TakeEvent(event) && event.title == "Second" && server.Awards() == awards);
+
+    client.Logout();
+    frames(client, 3);
+    REQUIRE(client.GetStatus().status == kStatus_LoggedOut && client.List().empty() && !std::filesystem::exists(file));
+  }
+  {
+    // A disc it doesn't know.
+    server.hash = "0123456789abcdef0123456789abcdef";
+    Client client(host);
+    client.Login("Samus", "right");
+    frames(client, 5);
+    REQUIRE(client.GetStatus().status == kStatus_Online && !client.GetStatus().game);
+    REQUIRE(!client.GetStatus().message.empty());
+  }
+  {
+    // The server away: the login stays for later.
+    server.down = true;
+    Client client(host);
+    frames(client, 5);
+    REQUIRE(client.GetStatus().status == kStatus_Offline && std::filesystem::exists(file));
+  }
+  std::filesystem::remove_all(folder);
+
+  // Never hardcore, never a secret in a URL, always the real server over https.
   for (const Request& r : server.seen) {
     REQUIRE(r.body.find("h=1") == std::string::npos);
     REQUIRE(r.url.compare(0, 31, "https://retroachievements.org/d") == 0);
-    REQUIRE(r.url.find("TOKEN") == std::string::npos);
+    REQUIRE(r.url.find("TOKEN") == std::string::npos && r.url.find("right") == std::string::npos);
   }
 
-  session.Forget();
-  REQUIRE(session.Token().empty() && session.User().empty() && !session.Has(410522) && !session.HasUnlocks());
+  // The form their rules ask for: Name/version (system) and extensions.
+  REQUIRE(UserAgent().compare(0, 15, "PrimedGun/test ") == 0 && UserAgent().find(") rcheevos/") != std::string::npos);
 
-  std::string host;
+  std::string site;
   std::string path;
-  REQUIRE(SplitUrl("https://media.retroachievements.org/Badge/1.png", host, path));
-  REQUIRE(host == "media.retroachievements.org" && path == "/Badge/1.png");
-  REQUIRE(SplitUrl("https://retroachievements.org/dorequest.php", host, path));
-  REQUIRE(!SplitUrl("http://retroachievements.org/x", host, path));
-  REQUIRE(!SplitUrl("https://evilretroachievements.org/x", host, path));
-  REQUIRE(!SplitUrl("https://retroachievements.org.example/x", host, path));
-  REQUIRE(!SplitUrl("https://retroachievements.org", host, path));
+  REQUIRE(SplitUrl("https://media.retroachievements.org/Badge/1.png", site, path));
+  REQUIRE(site == "media.retroachievements.org" && path == "/Badge/1.png");
+  REQUIRE(SplitUrl("https://retroachievements.org/dorequest.php", site, path));
+  REQUIRE(!SplitUrl("http://retroachievements.org/x", site, path));
+  REQUIRE(!SplitUrl("https://evilretroachievements.org/x", site, path));
+  REQUIRE(!SplitUrl("https://retroachievements.org.example/x", site, path));
+  REQUIRE(!SplitUrl("https://retroachievements.org", site, path));
 
   std::string user;
   std::string token;

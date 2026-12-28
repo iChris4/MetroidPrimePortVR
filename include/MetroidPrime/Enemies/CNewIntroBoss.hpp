@@ -11,6 +11,9 @@ class CCollisionActorManager;
 class CPatternedInfo;
 
 class CNewIntroBoss : public CPatterned {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
   friend struct PortEntitySchema; // save-state field schema (platform/include/port_entity_schema.h)
 public:
   CNewIntroBoss(TUniqueId, const rstl::string&, const CEntityInfo& info, const CTransform4f& xf,

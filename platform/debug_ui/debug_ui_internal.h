@@ -495,7 +495,7 @@ void DrawAchievementToast();
 // Shows a sample at once, unless a real one is up.
 void PreviewAchievementToast();
 // The set's picture at the cursor, dimmed until earned.
-void DrawAchievementBadge(uint32_t id, bool earned, float size);
+void DrawAchievementBadge(const std::string& badge, bool earned, float size);
 #if defined(PORT_TOUCH_OVERLAY)
 // touch_overlay.cpp: the SDL event filter that feeds it, and its draw
 void InstallTouchOverlay();

@@ -10,6 +10,9 @@ class CInputStream;
 class COutputStream;
 class CStateManager;
 class CScriptMailbox {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
 public:
   CScriptMailbox();
   CScriptMailbox(CInputStream& in, const CWorldSaveGameInfo& world);

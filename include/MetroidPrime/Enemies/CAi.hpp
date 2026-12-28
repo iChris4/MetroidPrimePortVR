@@ -13,6 +13,9 @@ class CAiFuncMap;
 class CStateMachine;
 
 class CAi : public CPhysicsActor {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
   friend struct PortEntitySchema; // save-state field schema (platform/include/port_entity_schema.h)
 public:
   DECLARE_TYPES_MATCH;
