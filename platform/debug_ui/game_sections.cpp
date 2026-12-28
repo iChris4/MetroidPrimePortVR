@@ -209,7 +209,7 @@ void DrawUnlocksSection() {
     const bool available = gpGameState != nullptr &&
                            (UnlockFusionSuit() || (gpGameState->SystemState().GetFusionLinked() &&
                                                    gpGameState->SystemState().GetNormalModeBeat()));
-    bool wearing = gpGameState != nullptr && gpGameState->PlayerState()->GetIsFusionEnabled();
+    bool wearing = gpGameState != nullptr && gpGameState->PlayerState()->PortWornFusion();
     ImGui::BeginDisabled(!available || mgr == nullptr);
     if (ImGui::Checkbox("Wear Fusion Suit", &wearing)) {
       WearFusionSuit(*mgr, wearing);

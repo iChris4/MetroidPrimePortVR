@@ -1284,7 +1284,7 @@ void CmdFusion(CStateManager& mgr) {
     }
     PortDebug::WearFusionSuit(mgr, on != 0);
   }
-  Out("fusion %d", mgr.PlayerState()->GetIsFusionEnabled() ? 1 : 0);
+  Out("fusion %d", mgr.PlayerState()->PortWornFusion() ? 1 : 0);
   Finish();
 }
 

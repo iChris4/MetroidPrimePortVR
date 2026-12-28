@@ -22,6 +22,7 @@
 #include "port_mods.h"
 #include "port_savestate.h"
 #include "port_beam_colours.h"
+#include "port_suit_choices.h"
 #include "port_suit_colours.h"
 
 #include "MetroidPrime/Cameras/CCameraManager.hpp"
@@ -100,6 +101,15 @@ void DrawVideoDisplay() {
       "On: every suit's morph ball takes its suit's colours, recoloured from your disc at\n"
       "boot, including a Power Suit spider ball.\nOff: the original, where suits borrow each "
       "other's balls.");
+
+  int suitLook = sSuitLook;
+  if (ImGui::Combo("Suit look", &suitLook, PortSuitChoices::Names.data(), PortSuitChoices::Count)) {
+    SetSuitLookChoice(suitLook);
+  }
+  ImGui::SetItemTooltip(
+      "The suit Samus is drawn in: body, arm cannon, morph ball, cutscenes and pause screen.\n"
+      "Only the look: damage, heat, Phazon and your save go by the suits you hold, and picking\n"
+      "up a suit keeps the look. Automatic: the suit you wear.");
 
   ImGui::SeparatorText("Suit colours");
   {

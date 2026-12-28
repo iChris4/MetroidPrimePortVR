@@ -60,10 +60,10 @@ void SyncTempleTotems(CStateManager& mgr, const CPlayerState& ps);
 
 int CheatSuitChoice() {
   const auto* state=CheatPlayerState();
-  return state ? PortSuitChoices::Choice(int(state->GetCurrentSuitRaw()),state->GetIsFusionEnabled()):0;
+  return state ? PortSuitChoices::Choice(int(state->PortWornSuit()),state->PortWornFusion()):1;
 }
 bool CheatWearSuit(int choice) {
-  if (choice<0 || choice>=int(PortSuitChoices::Names.size()) || !sStateManager || !sStateManager->Player()) return false;
+  if (choice<1 || choice>=PortSuitChoices::Count || !sStateManager || !sStateManager->Player()) return false;
   auto* state=CheatPlayerState();
   if (!state) return false;
   const int native=PortSuitChoices::Native[choice];
@@ -289,10 +289,13 @@ void DrawCheats() {
   ImGui::SetItemTooltip("The stick turns a boosted ball's course, keeping its speed. Not saved.");
 
   ImGui::SeparatorText("Suit testing");
-  int suitChoice=CheatSuitChoice();
-  if (ImGui::Combo("Equip suit",&suitChoice,PortSuitChoices::Names.data(),int(PortSuitChoices::Names.size())))
-    CheatWearSuit(suitChoice);
-  ImGui::SetItemTooltip("Switch suits immediately for testing. Suit pickup inventory is unchanged.");
+  // Without Automatic, the first row.
+  int suitChoice=CheatSuitChoice()-1;
+  if (ImGui::Combo("Equip suit",&suitChoice,PortSuitChoices::Names.data()+1,PortSuitChoices::Count-1))
+    CheatWearSuit(suitChoice+1);
+  ImGui::SetItemTooltip("Switch suits immediately for testing. Suit pickup inventory is unchanged.\n"
+                        "Changes heat immunity and is saved. For the look only, use Video > Display >\n"
+                        "Suit look, which is drawn instead of this one unless it is Automatic.");
 
   ImGui::SeparatorText("Abilities");
   // As many columns as the widest name allows.

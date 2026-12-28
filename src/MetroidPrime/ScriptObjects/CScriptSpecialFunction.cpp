@@ -531,7 +531,12 @@ void CScriptSpecialFunction::AcceptScriptMsg(EScriptObjectMessage msg, TUniqueId
       break;
     }
     case kSF_FusionRelay: {
-      if (msg == kSM_Action && mgr.GetPlayerState()->GetIsFusionEnabled()) {
+#ifdef TARGET_PC
+      const bool fusion = mgr.GetPlayerState()->PortWornFusion();
+#else
+      const bool fusion = mgr.GetPlayerState()->GetIsFusionEnabled();
+#endif
+      if (msg == kSM_Action && fusion) {
         SendScriptMsgs(kSS_Zero, mgr, kSM_None);
       }
       break;
@@ -1108,10 +1113,12 @@ void CScriptSpecialFunction::ThinkRainSimulator(float, CStateManager& mgr) {
 void CScriptSpecialFunction::ThinkAreaDamage(float dt, CStateManager& mgr) {
   const CPlayer* player = mgr.GetPlayer();
   bool inArea = player->GetCurrentAreaId() == GetCurrentAreaId();
-  bool immune = mgr.GetPlayerState()->GetCurrentSuitRaw() > CPlayerState::kPS_Power;
 #ifdef TARGET_PC
+  bool immune = mgr.GetPlayerState()->PortWornSuit() > CPlayerState::kPS_Power;
   if (PortAp::VariaOnlyHeatProtection())
     immune = mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_VariaSuit);
+#else
+  bool immune = mgr.GetPlayerState()->GetCurrentSuitRaw() > CPlayerState::kPS_Power;
 #endif
   if (x1e4_31_inAreaDamage) {
     if (!inArea || immune) {

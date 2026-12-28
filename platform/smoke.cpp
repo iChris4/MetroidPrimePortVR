@@ -710,7 +710,7 @@ void PortSmokeVisor(CStateManager& mgr) {
       mgr.GetPlayerState() && !mgr.GetCameraManager()->IsInCinematicCamera() && PortDebug::StateManager()==&mgr) {
     static unsigned suitTicks=0;
     static int previous=-1;
-    const int choice=std::min(int(suitTicks++/90),7);
+    const int choice=std::min(int(suitTicks++/90),PortSuitChoices::Count-1);
     if (choice!=previous) {
       const auto* state=mgr.GetPlayerState();
       int capacity[CPlayerState::kIT_Max],amount[CPlayerState::kIT_Max];
@@ -718,13 +718,18 @@ void PortSmokeVisor(CStateManager& mgr) {
         capacity[i]=state->GetItemCapacity(static_cast<CPlayerState::EItemType>(i));
         amount[i]=state->GetItemAmount(static_cast<CPlayerState::EItemType>(i));
       }
-      MouseCheck(PortDebug::CheatWearSuit(choice),"live suit selection failed");
-      MouseCheck(PortDebug::CheatSuitChoice()==choice,"equipped suit disagrees with selection");
+      const auto worn=state->PortWornSuit();
+      PortDebug::SetSuitLookChoice(choice);
+      MouseCheck(PortDebug::SuitLookChoice()==choice,"suit look disagrees with selection");
+      const int native=PortSuitChoices::Native[choice];
+      MouseCheck(native<0 || (int(state->GetCurrentSuitRaw())==native%4 &&
+          state->GetIsFusionEnabled()==(native>=4)),"suit look is not the one drawn");
+      MouseCheck(state->PortWornSuit()==worn,"suit look changed the suit worn");
       for (int i=0;i<CPlayerState::kIT_Max;++i) {
         MouseCheck(capacity[i]==state->GetItemCapacity(static_cast<CPlayerState::EItemType>(i)) &&
             amount[i]==state->GetItemAmount(static_cast<CPlayerState::EItemType>(i)),"suit selection changed inventory");
       }
-      PortLog::Write("[suit-smoke] equipped %s; inventory unchanged\n",PortSuitChoices::Names[choice]);
+      PortLog::Write("[suit-smoke] look %s; inventory unchanged\n",PortSuitChoices::Names[choice]);
       previous=choice;
     }
   }
