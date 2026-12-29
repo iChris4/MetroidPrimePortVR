@@ -1198,7 +1198,7 @@
   first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
   cannon from the next beam selected, `MODS.md`); "Shots and doors in the cannon's colours"
   (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); its "Play as"
-  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 5 Echoes' Space Pirates; from the next mod reload, `MODS.md`), and the Prime 3 import's
+  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 6 Echoes' Space Pirates, 7 one for each suit; from the next mod reload, `MODS.md`), and the Prime 3 import's
   Character (`prime3_character`, 0 for Samus, likewise) with one of its own for each suit
   (`prime3_character_power`, `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`; -1 for the same)
   and its "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default); the Remastered import's "What to import" (`remastered_skip`: the

@@ -336,6 +336,13 @@ void DrawRemasteredParts() {
   ImGui::TreePop();
 }
 
+// Who wears each suit when it has a pirate of its own.
+void DrawSuitPirates(const char* const (&names)[PortPrime3Suits::kSuitCount]) {
+  for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
+    ImGui::TextDisabled("  %s: %s", PortPrime3Suits::kSuitNames[suit], names[suit]);
+  }
+}
+
 // The disc's own Space Pirates to play as (port_prime_pirates_mod.h), with their import.
 void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
@@ -348,6 +355,10 @@ void DrawPrimePirates(const PortMods::Status& status) {
   }
   ItemHelp("A Space Pirate of this game in place of every suit's body, in third person, cutscenes and the pause "
            "screen, over the characters of the other games. The first-person arm and the Morph Ball stay the suit's.");
+  if (form == PortPrimePirates::kBySuit) {
+    using namespace PortPrimePirates;
+    DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
+  }
   const auto mod = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
     return m.name == PortPrimePirates::kModName;
   });
@@ -472,6 +483,10 @@ void DrawBuiltinMods() {
     ItemHelp("A body in place of every suit's, in third person, cutscenes and the pause screen: Dark Samus, with "
              "her Morph Ball (last form is the see-through one of her final battle), or one of Echoes' Space "
              "Pirates. The first-person arm stays the suit's.");
+    if (dark == PortEchoesSuits::kBySuit) {
+      using namespace PortEchoesSuits;
+      DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
+    }
     // A stale import has no Dark Samus to serve: its own note asks for the re-import.
     const auto echoes = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
       return m.name == PortEchoesSuits::kModName;
@@ -496,9 +511,9 @@ void DrawBuiltinMods() {
     DrawBuiltinModToggle(PortPrime3Suits::kModName, "Use the Prime 3 Suit models",
                          ModImportStale(status, PortPrime3Suits::kModName));
     int character = PortPrime3Suits::Character();
-    if (ImGui::BeginCombo("Character", character > 0 ? PortPrime3Suits::kCharacters[character - 1] : "Samus")) {
-      for (int i = 0; i <= PortPrime3Suits::kCharacterCount; ++i) {
-        if (ImGui::Selectable(i > 0 ? PortPrime3Suits::kCharacters[i - 1] : "Samus", i == character)) {
+    if (ImGui::BeginCombo("Character", PortPrime3Suits::CharacterName(character))) {
+      for (int i = 0; i <= PortPrime3Suits::kBySuit; ++i) {
+        if (ImGui::Selectable(PortPrime3Suits::CharacterName(i), i == character)) {
           PortPrime3Suits::SetCharacter(i);
           character = i;
           MarkDirty();
@@ -509,11 +524,16 @@ void DrawBuiltinMods() {
     ItemHelp("Who takes the place of every suit's body, in third person, cutscenes and the pause screen. The "
              "first-person arms and the Morph Ball stay the suit's, but Dark Samus rolls as her Morph Ball in Metroid Prime "
              "2: Echoes once the Echoes suits are imported.");
+    if (character == PortPrime3Suits::kBySuit) {
+      using namespace PortPrime3Suits;
+      DrawSuitPirates({CharacterName(kSuitPirates[0]), CharacterName(kSuitPirates[1]), CharacterName(kSuitPirates[2]),
+                       CharacterName(kSuitPirates[3])});
+    }
     if (ImGui::TreeNode("A character for each suit")) {
       for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
         const int own = PortPrime3Suits::SuitCharacter(suit);
         const auto name = [](int i) {
-          return i < 0 ? "Same as Character" : i > 0 ? PortPrime3Suits::kCharacters[i - 1] : "Samus";
+          return i < 0 ? "Same as Character" : PortPrime3Suits::CharacterName(i);
         };
         if (ImGui::BeginCombo(PortPrime3Suits::kSuitNames[suit], name(own))) {
           for (int i = PortPrime3Suits::kEverySuits; i <= PortPrime3Suits::kCharacterCount; ++i) {

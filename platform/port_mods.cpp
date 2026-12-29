@@ -103,7 +103,10 @@ int sDarkSamusServed = 0;
 int sCharacter = 0;
 int sSuitCharacters[PortPrime3Suits::kSuitCount] = {-1, -1, -1, -1};
 int sCharactersLoaded[PortPrime3Suits::kSuitCount] = {};
-int WantedCharacter(int suit) { return sSuitCharacters[suit] >= 0 ? sSuitCharacters[suit] : sCharacter; }
+int WantedCharacter(int suit) {
+  const int character = sSuitCharacters[suit] >= 0 ? sSuitCharacters[suit] : sCharacter;
+  return character == PortPrime3Suits::kBySuit ? PortPrime3Suits::kSuitPirates[suit] : character;
+}
 // The beam ANCS whose Federation weapon it serves, and the bodies whose arm it is drawn on.
 std::set<uint32_t> sWeapons;
 std::set<uint32_t> sWeaponBodies;
@@ -534,7 +537,7 @@ void PortEchoesSuits::SetDarkSamus(int form) { PortMods::sDarkSamus = std::clamp
 int PortEchoesSuits::DarkSamus() { return PortMods::sDarkSamus; }
 int PortEchoesSuits::DarkSamusServed() { return PortMods::sDarkSamusServed; }
 void PortPrime3Suits::SetCharacter(int character) {
-  PortMods::sCharacter = std::clamp(character, 0, kCharacterCount);
+  PortMods::sCharacter = std::clamp(character, 0, kBySuit);
 }
 int PortPrime3Suits::Character() { return PortMods::sCharacter; }
 void PortPrime3Suits::SetSuitCharacter(int suit, int character) {
@@ -1087,9 +1090,11 @@ void Initialize() {
       return it != loose.end() && it->second.mod == PortEchoesSuits::kModName ? &it->second : nullptr;
     };
     size_t served = 0;
-    for (const auto& body : PortEchoesSuits::kDarkBodies) {
-      const LooseResource* cmdl = echoes(0x434D444Cu, PortEchoesSuits::DarkSamusId(body.cinf, sDarkSamus));      // 'CMDL'
-      const LooseResource* cskr = echoes(0x43534B52u, PortEchoesSuits::DarkSamusSkinId(body.cinf, sDarkSamus));  // 'CSKR'
+    for (size_t b = 0; b < std::size(PortEchoesSuits::kDarkBodies); ++b) {
+      const auto& body = PortEchoesSuits::kDarkBodies[b];
+      const int form = PortEchoesSuits::FormOf(sDarkSamus, PortPrime3Suits::kBodySuits[b]);
+      const LooseResource* cmdl = echoes(0x434D444Cu, PortEchoesSuits::DarkSamusId(body.cinf, form));      // 'CMDL'
+      const LooseResource* cskr = echoes(0x43534B52u, PortEchoesSuits::DarkSamusSkinId(body.cinf, form));  // 'CSKR'
       if (cmdl == nullptr || cskr == nullptr) continue;
       for (const auto& [from, to] : {std::pair{cmdl, body.cmdl}, std::pair{cskr, body.cskr}}) {
         if (to == 0) continue;
@@ -1104,11 +1109,11 @@ void Initialize() {
       if (body.cmdl != 0) {
         sEchoesBodies.insert(body.cmdl);
         sDarkSamusBodies.insert(body.cmdl);
-        const uint32_t cinf = PortPrime3Suits::SkeletonId(PortEchoesSuits::DarkSamusId(body.cinf, sDarkSamus));
+        const uint32_t cinf = PortPrime3Suits::SkeletonId(PortEchoesSuits::DarkSamusId(body.cinf, form));
         if (echoes(0x43494E46u, cinf) != nullptr) { // 'CINF'
           sBodySkeletons[body.cmdl] = cinf;
         }
-        if (sDarkSamus >= PortEchoesSuits::kFirstPirate) {
+        if (form >= PortEchoesSuits::kFirstPirate) {
           sMuzzleBodies.insert(body.cmdl);
         }
         ++served;
@@ -1251,11 +1256,13 @@ void Initialize() {
   // The disc's own Space Pirates (PortPrimePirates), over the other games' people.
   if (sPirate != 0) {
     size_t served = 0;
-    for (const auto& body : PortEchoesSuits::kDarkBodies) {
-      const uint32_t modelId = PortPrimePirates::BodyId(body.cinf, sPirate);
+    for (size_t b = 0; b < std::size(PortEchoesSuits::kDarkBodies); ++b) {
+      const auto& body = PortEchoesSuits::kDarkBodies[b];
+      const int form = PortPrimePirates::FormOf(sPirate, PortPrime3Suits::kBodySuits[b]);
+      const uint32_t modelId = PortPrimePirates::BodyId(body.cinf, form);
       const uint32_t cinf = PortPrime3Suits::SkeletonId(modelId);
       const auto cmdl = loose.find({0x434D444Cu, modelId});                                      // 'CMDL'
-      const auto cskr = loose.find({0x43534B52u, PortPrimePirates::SkinId(body.cinf, sPirate)}); // 'CSKR'
+      const auto cskr = loose.find({0x43534B52u, PortPrimePirates::SkinId(body.cinf, form)}); // 'CSKR'
       if (cmdl == loose.end() || cskr == loose.end() || cmdl->second.mod != PortPrimePirates::kModName ||
           loose.count({0x43494E46u, cinf}) == 0) { // 'CINF'
         continue;
@@ -1279,7 +1286,7 @@ void Initialize() {
     }
     if (served != 0) {
       sPirateServed = sPirate;
-      PortLog::Write("mods: %s serves a %s as %zu Samus body model(s)\n", PortPrimePirates::kModName,
+      PortLog::Write("mods: %s serves %s as %zu Samus body model(s)\n", PortPrimePirates::kModName,
                      PortPrimePirates::kForms[sPirate], served);
     }
   }

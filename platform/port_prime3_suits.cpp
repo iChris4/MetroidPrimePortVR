@@ -1470,18 +1470,56 @@ bool Import(const Io& io, Result& result, std::string& error) {
 namespace {
 struct Pirate {
   uint32_t cmdl, cskr;
+  uint32_t cinf = 0x0C9669BC;
 };
-// By form, from PortPrimePirates' 1 and PortEchoesSuits::kFirstPirate on; they share a skeleton.
+// By form, from PortPrimePirates' 1 and PortEchoesSuits::kFirstPirate on; most share a skeleton.
 constexpr Pirate kPrimePirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
     {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A},
 };
-static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kFormCount));
+static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kBySuit));
 constexpr Pirate kEchoesPirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xE7DAD275, 0x8CF57DA3}, {0xAC8BD901, 0xC7A476D7},
+    {0x09F6C961, 0x62D966B7, 0xC43C667A},
 };
-static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kFormCount));
-constexpr uint32_t kPirateCinf = 0x0C9669BC;
+static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kBySuit));
+// The game draws the Power Trooper's lights in this colour (CSpacePirate's x8cc_trooperColor, a TEV
+// register); as Samus' body it has no such register, so their textures take it.
+constexpr uint32_t kPowerLights[] = {0x2B688D6D, 0xEE6241CB, 0xC27C648E};
+constexpr uint32_t kPowerColour[3] = {253, 239, 86};
+
+// A CMPR texture times a colour, by its blocks' end colours. False for another format.
+bool Tint(Bytes& texture, const uint32_t (&colour)[3]) {
+  Reader r{texture.data(), texture.size()};
+  if (r.U32(0) != 10) {
+    return false;
+  }
+  for (size_t at = 12; at + 8 <= texture.size(); at += 8) {
+    const uint32_t before[2] = {r.U16(at), r.U16(at + 2)};
+    uint32_t after[2];
+    for (int e = 0; e < 2; ++e) {
+      after[e] = ((before[e] >> 11) * colour[0] / 255) << 11 | ((before[e] >> 5 & 63) * colour[1] / 255) << 5 |
+                 (before[e] & 31) * colour[2] / 255;
+    }
+    // Which end is greater says how the two between are read: kept, by trading the ends.
+    const bool solid = before[0] > before[1];
+    uint32_t bits = r.U32(at + 4);
+    if (solid && after[0] == after[1]) {
+      bits = 0;
+    } else if (solid != (after[0] > after[1])) {
+      std::swap(after[0], after[1]);
+      for (int i = 0; i < 32; i += 2) {
+        const uint32_t pick = bits >> i & 3;
+        if (solid || pick < 2) {
+          bits ^= 1u << i;
+        }
+      }
+    }
+    Set32(texture, at, after[0] << 16 | after[1]);
+    Set32(texture, at + 4, bits);
+  }
+  return true;
+}
 
 // A Prime CMDL in its parts.
 bool SplitCmdl(const Bytes& in, PortEchoesSuits::PrimeCmdl& out, std::string* error) {
@@ -1620,7 +1658,7 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       return false;
     }
     Bytes data, skin, bones;
-    if (!read(kCMDL, pirate.cmdl, data) || !read(kCSKR, pirate.cskr, skin) || !read(kCINF, kPirateCinf, bones)) {
+    if (!read(kCMDL, pirate.cmdl, data) || !read(kCSKR, pirate.cskr, skin) || !read(kCINF, pirate.cinf, bones)) {
       error = "The disc has no " + what + " (" + Hex8(pirate.cmdl) + ").";
       return false;
     }
@@ -1661,6 +1699,11 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         Bytes picture;
         if (io.retailId(own) || !read(kTXTR, id, picture)) {
           error = what + ": texture " + Hex8(id) + " is missing.";
+          return false;
+        }
+        if (!echoes && std::find(std::begin(kPowerLights), std::end(kPowerLights), id) != std::end(kPowerLights) &&
+            !Tint(picture, kPowerColour)) {
+          error = what + ": texture " + Hex8(id) + " is not of a known format.";
           return false;
         }
         if (!io.write(Hex8(own) + ".TXTR", picture)) {

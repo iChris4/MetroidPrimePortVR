@@ -42,6 +42,13 @@ constexpr uint32_t SkeletonId(uint32_t cmdl) { return PortModelVariant::Id(cmdl,
 inline constexpr int kSuitCount = 4;
 inline constexpr const char* kSuitNames[kSuitCount] = {"Power Suit", "Varia Suit", "Gravity Suit", "Phazon Suit"};
 inline constexpr int kBodySuits[] = {0, 1, 1, 2, 3, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+// The value of prime3_character after the characters: a pirate for each suit, from the weakest to the
+// strongest.
+inline constexpr int kBySuit = kCharacterCount + 1;
+inline constexpr int kSuitPirates[kSuitCount] = {9, 10, 12, 11};
+constexpr const char* CharacterName(int character) {
+  return character == kBySuit ? "A pirate for each suit" : character > 0 ? kCharacters[character - 1] : "Samus";
+}
 // From the next time the mods load. A suit's own (settings prime3_character_power, _varia, _gravity
 // and _phazon) goes before the one for all; kEverySuits: none of its own.
 inline constexpr int kEverySuits = -1;

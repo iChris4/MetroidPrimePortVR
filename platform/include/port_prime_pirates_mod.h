@@ -11,12 +11,19 @@ namespace PortPrimePirates {
 inline constexpr const char* kModName = "prime-pirates";
 inline constexpr const char* kStampName = ".prime-pirates-version";
 // Bump when the output changes.
-inline constexpr int kVersion = 1;
+// 2: the Power Trooper's yellow.
+inline constexpr int kVersion = 2;
 
 // By the setting prime_pirate.
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
-                                         "Ice Trooper", "Wave Trooper", "Plasma Trooper"};
+                                         "Ice Trooper", "Wave Trooper", "Plasma Trooper",
+                                         "A pirate for each suit"};
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
+// The last one: by suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest, each near its
+// suit's colour.
+inline constexpr int kBySuit = kFormCount - 1;
+inline constexpr int kSuitForms[] = {1, 2, 4, 5};
+constexpr int FormOf(int form, int suit) { return form == kBySuit ? kSuitForms[suit] : form; }
 
 // Each on every skeleton of Samus' (PortEchoesSuits::kDarkBodies), its own under
 // PortPrime3Suits::SkeletonId(BodyId).
