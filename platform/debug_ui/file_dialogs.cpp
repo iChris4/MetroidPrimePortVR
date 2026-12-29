@@ -7,6 +7,7 @@
 #include "port_env.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
+#include "port_hunters_mod.h"
 #include "port_debug.h"
 #include "port_graphics_backend.h"
 #include "port_gyro_motion.h"
@@ -751,6 +752,7 @@ std::string sDreadPick;
 std::string sEchoesPick;
 std::string sTrilogyPick;
 std::string sPrime3Pick;
+std::string sHuntersPick;
 
 #if defined(__ANDROID__)
 // Not SDL_ShowOpenFileDialog: Android often kills the game behind the picker
@@ -812,6 +814,8 @@ void OpenRemasteredDialog(int which) {
         sTrilogyPick = files[0];
       } else if (which == kPrime3Pick) {
         sPrime3Pick = files[0];
+      } else if (which == kHuntersPick) {
+        sHuntersPick = files[0];
       } else {
         sRemasteredPicks.emplace_back(which, files[0]);
       }
@@ -822,8 +826,9 @@ void OpenRemasteredDialog(int which) {
   static const SDL_DialogFileFilter discFilters[] = {
       {"GameCube images (.iso, .gcm, .rvz, .wia, .gcz, .ciso, .wbfs, .tgc)", "iso;gcm;rvz;wia;gcz;ciso;wbfs;tgc"},
       {"All files", "*"}};
+  static const SDL_DialogFileFilter dsFilters[] = {{"Nintendo DS images (.nds)", "nds"}, {"All files", "*"}};
   SDL_ShowOpenFileDialog(done, reinterpret_cast< void* >(static_cast< intptr_t >(which)), window,
-                         which == 0 || which == kDreadPick ? imageFilters : which == 1 ? keyFilters : discFilters, 2, nullptr, false);
+                         which == kHuntersPick ? dsFilters : which == 0 || which == kDreadPick ? imageFilters : which == 1 ? keyFilters : discFilters, 2, nullptr, false);
 }
 #endif
 
@@ -962,6 +967,14 @@ bool StartPrimePiratesImport() {
     return false;
   }
   WatchModImport(PortPrimePirates::kModName);
+  return true;
+}
+
+bool StartHuntersImport(const std::string& image) {
+  if (!PortRemastered::StartHuntersImport(image)) {
+    return false;
+  }
+  WatchModImport(PortHunters::kModName);
   return true;
 }
 

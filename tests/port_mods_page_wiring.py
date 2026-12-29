@@ -78,10 +78,10 @@ def echoes_body():
 
 
 def prime3_body():
-    """The Metroid Prime 3: Corruption body, up to the Prime Remastered section."""
+    """The Metroid Prime 3: Corruption body, up to the Metroid Prime Hunters section."""
     body = builtin_bodies()[1]
     prime3 = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption"))'):]
-    return prime3[prime3.index("\n") + 1:prime3.index('if (StartSection("Mods", "Prime Remastered"))')]
+    return prime3[prime3.index("\n") + 1:prime3.index('if (StartSection("Mods", "Metroid Prime Hunters"))')]
 
 
 def trilogy_body():

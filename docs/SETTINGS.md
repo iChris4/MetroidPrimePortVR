@@ -1192,12 +1192,14 @@
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
   (`MODS.md`); "Select a character"'s Character, Left arm and Weapon arm (`character`,
-  `character_left_arm`, `character_gun_arm`; 0 Samus, 100 Prime's, 200 Echoes' and 300 Corruption's plus the
+  `character_left_arm`, `character_gun_arm`; 0 Samus, 100 Prime's, 200 Echoes', 300 Corruption's and 400
+  Hunters' plus the
   character's number, -2 for an arm of the character's own; `MODS.md`), with one of its own for each suit
   (`character_power`, `character_varia`, `character_gravity`, `character_phazon`, `character_left_arm_power`,
   `character_left_arm_varia`, `character_left_arm_gravity`, `character_left_arm_phazon`, `character_gun_arm_power`,
   `character_gun_arm_varia`, `character_gun_arm_gravity`, `character_gun_arm_phazon`; -1 for the same) and "The Shadow
-  Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default); the names those
+  Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default); the Metroid Prime Hunters section's "Smooth
+  the hunters' textures" (`hunters_smooth_textures`, off by default); the names those
   replace are only read: `prime_pirate`, `prime_pirate_power`, `prime_pirate_varia`, `prime_pirate_gravity`,
   `prime_pirate_phazon`, `echoes_dark_samus`, `echoes_dark_samus_power`, `echoes_dark_samus_varia`,
   `echoes_dark_samus_gravity`, `echoes_dark_samus_phazon`, `prime3_character`, `prime3_character_power`,

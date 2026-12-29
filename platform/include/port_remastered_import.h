@@ -865,6 +865,8 @@ int RunEchoesSuitsImportFromCommandLine(const std::string& imagePath);
 bool StartPrime3SuitsImport(const std::string& imagePath);
 // The open disc's own Space Pirates (port_prime_pirates_mod.h), into <mods>/prime-pirates.
 bool StartPrimePiratesImport();
+// Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) from the user's own .nds, into <mods>/hunters.
+bool StartHuntersImport(const std::string& imagePath);
 // `--import-prime3-suits <image>`, as RunImportFromCommandLine. Returns the exit code.
 int RunPrime3SuitsImportFromCommandLine(const std::string& imagePath);
 

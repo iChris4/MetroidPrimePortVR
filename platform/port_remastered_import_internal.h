@@ -143,6 +143,8 @@ bool ApplyPendingEchoesImport();
 bool ApplyPendingPrime3Import();
 // The same for the disc's Space Pirates, into <mods>/prime-pirates (port_prime_pirates_import.cpp).
 bool ApplyPendingPiratesImport();
+// The same for Metroid Prime Hunters' hunters, into <mods>/hunters (port_hunters_import.cpp).
+bool ApplyPendingHuntersImport();
 void SetMessage(const std::string& message);
 void SetStepProgress(size_t done, size_t total);
 void AddLine(const std::string& line);

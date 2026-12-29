@@ -1,6 +1,7 @@
 #include "port_characters_mod.h"
 
 #include "port_echoes_suits_mod.h"
+#include "port_hunters_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 
@@ -32,6 +33,7 @@ int Count(int game) {
   case 1: return PortPrimePirates::kFormCount - 1;
   case 2: return PortEchoesSuits::kFormCount - 1;
   case 3: return PortPrime3Suits::kCharacterCount;
+  case 4: return PortHunters::kCount;
   default: return 0;
   }
 }
@@ -42,11 +44,12 @@ const char* Name(int character) {
   }
   const int number = Number(character);
   if (number == 0) {
-    return "A pirate for each suit";
+    return Game(character) == 4 ? "A hunter for each suit" : "A pirate for each suit";
   }
   return Game(character) == 1   ? PortPrimePirates::kForms[number]
          : Game(character) == 2 ? PortEchoesSuits::kForms[number]
-                                : PortPrime3Suits::kCharacters[number - 1];
+         : Game(character) == 3 ? PortPrime3Suits::kCharacters[number - 1]
+                                : PortHunters::kNames[number - 1];
 }
 
 void Set(Part part, int suit, int character) {
@@ -71,7 +74,8 @@ int Wanted(Part part, int suit) {
     const int game = Game(character);
     return character + (game == 1   ? PortPrimePirates::kSuitForms[suit]
                         : game == 2 ? PortEchoesSuits::kSuitForms[suit]
-                                    : PortPrime3Suits::kSuitPirates[suit]);
+                        : game == 3 ? PortPrime3Suits::kSuitPirates[suit]
+                                    : PortHunters::kSuitForms[suit]);
   }
   return character;
 }
@@ -97,7 +101,7 @@ bool Applied() {
 void SetOld(int game, int suit, int value) {
   // By game, then for all and for each suit; Prime's pirates went over Corruption's people, and those
   // over Echoes'.
-  static int sOld[kGameCount][kSuits + 1] = {{}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}};
+  static int sOld[4][kSuits + 1] = {{}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}};
   if (game < 1 || game > 3 || suit >= kSuits) {
     return;
   }
@@ -127,6 +131,7 @@ uint32_t BodyId(int character, uint32_t cinf) {
   case 1: return PortPrimePirates::BodyId(cinf, number);
   case 2: return PortEchoesSuits::DarkSamusId(cinf, number);
   case 3: return PortPrime3Suits::CharacterId(number - 1, cinf);
+  case 4: return PortHunters::BodyId(cinf, number);
   default: return 0;
   }
 }
@@ -136,6 +141,7 @@ uint32_t SkinId(int character, uint32_t cinf) {
   case 1: return PortPrimePirates::SkinId(cinf, number);
   case 2: return PortEchoesSuits::DarkSamusSkinId(cinf, number);
   case 3: return PortPrime3Suits::CharacterSkinId(number - 1, cinf);
+  case 4: return PortHunters::SkinId(cinf, number);
   default: return 0;
   }
 }

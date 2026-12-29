@@ -460,6 +460,9 @@ extern std::string sTrilogyPick;
 // Which 8 of the same picker: the Metroid Prime 3 or Trilogy image for the Prime 3 suits import.
 inline constexpr int kPrime3Pick = 8;
 extern std::string sPrime3Pick;
+// Which 9 of the same picker: the Metroid Prime Hunters image for the hunters import.
+inline constexpr int kHuntersPick = 9;
+extern std::string sHuntersPick;
 std::string RemasteredPickFile(int which);
 void TakeRemasteredPickFiles();
 void OpenRemasteredDialog(int which);

@@ -346,7 +346,8 @@ one list. Each choice is for every suit, and **A mix for each suit** gives one i
   last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
   Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
   307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
-  Pirate. 100, 200 and 300 are a pirate of that game for each suit, from the weakest to the strongest.
+  Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. 100, 200, 300
+  and 400 are one of that game for each suit.
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
 
@@ -359,6 +360,18 @@ They apply when the mods reload; the gun, from the next beam selected. Console: 
 Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
 the disc being played, as the mod `prime-pirates`. The Flying and Aqua Pirates carry their gun on the left; they
 are turned round to have it on the right.
+
+### Metroid Prime Hunters
+
+Under F1 > Mods > Built-in mods > Metroid Prime Hunters: the seven bounty hunters to play as (Select a
+character, 401 to 407), from your own Metroid Prime Hunters `.nds`, or any file of the `archives` folder of one
+already taken apart, as the mod `hunters`. No keys are needed. Each body stands on a skeleton of its own; the
+first-person gun is the game's own model of it, its lights in the beam's colour; and the alternate form takes the
+place of the suit's Morph Ball: Samus' and Spire's roll, the others stand on the ground facing the way they go, and
+Noxus' spins. They are the game's shapes: only how the textures look can change.
+
+"Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) shows them without the DS' pixels, from
+the next mod reload. Both versions are in the mod.
 
 ### Metroid Dread Samus models
 

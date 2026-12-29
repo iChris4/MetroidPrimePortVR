@@ -23,6 +23,7 @@
 #include "port_characters_mod.h"
 #include "port_character_arms_mod.h"
 #include "port_prime_pirates_mod.h"
+#include "port_hunters_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
 #include "port_room_effects.h"
@@ -107,6 +108,10 @@ bool sHandWeapon = false;
 // PortArms::GunId ids are of, or the Federation's weapon.
 uint32_t sSuitGun[PortPrime3Suits::kSuitCount] = {};
 bool sSuitWeapon[PortPrime3Suits::kSuitCount] = {};
+// PortHunters: the hunter whose alternate form is each suit's ball, by CPlayerState::EPlayerSuit, the
+// setting hunters_smooth_textures and what the mods last loaded with.
+int sHunterBalls[4] = {};
+bool sHuntersSmooth = false, sHuntersSmoothLoaded = false;
 std::set<uint32_t> sArmGuns; // the PortArms::GunId ANCS served
 std::set<uint32_t> sPistolBodies, sSeeThrough;
 // thermal.lut: the thermal visor's heat gradient (port_thermal.h).
@@ -547,6 +552,10 @@ bool PortPrime3Suits::HoldsWeapon(uint32_t bodyCmdl) {
 bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
 bool PortEchoesSuits::SeeThrough(uint32_t bodyCmdl) { return PortMods::sSeeThrough.count(bodyCmdl) != 0; }
 bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
+void PortHunters::SetSmooth(bool on) { PortMods::sHuntersSmooth = on; }
+bool PortHunters::Smooth() { return PortMods::sHuntersSmooth; }
+bool PortHunters::SmoothApplied() { return PortMods::sHuntersSmooth == PortMods::sHuntersSmoothLoaded; }
+int PortHunters::BallOf(int suit) { return suit >= 0 && suit < 4 ? PortMods::sHunterBalls[suit] : 0; }
 bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
 uint32_t PortEchoesSuits::GunAncs(uint32_t ancs, int suit) {
   if (sWeaponShown && PortMods::sWeapons.count(ancs) != 0) {
@@ -760,6 +769,8 @@ void Initialize() {
   sMuzzleBodies.clear();
   sHandWeapon = false;
   std::fill(std::begin(sSuitGun), std::end(sSuitGun), 0u);
+  std::fill(std::begin(sHunterBalls), std::end(sHunterBalls), 0);
+  sHuntersSmoothLoaded = sHuntersSmooth;
   std::fill(std::begin(sSuitWeapon), std::end(sSuitWeapon), false);
   sArmGuns.clear();
   sPistolBodies.clear();
@@ -835,6 +846,13 @@ void Initialize() {
         std::ifstream piratesStamp(modDir / PortPrimePirates::kStampName);
         if (ImportStampStale(piratesStamp.is_open() ? port::ReadAllText(piratesStamp) : std::string(),
                              PortPrimePirates::kVersion)) {
+          Message(info.name + " was imported by an older version; import the Space Pirates again");
+        }
+      }
+      if (info.name == PortHunters::kModName) {
+        std::ifstream huntersStamp(modDir / PortHunters::kStampName);
+        if (ImportStampStale(huntersStamp.is_open() ? port::ReadAllText(huntersStamp) : std::string(),
+                             PortHunters::kVersion)) {
           Message(info.name + " was imported by an older version; import the Space Pirates again");
         }
       }
@@ -1125,7 +1143,7 @@ void Initialize() {
           sPistolBodies.insert(body.cmdl);
         }
       }
-      if (game == 1 || (game == 2 && number >= PortEchoesSuits::kFirstPirate) || (game == 3 && number >= 9)) {
+      if (game == 1 || (game == 2 && number >= PortEchoesSuits::kFirstPirate) || (game == 3 && number >= 9) || game == 4) {
         sMuzzleBodies.insert(body.cmdl);
       }
       if (game == 2 && number == 2) {
@@ -1137,6 +1155,42 @@ void Initialize() {
       darkSuits[suit] = darkSuits[suit] || (game == 2 && number < PortEchoesSuits::kFirstPirate) ||
                         (game == 3 && number == 1);
       ++served;
+    }
+    // A hunter's alternate form as the suit's.
+    for (const auto& t : PortDreadSamus::kBallTargets) {
+      // The ball's suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
+      static constexpr int kBallSuits[] = {0, 2, 1, 3};
+      const int character = PortCharacters::Loaded(PortCharacters::kBody, kBallSuits[t.suit]);
+      const int hunter = PortCharacters::Number(character);
+      if (PortCharacters::Game(character) != 4 || hunter == 0) {
+        continue;
+      }
+      const auto ancs = loose.find({0x414E4353u, PortHunters::BallId(t.ancs, hunter)}); // 'ANCS'
+      const auto low = loose.find({0x434D444Cu, PortHunters::BallId(t.low, hunter)});   // 'CMDL'
+      if (ancs == loose.end() || low == loose.end() || ancs->second.mod != PortHunters::kModName) {
+        continue;
+      }
+      LooseResource ball = ancs->second, plain = low->second;
+      ball.id = PortModelVariant::Id(t.ancs, t.suit);
+      plain.id = PortModelVariant::Id(t.low, t.suit);
+      loose[{ball.type, ball.id}] = std::move(ball);
+      loose[{plain.type, plain.id}] = std::move(plain);
+      sHunterBalls[t.suit] = hunter;
+    }
+    // The hunters' textures as asked for: each is there with its pixels and smoothed.
+    if (sHuntersSmooth) {
+      std::vector<std::pair<uint32_t, uint32_t>> smoothed;
+      for (const auto& [key, resource] : loose) {
+        if (key.first == 0x54585452u && resource.mod == PortHunters::kModName && // 'TXTR'
+            loose.count({key.first, PortHunters::SmoothId(key.second)}) != 0) {
+          smoothed.push_back(key);
+        }
+      }
+      for (const auto& key : smoothed) {
+        LooseResource resource = loose.find({key.first, PortHunters::SmoothId(key.second)})->second;
+        resource.id = key.second;
+        loose[key] = std::move(resource);
+      }
     }
     // Dark Samus' Morph Ball as every suit's (CMorphBall::GetMorphBallModel's variant ANCS and low-poly
     // ball). Corruption has none for its own: hers from the Echoes import, when that was made, on or off

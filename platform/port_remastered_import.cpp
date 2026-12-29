@@ -4630,7 +4630,7 @@ bool ApplyPendingImport() {
   }
   // All run: | does not stop at the first that moved.
   const bool samus = ApplyPendingDreadImport() | ApplyPendingEchoesImport() | ApplyPendingPrime3Import() |
-                     ApplyPendingPiratesImport();
+                     ApplyPendingPiratesImport() | ApplyPendingHuntersImport();
   if (staging.empty()) {
     return samus;
   }

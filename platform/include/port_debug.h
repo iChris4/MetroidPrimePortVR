@@ -739,6 +739,8 @@ bool StartEchoesSuitsImport(const std::string& image);
 bool StartPrime3SuitsImport(const std::string& image);
 // The Prime pirates import (PortRemastered::StartPrimePiratesImport), likewise.
 bool StartPrimePiratesImport();
+// The hunters import (PortRemastered::StartHuntersImport), likewise.
+bool StartHuntersImport(const std::string& image);
 // Memory card transfer to and from Dolphin (port_gci.h), for the overlay and
 // the console. Each returns a message for the user. Imports are refused in
 // game; `path` may be a .gci, a raw card image, a folder of .gci files or an

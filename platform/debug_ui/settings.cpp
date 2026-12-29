@@ -5,6 +5,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_characters_mod.h"
+#include "port_hunters_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_character_arms_mod.h"
@@ -590,6 +591,8 @@ const SettingKey kSettingKeys[] = {
     CharacterKey<PortCharacters::kGun, 1>("character_gun_arm_varia"),
     CharacterKey<PortCharacters::kGun, 2>("character_gun_arm_gravity"),
     CharacterKey<PortCharacters::kGun, 3>("character_gun_arm_phazon"),
+    {"hunters_smooth_textures", [](const std::string& value) { PortHunters::SetSmooth(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortHunters::Smooth()); }, false, "0", "1"},
     {"shadow_pirate_cloak", [](const std::string& value) { PortCharacters::SetCloak(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortCharacters::Cloak()); }, false, "0", "1"},
     BoolKey< &sVsyncEnabled >("vsync"),

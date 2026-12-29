@@ -44,6 +44,7 @@
 #include "vr/vr_pad.h"
 #include "port_ball_looks.h"
 #include "port_dread_samus_mod.h"
+#include "port_hunters_mod.h"
 #include "port_remastered_ball_light.h"
 #include "port_synthetic_effect.h"
 #include "Kyoto/Math/CPlane.hpp"
@@ -2128,6 +2129,17 @@ void CMorphBall::Render(const CStateManager& mgr, const CActorLights* lights) co
         CQuaternion::AxisAngle(ballToWorld.TransposeRotate(lookDir), x30_ballTiltAngle);
     ballToWorld = ballToWorld * tilt.BuildTransform4f();
   }
+#ifdef TARGET_PC
+  // Port: a hunter's alternate form that does not roll stands facing the way it goes.
+  if (const int hunter = PortHunters::BallOf(x0_player.x7cc_transitionSuit); hunter != 0 && !PortHunters::Rolls(hunter)) {
+    const CVector3f way(x0_player.x500_lookDir.GetX(), x0_player.x500_lookDir.GetY(), 0.f);
+    const CVector3f place = ballToWorld.GetTranslation();
+    ballToWorld = way.CanBeNormalized() ? CTransform4f::LookAt(place, place + way.AsNormalized()) : CTransform4f::Translate(place);
+    if (PortHunters::Spins(hunter)) {
+      ballToWorld = ballToWorld * CTransform4f::RotateZ(CRelAngle::FromDegrees(CMath::ModF(CGraphics::GetSecondsMod900() * 540.f, 360.f)));
+    }
+  }
+#endif
 
   const bool dying = x0_player.x9f4_deathTime > 0.f;
   if (x0_player.x9f4_deathTime > 0.f) {
@@ -2934,7 +2946,7 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
       x6c_lowPolyBallModelShader = skSpiderBallLowPoly[modelIdx].x4_shader;
       if (skSpiderBallGlass[modelIdx].x0_name != nullptr
 #ifdef TARGET_PC
-          && !PortDreadSamus::ReplacesBall(modelIdx, true)
+          && !PortDreadSamus::ReplacesBall(modelIdx, true) && PortHunters::BallOf(modelIdx) == 0
 #endif
       ) {
         x60_spiderBallGlassModel =
@@ -2980,10 +2992,10 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
 
     const float scale = 2.f * gpTweakPlayer->GetPlayerBallHalfExtent();
 #ifdef TARGET_PC
-    if (PortDreadSamus::ReplacesBall(modelIdx, spiderBall)) {
+    if (PortDreadSamus::ReplacesBall(modelIdx, spiderBall) || PortHunters::BallOf(modelIdx) != 0) {
       x5c_ballModelShader = 0;
     }
-    if (PortDreadSamus::ReplacesLowBall(modelIdx, spiderBall)) {
+    if (PortDreadSamus::ReplacesLowBall(modelIdx, spiderBall) || PortHunters::BallOf(modelIdx) != 0) {
       x6c_lowPolyBallModelShader = 0;
     }
 #endif

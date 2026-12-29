@@ -8,6 +8,7 @@
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_characters_mod.h"
+#include "port_hunters_mod.h"
 #include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -448,6 +449,57 @@ void DrawPrimePirates(const PortMods::Status& status) {
     ImGui::TextDisabled("%s", state.message.c_str());
   }
 }
+// Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) and their import.
+void DrawHunters(const PortMods::Status& status) {
+  static bool sStarted = false; // the shared state is this import's
+  DrawBuiltinModToggle(PortHunters::kModName, "Use the hunters", ModImportStale(status, PortHunters::kModName));
+  bool smooth = PortHunters::Smooth();
+  if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
+    PortHunters::SetSmooth(smooth);
+    MarkDirty();
+  }
+  ItemHelp("Off shows the Nintendo DS' pixels as they are; on, the same pictures without them. From the next mod "
+           "reload.");
+  if (!PortHunters::SmoothApplied()) {
+    ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Reload mods##hunters")) {
+      PortSaveState::RequestModReload();
+    }
+  }
+  ImGui::SeparatorText("Import");
+  ImGui::TextWrapped("Kanden, Noxus, Samus, Spire, Sylux, Trace and Weavel from your own Metroid Prime Hunters, each "
+                     "with its gun in first person and its alternate form for a Morph Ball, to pick in Select a "
+                     "character. It is the hunters mod.");
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+    picked.swap(sHuntersPick);
+  }
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  if (!picked.empty()) {
+    sStarted = StartHuntersImport(picked) || !state.running;
+  }
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Load Hunters image (.nds)")) {
+    OpenRemasteredDialog(kHuntersPick);
+  }
+  ImGui::EndDisabled();
+  if (!sStarted) {
+    return;
+  }
+  if (state.running) {
+    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
+    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.message.c_str());
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    if (state.ok) {
+      DrawModReloadMessage();
+    }
+  }
+}
 } // namespace
 
 // The port's own mods, each with its import: Prime Remastered's models, Dread's Samus and Echoes' suits.
@@ -527,6 +579,14 @@ void DrawBuiltinMods() {
     ItemHelp("Ice is a deeper blue, Wave green and Plasma orange, and so are the Wave and Plasma doors, in the rooms and on the map. Ice doors stay white, apart from the blue ones any beam opens. A colour picked in Video > Display > Beam colours comes first.");
     ImGui::SeparatorText("Import");
     DrawPrime3SuitsImport();
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime Hunters")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime Hunters")) {
+    ImGui::Indent();
+    DrawHunters(status);
     ImGui::Unindent();
   }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.

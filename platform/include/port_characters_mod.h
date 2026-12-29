@@ -7,8 +7,8 @@
 namespace PortCharacters {
 
 // A character is 100 times its game (kGames) plus its number there: PortPrimePirates::kForms,
-// PortEchoesSuits::kForms and PortPrime3Suits::kCharacters. 0 is Samus, and a game's own hundred a
-// pirate of that game for each suit.
+// PortEchoesSuits::kForms, PortPrime3Suits::kCharacters and PortHunters::kNames. 0 is Samus, and a game's own hundred a
+// pirate, or a hunter, of that game for each suit.
 inline constexpr int kSamus = 0;
 inline constexpr struct {
   const char* name;
@@ -16,7 +16,8 @@ inline constexpr struct {
 } kGames[] = {{"", ""},
               {"Metroid Prime", "prime-pirates"},
               {"Metroid Prime 2: Echoes", "echoes-suits"},
-              {"Metroid Prime 3: Corruption", "prime3-suits"}};
+              {"Metroid Prime 3: Corruption", "prime3-suits"},
+              {"Metroid Prime Hunters", "hunters"}};
 inline constexpr int kGameCount = int(sizeof(kGames) / sizeof(kGames[0]));
 constexpr int Game(int character) { return character / 100; }
 constexpr int Number(int character) { return character % 100; }

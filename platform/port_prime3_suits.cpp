@@ -530,7 +530,7 @@ bool ParseHeads(const std::vector<uint8_t>& cinf, std::vector<std::vector<float>
 
 bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
             const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to,
-            PortDread::PrimeSkeleton* own, std::string* error) {
+            PortDread::PrimeSkeleton* own, std::string* error, bool legs) {
   // Prime spells some of the fingers with a capital, and the shoulder pads' joints differently.
   std::map<std::string, size_t> byName;
   for (size_t i = 0; i < to.joints.size(); ++i) {
@@ -585,7 +585,8 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
   for (const auto& limb : kLimbs) {
     const auto start = fromName.find(limb[0]), end = fromName.find(limb[1]);
     const int toStart = find(limb[0]), toEnd = find(limb[2]);
-    if (own == nullptr || start == fromName.end() || end == fromName.end() || toStart < 0 || toEnd < 0 ||
+    const bool leg = limb[1][2] == 'k' || limb[1][2] == 'a'; // to a knee or an ankle
+    if (own == nullptr || (leg && !legs) || start == fromName.end() || end == fromName.end() || toStart < 0 || toEnd < 0 ||
         turns.count(start->second) != 0) {
       continue;
     }
