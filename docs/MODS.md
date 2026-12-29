@@ -362,6 +362,9 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
   off).
 - The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
+- With either game's cannon, the shots take its colours and so do the doors each beam opens, in the
+  rooms and on the map (`cannon_beam_colours`, on by default). Blue doors stay blue, and so do white
+  Ice doors with Corruption's cannon, whose Ice is blue. A picked beam colour comes first.
 - The first-person arm cannon is Corruption's, a look per beam; "Prime 3 arm cannon in first person"
   (`echoes_first_person_cannon`, shared with the Echoes suits) switches it.
 - It replaces the same models as `dread-samus` and `echoes-suits`: keep one of them on.

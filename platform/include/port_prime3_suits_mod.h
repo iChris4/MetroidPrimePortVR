@@ -16,7 +16,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 4: eyes stay in their face.
 // 5: Rundas and Ghor.
 // 6: a trunk that fits Samus' shoulders and a neck of their own.
-inline constexpr int kVersion = 6;
+// 7: the arm cannon's blue look on Ice and its red one on Plasma.
+inline constexpr int kVersion = 7;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under

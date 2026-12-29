@@ -526,6 +526,8 @@ const SettingKey kSettingKeys[] = {
     {"echoes_first_person_cannon",
      [](const std::string& value) { PortEchoesSuits::SetFirstPersonCannonShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortEchoesSuits::FirstPersonCannonShown()); }, false, "0", "1"},
+    {"cannon_beam_colours", [](const std::string& value) { PortBeamColours::SetCannonColours(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortBeamColours::CannonColours()); }, false, "0", "1"},
     {"prime3_character", [](const std::string& value) { PortPrime3Suits::SetCharacter(std::atoi(value.c_str())); },
      [](std::ostream& out) { out << PortPrime3Suits::Character(); }, false, "0", "1"},
     {"echoes_dark_samus", [](const std::string& value) { PortEchoesSuits::SetPlayAsDarkSamus(ParseBool(value)); },

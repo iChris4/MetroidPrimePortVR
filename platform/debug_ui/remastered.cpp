@@ -3,6 +3,7 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_beam_colours.h"
 #include "port_env.h"
 #include "port_prime3_suits_mod.h"
 #include "port_trilogy_hud.h"
@@ -400,6 +401,12 @@ void DrawBuiltinMods() {
     }
     ItemHelp("Off keeps Prime's own arm cannon in first person; the Echoes Suit bodies stay. Applies the next "
              "time a beam is selected.");
+    bool beamColours = PortBeamColours::CannonColours();
+    if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
+      PortBeamColours::SetCannonColours(beamColours);
+      MarkDirty();
+    }
+    ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's pale blue and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
     bool dark = PortEchoesSuits::PlayAsDarkSamus();
     if (ImGui::Checkbox("Play as Dark Samus", &dark)) {
       PortEchoesSuits::SetPlayAsDarkSamus(dark);
@@ -463,6 +470,12 @@ void DrawBuiltinMods() {
     }
     ItemHelp("Off keeps Prime's own arm cannon in first person; the suits stay. Applies the next time a beam is "
              "selected.");
+    bool beamColours = PortBeamColours::CannonColours();
+    if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
+      PortBeamColours::SetCannonColours(beamColours);
+      MarkDirty();
+    }
+    ItemHelp("Ice is a deeper blue, Wave green and Plasma orange, and so are the Wave and Plasma doors, in the rooms and on the map. Ice doors stay white, apart from the blue ones any beam opens. A colour picked in Video > Display > Beam colours comes first.");
     ImGui::SeparatorText("Import");
     DrawPrime3SuitsImport();
     ImGui::Unindent();

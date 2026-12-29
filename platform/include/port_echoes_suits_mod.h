@@ -49,6 +49,9 @@ inline uint32_t Cannon(uint32_t id) { return PortModelVariant::Id(id, kCannonKey
 // The ANCS CGunWeapon::LoadGunModels loads for a beam's ANCS: Cannon(ancs) while the mod serves it
 // and the setting echoes_first_person_cannon (SetFirstPersonCannonShown) is on, else ancs.
 uint32_t GunAncs(uint32_t ancs);
+// Whose arm cannon first person shows that way: 0 Prime's (or Dread's, which covers it), 1 Echoes',
+// 2 Corruption's.
+int GunGame();
 void SetFirstPersonCannonShown(bool shown);
 bool FirstPersonCannonShown();
 

@@ -3,12 +3,14 @@
 #include "port_beam_colours.h"
 
 #include "port_debug.h"
+#include "port_echoes_suits_mod.h"
 
 #include <dolphin/gx/GXExtra.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 
 namespace PortBeamColours {
 namespace {
@@ -87,13 +89,12 @@ void SetColour(int beam, std::optional<uint32_t> rgb) {
   }
 }
 
-bool Matrix(int beam, float rows[3][3]) {
-  if (beam < 0 || beam >= kBeamCount || !sPicks[beam] || *sPicks[beam] == kBeams[beam].reference ||
-      PortDebug::OriginalExperience()) {
-    return false;
-  }
-  const Polar from = ToPolar(Unpack(kBeams[beam].reference));
-  const Polar to = ToPolar(Unpack(*sPicks[beam]));
+namespace {
+
+// Takes one colour to the other.
+void Turn(uint32_t reference, uint32_t picked, float rows[3][3]) {
+  const Polar from = ToPolar(Unpack(reference));
+  const Polar to = ToPolar(Unpack(picked));
   // M = v (G + s R(theta) (I - G)), G the projection onto grey (all 1/3), R the rotation about it.
   const double theta = to.sat > 0.0 ? to.angle - from.angle : 0.0;
   const double s = from.sat > 0.0 ? to.sat / from.sat : 0.0;
@@ -114,7 +115,107 @@ bool Matrix(int beam, float rows[3][3]) {
       rows[i][j] = float(v * (g + s * (rot[i][j] - g)));
     }
   }
+}
+
+struct Look {
+  uint32_t shot, door; // 0 = the game's
+};
+// By cannon and beam (Power, Ice, Wave, Plasma, Phazon), from each cannon's own glow textures. Echoes'
+// Ice is its Dark Beam, Wave its Annihilator, Plasma its Light Beam; Corruption's blue, green and red
+// looks go to Ice, Wave and Plasma. A door as blue as the ones any beam opens would pass for one.
+constexpr Look kLooks[2][kBeamCount] = {
+    {{0, 0}, {0xC212FF, 0xA62BFF}, {0x57BFFF, 0xB4E4F0}, {0xFFE680, 0xFFF0B0}, {0, 0}},
+    {{0, 0}, {0x2B99FF, 0}, {0x62FF2C, 0x62FF2C}, {0xFF551D, 0xFF551D}, {0xC8FF20, 0}},
+};
+
+// The disc's beam doors: the shield's two models, the force field's colour texture, and the mean of
+// the shield's texture at full value.
+struct Door {
+  uint32_t cmdl, vertical, colour, reference;
+  int beam;
+};
+constexpr Door kDoors[] = {
+    {0x59649E9D, 0xB7A8A4C9, 0xBE4CD99D, 0xFFFFFF, 1},
+    {0x33188D1B, 0x095B0B93, 0xF68DF7F1, 0xBF99FF, 2},
+    {0xBBBA1EC7, 0xDEAF0118, 0xFC095F6C, 0xFF502C, 3},  // the vertical one is port_custom_res.h's
+};
+
+bool sCannonColours = true;
+
+uint32_t CannonLook(int beam, uint32_t Look::*part) {
+  const int game = sCannonColours ? PortEchoesSuits::GunGame() : 0;
+  return game != 0 && beam >= 0 && beam < kBeamCount ? kLooks[game - 1][beam].*part : 0;
+}
+
+bool DoorMatrix(int beam, float rows[3][3]) {
+  const std::optional<uint32_t> colour = DoorColour(beam);
+  const auto door = std::find_if(std::begin(kDoors), std::end(kDoors), [beam](const Door& d) { return d.beam == beam; });
+  if (!colour || door == std::end(kDoors)) {
+    return false;
+  }
+  if (door->reference != 0xFFFFFF) {
+    Turn(door->reference, *colour, rows);
+    return true;
+  }
+  // The Ice doors are grey, with no hue to turn: their brightness takes the colour.
+  const Rgb rgb = Unpack(*colour);
+  const double channels[3] = {rgb.r, rgb.g, rgb.b};
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      rows[i][j] = float(channels[i] / 3.0);
+    }
+  }
   return true;
+}
+
+}  // namespace
+
+void SetCannonColours(bool enabled) { sCannonColours = enabled; }
+bool CannonColours() { return sCannonColours; }
+
+std::optional<uint32_t> DoorColour(int beam) {
+  const uint32_t colour = PortDebug::OriginalExperience() ? 0 : CannonLook(beam, &Look::door);
+  return colour != 0 ? std::optional<uint32_t>(colour) : std::nullopt;
+}
+
+int DoorOfModel(uint32_t cmdl) {
+  for (const Door& door : kDoors) {
+    if (cmdl == door.cmdl || cmdl == door.vertical) {
+      return kDoor + door.beam;
+    }
+  }
+  return -1;
+}
+
+int DoorOfTexture(uint32_t txtr) {
+  for (const Door& door : kDoors) {
+    if (txtr == door.colour) {
+      return kDoor + door.beam;
+    }
+  }
+  return -1;
+}
+
+bool GunMatrix(int beam, float rows[3][3]) {
+  if (beam < 0 || beam >= kBeamCount || !sPicks[beam] || *sPicks[beam] == kBeams[beam].reference ||
+      PortDebug::OriginalExperience()) {
+    return false;
+  }
+  Turn(kBeams[beam].reference, *sPicks[beam], rows);
+  return true;
+}
+
+bool Matrix(int beam, float rows[3][3]) {
+  if (beam >= kDoor) {
+    return DoorMatrix(beam - kDoor, rows);
+  }
+  if (beam >= 0 && beam < kBeamCount && !sPicks[beam] && !PortDebug::OriginalExperience()) {
+    if (const uint32_t shot = CannonLook(beam, &Look::shot); shot != 0) {
+      Turn(kBeams[beam].reference, shot, rows);
+      return true;
+    }
+  }
+  return GunMatrix(beam, rows);
 }
 
 void TintRgb(int beam, float rgb[3]) {

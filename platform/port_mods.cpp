@@ -91,6 +91,8 @@ std::set<uint32_t> sEchoesBodies;
 std::set<uint32_t> sDarkSamusBodies;
 // The beam ANCS whose Echoes cannon variant it serves (PortEchoesSuits::GunAncs).
 std::set<uint32_t> sEchoesGuns;
+// The game they are from (PortEchoesSuits::GunGame).
+int sGunGame = 0;
 // Whether it serves Dark Samus in place of the suit bodies (PortEchoesSuits::DarkSamusServed).
 bool sDarkSamusServed = false;
 // The Prime 3 character it serves (PortPrime3Suits::CharacterServed), and the setting
@@ -499,6 +501,10 @@ bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
 uint32_t PortEchoesSuits::GunAncs(uint32_t ancs) {
   return sEchoesCannonShown && PortMods::sEchoesGuns.count(ancs) != 0 ? Cannon(ancs) : ancs;
 }
+int PortEchoesSuits::GunGame() {
+  const bool dread = sDreadCannonShown && !PortMods::sDreadCannons.empty();
+  return sEchoesCannonShown && !dread ? PortMods::sGunGame : 0;
+}
 
 uint32_t PortDreadSamus::Skeleton(uint32_t bodyCmdl) {
   const uint32_t cinf = DreadCinf(bodyCmdl);
@@ -673,6 +679,7 @@ void Initialize() {
   sEchoesBodies.clear();
   sDarkSamusBodies.clear();
   sEchoesGuns.clear();
+  sGunGame = 0;
   sDarkSamusServed = false;
   sCharacterServed = 0;
   {
@@ -1236,6 +1243,7 @@ void Initialize() {
         if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
       }
       if (sEchoesGuns.size() > gunsBefore) {
+        sGunGame = std::string_view(suits) == PortPrime3Suits::kModName ? 2 : 1;
         PortLog::Write("mods: %s serves the arm cannon of %zu beam(s)\n", suits, sEchoesGuns.size() - gunsBefore);
       }
     }

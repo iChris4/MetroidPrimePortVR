@@ -31,6 +31,7 @@
 #ifdef TARGET_PC
 #include "port_debug.h"
 #include "port_actor_shadow.h"
+#include "port_beam_colours.h"
 #include "MetroidPrime/Enemies/CPatterned.hpp"
 #include "port_presentation_rules.h"
 #include "Kyoto/Math/CQuaternion.hpp"
@@ -394,6 +395,11 @@ bool CActor::CanRenderUnsorted(const CStateManager& mgr) const {
 
 void CActor::Render(const CStateManager& mgr) const {
   if (GetModelData() && !NullModel()) {
+#ifdef TARGET_PC
+    // A beam door's shield in the colour of the imported cannon's beam (port_beam_colours.h).
+    PortBeamColours::Scope doorScope(
+        PortBeamColours::DoorOfModel(GetModelData()->PortNormalModelId()));
+#endif
     bool renderPrePostParticles = GetRenderParticleDatabaseInside() && HasAnimation();
     if (renderPrePostParticles) {
       GetAnimationData()->GetParticleDB().RenderSystemsToBeDrawnFirst();

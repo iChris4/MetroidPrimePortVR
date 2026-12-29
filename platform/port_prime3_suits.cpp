@@ -1230,6 +1230,13 @@ bool Import(const Io& io, Result& result, std::string& error) {
       error = "The arm cannon has " + std::to_string(cmdl.materialSets.size()) + " looks, not five.";
       return false;
     }
+    // Its looks are yellow, red, green, blue and the last: each Prime beam takes the nearest its own.
+    static constexpr size_t kLooks[] = {0, 3, 2, 1, 4};
+    auto looks = cmdl.materialSets;
+    for (size_t i = 0; i < std::size(kLooks); ++i) {
+      looks[i] = cmdl.materialSets[kLooks[i]];
+    }
+    cmdl.materialSets = std::move(looks);
     if (!write(PortEchoesSuits::Cannon(gun.cmdl), "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) ||
         !write(PortEchoesSuits::Cannon(gun.cskr), "CSKR", cskr) ||
         !write(PortEchoesSuits::Cannon(hologram.cmdl), "CMDL", holoCmdl) ||

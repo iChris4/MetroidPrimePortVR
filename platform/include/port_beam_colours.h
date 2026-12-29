@@ -34,10 +34,25 @@ uint32_t DefaultColour(int beam);
 std::optional<uint32_t> Colour(int beam);
 void SetColour(int beam, std::optional<uint32_t> rgb);
 
+// The arm cannon of another game shown in first person (echoes-suits, prime3-suits), which gives a
+// beam nobody picked a colour for the colour of the beam it stands for, and the door that beam opens
+// the same (setting cannon_beam_colours). The imported cannon's own glow is already that colour.
+void SetCannonColours(bool enabled);
+bool CannonColours();
+// The colour of a beam's doors with that cannon; nullopt = the game's.
+std::optional<uint32_t> DoorColour(int beam);
+// What a Scope takes for a door's shield: kDoor + the beam. DoorOfModel and DoorOfTexture find it by
+// the shield's CMDL and by the force field's colour texture; -1 = no beam door.
+inline constexpr int kDoor = 8;
+int DoorOfModel(uint32_t cmdl);
+int DoorOfTexture(uint32_t txtr);
+
 // The matrix taking the beam's colour to its pick (rows, rgb' = rows * rgb).
 // False when it is the identity: nothing picked, a pick equal to the beam's
 // colour, the original experience, or no such beam.
 bool Matrix(int beam, float rows[3][3]);
+// The same for the arm cannon's glow.
+bool GunMatrix(int beam, float rows[3][3]);
 // A light's colour through the beam's matrix, clamped to 0..1.
 void TintRgb(int beam, float rgb[3]);
 

@@ -1055,7 +1055,7 @@ void CCubeModel::DrawSurface(const CCubeSurface& surface, const CModelFlags& mod
     const uint idx = surface.GetMaterialIndex();
     float rows[3][3];
     if (!icy && !inventory && (pbr || (idx < 64 && ((sPortBeamGlow.mask >> idx) & 1) != 0)) &&
-        PortBeamColours::Matrix(sPortBeamGlow.beam, rows)) {
+        PortBeamColours::GunMatrix(sPortBeamGlow.beam, rows)) {
       GXSetColorMatrix(rows, pbr ? GX_TRUE : GX_FALSE);
     } else {
       GXSetColorMatrix(nullptr, GX_FALSE);

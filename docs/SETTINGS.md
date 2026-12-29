@@ -1196,7 +1196,8 @@
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
   `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
   first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
-  cannon from the next beam selected, `MODS.md`); its "Play as Dark Samus"
+  cannon from the next beam selected, `MODS.md`); "Shots and doors in the cannon's colours"
+  (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); its "Play as Dark Samus"
   (`echoes_dark_samus`, off by default; from the next mod reload, `MODS.md`), and the Prime 3 import's
   Character (`prime3_character`, 0 for Samus, likewise); the Remastered import's "What to import" (`remastered_skip`: the
   parts left out, comma-separated from `geometry`, `effects`, `hud`, `text`,
