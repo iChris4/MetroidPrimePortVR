@@ -556,6 +556,7 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
     uint32_t joint = 0;
     float turn[9] = {1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f};
     float from[3] = {}, to[3] = {};
+    bool torso = false; // its height goes by trunkHeight
   };
   // How each joint turns: a limb's from the way to its next joint to Prime's, a hand with its arm.
   std::map<std::string, size_t> fromName;
@@ -616,6 +617,32 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
       walk = parent->second;
     }
   }
+  // A person's trunk is longer than Samus', whose shoulders and head sat inside the chest: it is
+  // fitted between Prime's hips and shoulders, and what is above the shoulders keeps its own shape.
+  static constexpr const char* kTrunk[] = {"skeleton_root", "spine_1", "spine_2", "collar",
+                                           "l_collar",      "r_collar", "neck_1",  "head_1"};
+  float hips[2] = {}, shoulders[2] = {}; // the model's, Prime's
+  const auto spine = fromName.find("spine_2");
+  const int toSpine = find("spine_2");
+  bool trunk = false;
+  if (const auto root = fromName.find("skeleton_root"), shoulder = fromName.find("l_shoulder");
+      limbs && root != fromName.end() && shoulder != fromName.end() && spine != fromName.end() && toSpine >= 0 &&
+      find("skeleton_root") >= 0 && find("l_shoulder") >= 0) {
+    hips[0] = fromHeads[root->second][2];
+    hips[1] = to.joints[size_t(find("skeleton_root"))].head[2];
+    shoulders[0] = fromHeads[shoulder->second][2];
+    shoulders[1] = to.joints[size_t(find("l_shoulder"))].head[2];
+    trunk = shoulders[0] - hips[0] > 0.1f && shoulders[1] - hips[1] > 0.1f;
+  }
+  const auto trunkHeight = [&](float z) {
+    if (z <= hips[0]) {
+      return hips[1] + scale * (z - hips[0]);
+    }
+    if (z >= shoulders[0]) {
+      return shoulders[1] + scale * (z - shoulders[0]);
+    }
+    return hips[1] + (z - hips[0]) * (shoulders[1] - hips[1]) / (shoulders[0] - hips[0]);
+  };
   std::map<uint32_t, Move> moves;
   for (size_t i = 0; i < from.size(); ++i) {
     size_t walk = i;
@@ -636,6 +663,15 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
     for (int k = 0; k < 3; ++k) {
       move.from[k] = fromHeads[walk][size_t(k)];
       move.to[k] = to.joints[size_t(joint)].head[k];
+    }
+    const std::string name = Lower(to.joints[size_t(joint)].name);
+    move.torso = trunk && std::find(std::begin(kTrunk), std::end(kTrunk), name) != std::end(kTrunk);
+    if (move.torso && name != "skeleton_root" && name != "spine_1") {
+      // The chest, neck and head in one piece.
+      for (int k = 0; k < 2; ++k) {
+        move.from[k] = fromHeads[spine->second][size_t(k)];
+        move.to[k] = to.joints[size_t(toSpine)].head[k];
+      }
     }
     if (turned[i] >= 0) {
       std::copy_n(turns[size_t(turned[i])].begin(), 9, move.turn);
@@ -662,6 +698,10 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
       }
       for (int k = 0; k < 3; ++k) {
         const Move& m = move->second;
+        if (k == 2 && m.torso) {
+          place[k] += weight.weight * trunkHeight(model.positions[p * 3 + 2]);
+          continue;
+        }
         for (int n = 0; n < 3; ++n) {
           place[k] += weight.weight * m.turn[k * 3 + n] * scale * (model.positions[p * 3 + size_t(n)] - m.from[n]);
         }
