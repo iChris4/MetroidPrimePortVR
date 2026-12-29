@@ -62,6 +62,11 @@ void CScriptRelay::Think(float, CStateManager& stateMgr) {
     }
     UpdateObjectRef(stateMgr);
   case 0:
+#ifdef TARGET_PC
+    // Port: with nothing left to send it still leaves the queue, or CStateManager::Update, which
+    // thinks the first one until the queue is empty, never ends.
+    UpdateObjectRef(stateMgr);
+#endif
     return;
   }
 }
