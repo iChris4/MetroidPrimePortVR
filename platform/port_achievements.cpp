@@ -181,7 +181,7 @@ Notice Sample() {
   notice.event.points = 5;
   if (sClient != nullptr && !sClient->List().empty()) {
     const PortRetroAch::Row& row = sClient->List().back();
-    notice.event = {row.title, row.description, row.points, row.badge};
+    notice.event = {row.title, row.description, row.points, row.badge, false};
   }
   return notice;
 }

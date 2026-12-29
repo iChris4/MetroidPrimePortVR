@@ -152,7 +152,9 @@ void DrawAchievementToast() {
   const PortRetroAch::Event& event = sNotice.event;
   const std::string points = event.points > 0 ? std::to_string(event.points) + " points" : std::string();
   PortAchievementCard::Card card;
-  card.header = sNotice.sample ? "Test notice" : "Achievement unlocked";
+  card.header = sNotice.sample              ? "Test notice"
+                : sNotice.event.spectator ? "Achievement (spectator, not sent)"
+                                          : "Achievement unlocked";
   card.title = event.title.c_str();
   card.description = event.description.c_str();
   card.points = points.c_str();

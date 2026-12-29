@@ -160,6 +160,9 @@ void DrawAchievementsTab() {
     PreviewAchievementToast();
   }
   ItemHelp("Changing either shows a sample. In the headset the notice is a line of text at the bottom left.");
+  if (sAchievements && sAchievementSpectator) {
+    Warning("Spectator mode is on: what you earn isn't sent to your account, or kept.");
+  }
   if (sAchievements) {
     if (*PortAchievements::Unsupported() != 0) {
       Warning(PortAchievements::Unsupported());

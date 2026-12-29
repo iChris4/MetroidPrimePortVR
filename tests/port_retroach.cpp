@@ -196,7 +196,7 @@ int main() {
     const int awards = server.Awards();
     memory[0x11] = 1;
     frames(client, 3);
-    REQUIRE(client.TakeEvent(event) && event.title == "Second" && server.Awards() == awards);
+    REQUIRE(client.TakeEvent(event) && event.title == "Second" && event.spectator && server.Awards() == awards);
 
     client.Logout();
     frames(client, 3);

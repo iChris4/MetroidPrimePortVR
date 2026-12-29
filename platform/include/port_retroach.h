@@ -90,6 +90,7 @@ struct Event {
   std::string description;
   uint32_t points = 0;
   std::string badge;
+  bool spectator = false; // not sent
 };
 
 // What it needs of the rest of the port, so it can be tested without it.

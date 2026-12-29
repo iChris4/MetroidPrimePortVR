@@ -323,7 +323,8 @@ void RC_CCONV Client::Impl::Handle(const rc_client_event_t* event, rc_client_t* 
   case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
     const Row row = MakeRow(*event->achievement);
     PortLog::Write("[retroachievements] unlocked %u\n", row.id);
-    self.events.push_back({row.title, row.description, row.points, row.badge});
+    self.events.push_back({row.title, row.description, row.points, row.badge,
+                           rc_client_get_spectator_mode_enabled(client) != 0});
     self.refresh = true;
     break;
   }
