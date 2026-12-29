@@ -56,7 +56,8 @@ void CloseDisc(void*) {}
 
 namespace {
 
-// Two achievements: one when the byte at 0x10 becomes 1, one when the byte at 0x11 does.
+// Two achievements: one when the byte at 0x10 becomes 1, one when the byte at 0x11 does while the one
+// at 0x12 is 1: a challenge meanwhile.
 struct Server {
   std::vector< Request > seen;
   bool down = false;
@@ -85,7 +86,7 @@ struct Server {
       }
       return {200, R"({"Success":true,"GameId":3154,"Title":"Metroid Prime","ConsoleId":16,"ImageIconUrl":"https://x/i.png","RichPresenceGameId":3154,"RichPresencePatch":"","Sets":[{"AchievementSetId":1,"GameId":3154,"Title":null,"Type":"core","ImageIconUrl":"https://x/i.png","Achievements":[)"
       R"({"ID":1,"MemAddr":"0xH000010=1_d0xH000010=0","Title":"First","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"https://media.retroachievements.org/Badge/1.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
-      R"({"ID":2,"MemAddr":"0xH000011=1_d0xH000011=0","Title":"Second","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"2","BadgeURL":"https://media.retroachievements.org/Badge/2.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0})"
+      R"({"ID":2,"MemAddr":"0xH000012=1_T:0xH000011=1_T:d0xH000011=0","Title":"Second","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"2","BadgeURL":"https://media.retroachievements.org/Badge/2.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0})"
                    R"(],"Leaderboards":[]}]})"};
     }
     if (Has(body, "r=startsession")) {
@@ -194,9 +195,19 @@ int main() {
     client.SetModes(false, true);
     frames(client, 5);
     const int awards = server.Awards();
+    memory[0x12] = 1;
+    frames(client, 3);
+    REQUIRE(client.TakeEvent(event) && event.kind == kEvent_Challenge && event.id == 2 && client.Challenges().size() == 1);
+    memory[0x12] = 0;
+    frames(client, 3);
+    REQUIRE(client.TakeEvent(event) && event.kind == kEvent_ChallengeOver && client.Challenges().empty());
+    memory[0x12] = 1; // told once a minute
+    frames(client, 3);
+    REQUIRE(!client.TakeEvent(event) && client.Challenges().size() == 1);
     memory[0x11] = 1;
     frames(client, 3);
-    REQUIRE(client.TakeEvent(event) && event.title == "Second" && event.spectator && server.Awards() == awards);
+    REQUIRE(client.TakeEvent(event) && event.kind == kEvent_Unlocked && !client.TakeEvent(event));
+    REQUIRE(client.Challenges().empty() && event.title == "Second" && event.spectator && server.Awards() == awards);
 
     client.Logout();
     frames(client, 3);

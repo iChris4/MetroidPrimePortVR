@@ -160,6 +160,15 @@ void DrawAchievementsTab() {
     PreviewAchievementToast();
   }
   ItemHelp("Changing either shows a sample. In the headset the notice is a line of text at the bottom left.");
+  int reminder = sAchievementReminder;
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
+  if (ImGui::Combo("Challenges and progress", &reminder, "Off\0Notice\0Notice and reminder\0")) {
+    SetAchievementReminder(reminder);
+    PreviewAchievementChallenge();
+  }
+  ItemHelp("A notice when an achievement you could lose can be earned (a boss fight, say) and when a counted one "
+           "moves. The reminder keeps what to do on screen while the challenge lasts. Same place and size as "
+           "the notice.");
   if (sAchievements && sAchievementSpectator) {
     Warning("Spectator mode is on: what you earn isn't sent to your account, or kept.");
   }

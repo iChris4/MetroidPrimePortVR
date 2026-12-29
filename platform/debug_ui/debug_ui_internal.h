@@ -237,6 +237,7 @@ extern bool sAchievementEncore;
 extern bool sAchievementSpectator;
 extern int sAchievementPlace;
 extern int sAchievementSize;
+extern int sAchievementReminder;
 extern bool sLiveSplit;
 extern std::string sLiveSplitAddress;
 extern bool sLiveSplitSplitUpgrades;
@@ -494,6 +495,8 @@ void DrawNoteToast();
 void DrawAchievementToast();
 // Shows a sample at once, unless a real one is up.
 void PreviewAchievementToast();
+// The same for a challenge, with its reminder after it.
+void PreviewAchievementChallenge();
 // The set's picture at the cursor, dimmed until earned.
 void DrawAchievementBadge(const std::string& badge, bool earned, float size);
 #if defined(PORT_TOUCH_OVERLAY)

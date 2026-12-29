@@ -176,6 +176,9 @@ struct Client::Impl {
   Clock::time_point nextRefresh{};
   int delay = 15;
   std::deque< Event > events;
+  std::vector< Row > hidden;       // the challenges that ended this frame
+  std::set< uint32_t > unlocked;   // and what was earned in it
+  std::map< uint32_t, Clock::time_point > challengeTold;
   std::map< std::string, std::string > badgeUrls;
   std::map< std::string, std::string > badgeFiles;
   std::set< std::string > badgesAsked;
@@ -262,6 +265,18 @@ struct Client::Impl {
 
   static void RC_CCONV Handle(const rc_client_event_t* event, rc_client_t* client);
 
+  Event Make(EEvent kind, const Row& row) const {
+    Event event;
+    event.kind = kind;
+    event.id = row.id;
+    event.title = row.title;
+    event.description = row.description;
+    event.points = row.points;
+    event.badge = row.badge;
+    event.spectator = rc_client_get_spectator_mode_enabled(rc) != 0;
+    return event;
+  }
+
   void WantBadge(const std::string& badge) {
     const auto url = badgeUrls.find(badge);
     if (url == badgeUrls.end() || !badgesAsked.insert(badge).second) {
@@ -323,24 +338,40 @@ void RC_CCONV Client::Impl::Handle(const rc_client_event_t* event, rc_client_t* 
   case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED: {
     const Row row = MakeRow(*event->achievement);
     PortLog::Write("[retroachievements] unlocked %u\n", row.id);
-    self.events.push_back({row.title, row.description, row.points, row.badge,
-                           rc_client_get_spectator_mode_enabled(client) != 0});
+    self.unlocked.insert(row.id);
+    self.events.push_back(self.Make(kEvent_Unlocked, row));
     self.refresh = true;
     break;
   }
   case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
-  case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE:
-    owner.mProgress = MakeRow(*event->achievement);
+  case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE: {
+    const Row row = MakeRow(*event->achievement);
+    Event now = self.Make(kEvent_Progress, row);
+    now.progress = row.progress;
+    now.done = event->achievement->measured_percent / 100.f;
+    if (!self.events.empty() && self.events.back().kind == kEvent_Progress && self.events.back().id == row.id) {
+      self.events.back() = now;
+    } else {
+      self.events.push_back(now);
+    }
     break;
-  case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_HIDE:
-    owner.mProgress = Row();
+  }
+  case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW: {
+    const Row row = MakeRow(*event->achievement);
+    owner.mChallenges.push_back(row);
+    // One that comes and goes is told once a minute.
+    const Clock::time_point now = Clock::now();
+    const auto told = self.challengeTold.find(row.id);
+    if (told == self.challengeTold.end() || now - told->second > std::chrono::seconds(60)) {
+      self.challengeTold[row.id] = now;
+      self.events.push_back(self.Make(kEvent_Challenge, row));
+    }
     break;
-  case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW:
-    owner.mChallenges.push_back(MakeRow(*event->achievement));
-    break;
+  }
   case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE: {
     const uint32_t id = event->achievement->id;
     std::erase_if(owner.mChallenges, [id](const Row& row) { return row.id == id; });
+    self.hidden.push_back(MakeRow(*event->achievement)); // earned or lost: known after the frame
     break;
   }
   case RC_CLIENT_EVENT_SERVER_ERROR:
@@ -404,7 +435,6 @@ void Client::Forget() {
   self.events.clear();
   mRows.clear();
   mChallenges.clear();
-  mProgress = Row();
   mStatus = Status();
 }
 
@@ -481,7 +511,6 @@ void Client::LoadGame() {
   self.busy = true;
   mStatus.game = false;
   mChallenges.clear();
-  mProgress = Row();
   const uint32_t login = self.login;
   self.Add([this, login]() -> Impl::Work {
     // Only this job writes it, and one at a time.
@@ -642,9 +671,15 @@ void Client::Frame(bool evaluate) {
     if (!self.evaluating) {
       rc_client_reset(self.rc);
       mChallenges.clear();
-      mProgress = Row();
-    }
+        }
+    self.hidden.clear();
+    self.unlocked.clear();
     rc_client_do_frame(self.rc);
+    for (const Row& row : self.hidden) {
+      if (self.unlocked.count(row.id) == 0) {
+        self.events.push_back(self.Make(kEvent_ChallengeOver, row));
+      }
+    }
   } else {
     rc_client_idle(self.rc);
   }

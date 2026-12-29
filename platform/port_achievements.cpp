@@ -22,6 +22,7 @@
 #include "port_randomizer.h"
 #include "vr/openxr_integration.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <chrono>
@@ -53,7 +54,31 @@ void Notify(const Notice& notice) {
   if (sNotices.empty()) {
     sShownSince = Clock::now();
   }
-  sNotices.push_back(notice);
+  // Counts move often: only the last one waits.
+  if (notice.event.kind == PortRetroAch::kEvent_Progress && !PortVr::OpenXRIsRunning()) {
+    std::erase_if(sNotices, [](const Notice& other) { return other.event.kind == PortRetroAch::kEvent_Progress; });
+  }
+  // What's earned goes ahead of the rest, behind the one on screen in the headset.
+  auto at = sNotices.end();
+  if (notice.event.kind == PortRetroAch::kEvent_Unlocked) {
+    at = std::find_if(sNotices.begin() + (PortVr::OpenXRIsRunning() && !sNotices.empty() ? 1 : 0), sNotices.end(),
+                      [](const Notice& other) { return other.event.kind != PortRetroAch::kEvent_Unlocked; });
+  }
+  sNotices.insert(at, notice);
+}
+
+// The headset's line.
+std::string Line(const PortRetroAch::Event& event) {
+  switch (event.kind) {
+  case PortRetroAch::kEvent_Challenge:
+    return "Challenge: " + event.title;
+  case PortRetroAch::kEvent_ChallengeOver:
+    return "Challenge over: " + event.title;
+  case PortRetroAch::kEvent_Progress:
+    return event.title + ": " + event.progress;
+  default:
+    return "Achievement: " + event.title;
+  }
 }
 
 void DropBuffer() {
@@ -169,28 +194,47 @@ void Tick() {
   }
   PortRetroAch::Event event;
   while (sClient->TakeEvent(event)) {
-    Notify({event, false});
+    if (event.kind == PortRetroAch::kEvent_Unlocked || PortDebug::AchievementReminders()) {
+      Notify({event, false});
+    }
   }
 }
 
-Notice Sample() {
+Notice Sample(PortRetroAch::EEvent kind) {
   Notice notice;
   notice.sample = true;
   notice.event.title = "Title of the achievement";
-  notice.event.description = "What it was earned for.";
+  notice.event.description = "What it is earned for.";
   notice.event.points = 5;
-  if (sClient != nullptr && !sClient->List().empty()) {
-    const PortRetroAch::Row& row = sClient->List().back();
-    notice.event = {row.title, row.description, row.points, row.badge, false};
+  if (sClient != nullptr) {
+    for (const PortRetroAch::Row& row : sClient->List()) {
+      notice.event.title = row.title;
+      notice.event.description = row.description;
+      notice.event.points = row.points;
+      notice.event.badge = row.badge;
+      if (kind == PortRetroAch::kEvent_Unlocked || row.missable) {
+        break;
+      }
+    }
   }
+  notice.event.kind = kind;
   return notice;
 }
 
-void ShowSample() { Notify(Sample()); }
+void ShowSample() { Notify(Sample(PortRetroAch::kEvent_Unlocked)); }
 
-bool TakeNotice(Notice& out) {
+bool TakeNotice(Notice& out, const Notice* shown) {
   if (sNotices.empty()) {
     return false;
+  }
+  if (shown != nullptr) {
+    const PortRetroAch::Event& now = shown->event;
+    const PortRetroAch::Event& next = sNotices.front().event;
+    const bool sooner = next.kind == PortRetroAch::kEvent_Unlocked && now.kind != PortRetroAch::kEvent_Unlocked;
+    const bool on = next.kind == PortRetroAch::kEvent_Progress && now.kind == next.kind;
+    if (!sooner && !on) {
+      return false;
+    }
   }
   out = sNotices.front();
   sNotices.pop_front();
@@ -227,7 +271,7 @@ void Draw() {
     return;
   }
   if (sBuffer == nullptr) {
-    Build(font, "Achievement: " + sNotices.front().event.title);
+    Build(font, Line(sNotices.front().event));
   }
   // Bottom left; the in-game time has the bottom right.
   const float height = static_cast< float >(font.GetMonoHeight());

@@ -12,6 +12,7 @@
 #include <aurora/imgui.h>
 #include <png.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -91,48 +92,83 @@ void DrawAchievementBadge(const std::string& badge, bool earned, float size) {
   ImGui::Dummy(ImVec2(size, size));
 }
 
-void PreviewAchievementToast() {
+namespace {
+double ShownFor(const PortRetroAch::Event& event) {
+  switch (event.kind) {
+  case PortRetroAch::kEvent_Challenge:
+    return 8.0;
+  case PortRetroAch::kEvent_ChallengeOver:
+    return 4.5;
+  case PortRetroAch::kEvent_Progress:
+    return 3.5;
+  default:
+    return 7.0;
+  }
+}
+
+void Accent(PortAchievementCard::Card& card, int r, int g, int b) {
+  card.accent[0] = r;
+  card.accent[1] = g;
+  card.accent[2] = b;
+}
+
+double sReminderSample = -1.0; // until when a sample reminder shows
+
+void Preview(PortRetroAch::EEvent kind) {
   const double now = ImGui::GetTime();
-  if (sSince >= 0.0 && !sNotice.sample && now - sSince <= PortAchievementCard::kShownFor) {
+  if (sSince >= 0.0 && !sNotice.sample && now - sSince <= ShownFor(sNotice.event)) {
     return;
   }
-  sNotice = PortAchievements::Sample();
+  sNotice = PortAchievements::Sample(kind);
   sSince = now;
 }
 
-// The challenges under way and the progress just made, on the other side of the screen's bottom.
-static void DrawIndicators() {
-  const PortRetroAch::Client* client = PortAchievements::Client();
-  if (client == nullptr || !PortDebug::Achievements()) {
+// The challenges under way, smaller than the notice, stacked from `place`'s edge.
+void DrawReminders(PortAchievementCard::Place place) {
+  if (sAchievementReminder != kAchievementReminder_Stay) {
     return;
   }
   const ImGuiViewport* viewport = ImGui::GetMainViewport();
-  ImDrawList* list = ImGui::GetForegroundDrawList();
-  const float text = ImGui::GetFontSize();
-  const float size = text * 2.2f;
-  const bool left = sAchievementPlace == kAchievementPlace_BottomRight;
-  float x = left ? viewport->Pos.x + text : viewport->Pos.x + viewport->Size.x - text - size;
-  const float y = viewport->Pos.y + viewport->Size.y - text - size;
-  const auto icon = [&](const std::string& badge, const std::string& label) {
-    const float width = label.empty() ? 0.f : ImGui::CalcTextSize(label.c_str()).x + text * 0.8f;
-    const ImVec2 at(left ? x : x - width, y);
-    if (width > 0.f) {
-      list->AddRectFilled(at, ImVec2(at.x + size + width, at.y + size), IM_COL32(20, 25, 36, 220), text * 0.3f);
-      list->AddText(ImVec2(at.x + size + text * 0.4f, at.y + (size - text) * 0.5f), IM_COL32_WHITE, label.c_str());
+  place.scale *= 0.7f;
+  int drawn = 0;
+  const auto draw = [&](const std::string& title, const std::string& description, const std::string& badge) {
+    // Not in the notice's own words at the same time.
+    if (drawn == 3 || (sSince >= 0.0 && sNotice.event.kind == PortRetroAch::kEvent_Challenge &&
+                       sNotice.event.title == title)) {
+      return;
     }
-    if (const ImTextureID texture = Badge(badge)) {
-      list->AddImage(texture, at, ImVec2(at.x + size, at.y + size));
-    } else {
-      PortAchievementCard::DrawTrophy(list, at, size, 1.f);
-    }
-    x += (left ? 1.f : -1.f) * (size + width + text * 0.4f);
+    ++drawn;
+    PortAchievementCard::Card card;
+    card.header = "Challenge";
+    card.title = title.c_str();
+    card.description = description.c_str();
+    card.badge = Badge(badge);
+    card.alpha = 0.8f;
+    Accent(card, 110, 190, 255);
+    place.clear = PortAchievementCard::Draw(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size, card, place, 1.f);
   };
-  if (const PortRetroAch::Row* progress = client->Progress()) {
-    icon(progress->badge, progress->progress);
+  const PortRetroAch::Client* client = PortAchievements::Client();
+  if (client != nullptr && PortDebug::Achievements()) {
+    for (const PortRetroAch::Row& row : client->Challenges()) {
+      draw(row.title, row.description, row.badge);
+    }
   }
-  for (const PortRetroAch::Row& row : client->Challenges()) {
-    icon(row.badge, std::string());
+  if (ImGui::GetTime() < sReminderSample) {
+    const PortRetroAch::Event event = PortAchievements::Sample(PortRetroAch::kEvent_Challenge).event;
+    draw(event.title, event.description, event.badge);
   }
+}
+} // namespace
+
+void PreviewAchievementToast() { Preview(PortRetroAch::kEvent_Unlocked); }
+
+void PreviewAchievementChallenge() {
+  sReminderSample = -1.0;
+  if (sAchievementReminder == kAchievementReminder_Off) {
+    return;
+  }
+  Preview(PortRetroAch::kEvent_Challenge);
+  sReminderSample = ImGui::GetTime() + 14.0;
 }
 
 void DrawAchievementToast() {
@@ -140,32 +176,65 @@ void DrawAchievementToast() {
   if (PortVr::OpenXRIsRunning()) {
     return;
   }
-  DrawIndicators();
-  const double now = ImGui::GetTime();
-  if (sSince < 0.0 || now - sSince > PortAchievementCard::kShownFor) {
-    sSince = -1.0;
-    if (!PortAchievements::TakeNotice(sNotice)) {
-      return;
-    }
-    sSince = now;
-  }
-  const PortRetroAch::Event& event = sNotice.event;
-  const std::string points = event.points > 0 ? std::to_string(event.points) + " points" : std::string();
-  PortAchievementCard::Card card;
-  card.header = sNotice.sample              ? "Test notice"
-                : sNotice.event.spectator ? "Achievement (spectator, not sent)"
-                                          : "Achievement unlocked";
-  card.title = event.title.c_str();
-  card.description = event.description.c_str();
-  card.points = points.c_str();
-  card.badge = Badge(event.badge);
   PortAchievementCard::Place place;
   place.x = static_cast< float >(sAchievementPlace % 3) * 0.5f;
   place.top = sAchievementPlace >= kAchievementPlace_TopLeft;
   place.scale = sAchievementSize == kAchievementSize_Small ? 0.75f : sAchievementSize == kAchievementSize_Large ? 1.4f : 1.f;
-  place.down = sAchievementPlace == kAchievementPlace_TopCenter ? TopToastStackBottom() : 0.f;
-  const ImGuiViewport* viewport = ImGui::GetMainViewport();
-  PortAchievementCard::Draw(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size, card, place, now - sSince);
+  place.clear = sAchievementPlace == kAchievementPlace_TopCenter ? TopToastStackBottom() : 0.f;
+
+  const double now = ImGui::GetTime();
+  if (sSince >= 0.0 && now - sSince > ShownFor(sNotice.event)) {
+    sSince = -1.0;
+  }
+  if (sSince < 0.0) {
+    if (PortAchievements::TakeNotice(sNotice)) {
+      sSince = now;
+    }
+  } else {
+    const PortRetroAch::Event before = sNotice.event;
+    if (PortAchievements::TakeNotice(sNotice, &sNotice)) {
+      // A count that moves on stays where it is, and gets its time again.
+      const bool same = sNotice.event.kind == PortRetroAch::kEvent_Progress && before.kind == sNotice.event.kind;
+      sSince = same ? now - std::min(now - sSince, 0.35) : now;
+    }
+  }
+  if (sSince >= 0.0) {
+    const PortRetroAch::Event& event = sNotice.event;
+    PortAchievementCard::Place at = place;
+    PortAchievementCard::Card card;
+    std::string corner = event.points > 0 ? std::to_string(event.points) + " points" : std::string();
+    switch (event.kind) {
+    case PortRetroAch::kEvent_Challenge:
+      card.header = sNotice.sample ? "Test challenge" : "Challenge: you can earn this now";
+      Accent(card, 110, 190, 255);
+      break;
+    case PortRetroAch::kEvent_ChallengeOver:
+      card.header = "Challenge over, not earned";
+      Accent(card, 230, 120, 100);
+      break;
+    case PortRetroAch::kEvent_Progress:
+      card.header = "Progress";
+      corner = event.progress;
+      card.done = event.done;
+      card.alpha = 0.9f;
+      at.scale *= 0.7f; // it comes with every new room, item and scan
+      Accent(card, 120, 220, 150);
+      break;
+    default:
+      card.header = sNotice.sample    ? "Test notice"
+                    : event.spectator ? "Achievement (spectator, not sent)"
+                                      : "Achievement unlocked";
+      break;
+    }
+    card.title = event.title.c_str();
+    card.description = event.description.c_str();
+    card.points = corner.c_str();
+    card.badge = Badge(event.badge);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    place.clear = PortAchievementCard::Draw(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size, card, at,
+                                            PortAchievementCard::Slide(now - sSince, ShownFor(event)));
+  }
+  DrawReminders(place);
 }
 
 } // namespace PortDebug

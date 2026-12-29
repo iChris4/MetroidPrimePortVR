@@ -710,6 +710,16 @@ enum EAchievementPlace {
 enum EAchievementSize { kAchievementSize_Small, kAchievementSize_Medium, kAchievementSize_Large, kAchievementSize_Count };
 void SetAchievementPlace(int place);
 void SetAchievementSize(int size);
+// The challenges under way (achievements that can be lost) and the progress of the counted ones:
+// not at all, a notice as one starts, or that and a reminder that stays while it lasts.
+enum EAchievementReminder {
+  kAchievementReminder_Off,
+  kAchievementReminder_Notice,
+  kAchievementReminder_Stay,
+  kAchievementReminder_Count
+};
+void SetAchievementReminder(int mode);
+bool AchievementReminders();
 bool LiveSplit();
 void SetLiveSplit(bool enabled);
 std::string LiveSplitAddress();

@@ -85,12 +85,22 @@ enum EGroup {
 };
 EGroup GroupOf(const Row& row);
 
+enum EEvent {
+  kEvent_Unlocked,
+  kEvent_Challenge,     // one that can still be lost can be earned now
+  kEvent_ChallengeOver, // and no longer
+  kEvent_Progress,      // a measured one moved
+};
 struct Event {
+  EEvent kind = kEvent_Unlocked;
+  uint32_t id = 0;
   std::string title;
   std::string description;
   uint32_t points = 0;
   std::string badge;
   bool spectator = false; // not sent
+  std::string progress;   // kEvent_Progress: "12/29"
+  float done = 0.f;       // and as a fraction
 };
 
 // What it needs of the rest of the port, so it can be tested without it.
@@ -125,9 +135,7 @@ public:
   const Status& GetStatus() const { return mStatus; }
   const std::vector< Row >& List() const { return mRows; }
   bool TakeEvent(Event& out);
-  // The measured one the game just moved ("12/29"), null for none.
-  const Row* Progress() const { return mProgress.id != 0 ? &mProgress : nullptr; }
-  // Achievements that can be earned right now and could be lost: badges.
+  // The ones that can be earned right now and could be lost.
   const std::vector< Row >& Challenges() const { return mChallenges; }
   // The picture (PNG) once it's downloaded, else empty.
   std::string BadgeFile(const std::string& badge);
@@ -141,7 +149,6 @@ private:
   std::unique_ptr< Impl > mImpl;
   Status mStatus;
   std::vector< Row > mRows;
-  Row mProgress;
   std::vector< Row > mChallenges;
 };
 

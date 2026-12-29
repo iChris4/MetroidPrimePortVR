@@ -981,7 +981,9 @@
   once each time the game is started; `achievement_spectator` (Spectator mode, default off) sends
   nothing. `achievement_place` puts the notice at 0 bottom left (the default), 1 bottom center,
   2 bottom right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
-  1 medium (the default) or 2 large.
+  1 medium (the default) or 2 large. `achievement_reminder` is for the ones that can be lost and the
+  counted ones: 0 off, 1 a notice as a challenge starts or the count moves, 2 (the default) also a
+  smaller card that stays while the challenge lasts.
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks
   `api.github.com/repos/Odrannnn/MetroidPrimePort/releases/latest` (an HTTPS

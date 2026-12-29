@@ -1352,6 +1352,12 @@ void SetAchievementPlace(int place) {
   StoreSetting(sAchievementPlace, place >= 0 && place < kAchievementPlace_Count ? place : kAchievementPlace_BottomLeft);
 }
 
+void SetAchievementReminder(int mode) {
+  StoreSetting(sAchievementReminder,
+               mode >= 0 && mode < kAchievementReminder_Count ? mode : kAchievementReminder_Stay);
+}
+bool AchievementReminders() { return Loaded(sAchievementReminder) != kAchievementReminder_Off; }
+
 void SetAchievementSize(int size) {
   StoreSetting(sAchievementSize, size >= 0 && size < kAchievementSize_Count ? size : kAchievementSize_Medium);
 }

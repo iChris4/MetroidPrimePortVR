@@ -14,14 +14,15 @@ struct Card {
   const char* description = "";
   const char* points = ""; // empty for none
   ImTextureID badge = 0;   // 0 draws a trophy
+  float done = -1.f;       // a bar this full, 0 to 1; below 0 for none
+  int accent[3] = {255, 200, 80};
+  float alpha = 1.f;
 };
 
-inline constexpr double kShownFor = 7.0;
-
-// How far in the card is, 0 (off screen) to 1, `age` seconds after it appeared.
-inline float Slide(double age) {
+// How far in a card shown for `shown` seconds is, 0 (off screen) to 1, `age` seconds after it appeared.
+inline float Slide(double age, double shown) {
   const double in = std::clamp(age / 0.35, 0.0, 1.0);
-  const double out = std::clamp((kShownFor - age) / 0.35, 0.0, 1.0);
+  const double out = std::clamp((shown - age) / 0.35, 0.0, 1.0);
   const double t = std::min(in, out);
   return static_cast< float >(1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t));
 }
@@ -52,12 +53,13 @@ struct Place {
   float x = 0.f;     // 0 left, 0.5 centre, 1 right
   bool top = false;  // else at the bottom
   float scale = 1.f; // times the overlay's text size
-  float down = 0.f;  // at the top, clear of what's already this far down
+  float clear = 0.f; // clear of what's already this far in from its edge
 };
 
 // On the area at `origin`, `size` large. It slides in from the nearest side; centred, from above or below.
-inline void Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, const Card& card, const Place& place,
-                 double age) {
+// `slide` is how far in it is. Returns how far in from its edge the next one is clear of it.
+inline float Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, const Card& card, const Place& place,
+                  float slide) {
   ImFont* font = ImGui::GetFont();
   const float margin = ImGui::GetFontSize() * 1.2f;
   // The shortest card is just under 20 of its text sizes wide: smaller where that doesn't fit.
@@ -75,14 +77,18 @@ inline void Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, con
   const ImVec2 description = font->CalcTextSizeA(text, FLT_MAX, widest, card.description);
   const float headerWidth = header.x + (points.x > 0.f ? points.x + pad * 1.5f : 0.f);
   const float width = std::max({headerWidth, title.x, description.x, std::min(text * 12.f, widest)});
-  const float textHeight = header.y + gap + title.y + gap + description.y;
+  const bool bar = card.done >= 0.f;
+  const float barHeight = text * 0.45f;
+  const bool described = *card.description != 0;
+  const float textHeight = header.y + gap + title.y + (described ? gap + description.y : 0.f) +
+                           (bar ? gap * 2.f + barHeight : 0.f);
   const float inner = std::max(badge, textHeight);
   const ImVec2 card_(badge + width + pad * 3.f, inner + pad * 2.f);
 
-  const float slide = Slide(age);
   const float away = 1.f - slide;
   ImVec2 at(origin.x + margin + (size.x - margin * 2.f - card_.x) * place.x,
-            place.top ? origin.y + std::max(margin, place.down) : origin.y + size.y - margin - card_.y);
+            place.top ? origin.y + std::max(margin, place.clear)
+                      : origin.y + size.y - std::max(margin, place.clear) - card_.y);
   if (place.x == 0.f) {
     at.x -= away * (card_.x + margin);
   } else if (place.x == 1.f) {
@@ -90,31 +96,47 @@ inline void Draw(ImDrawList* list, const ImVec2& origin, const ImVec2& size, con
   } else {
     at.y += away * (card_.y + margin) * (place.top ? -1.f : 1.f);
   }
+  const float alpha = slide * card.alpha;
   const ImVec2 end(at.x + card_.x, at.y + card_.y);
   const float round = text * 0.5f;
 
-  list->AddRectFilled(ImVec2(at.x + 3.f, at.y + 4.f), ImVec2(end.x + 3.f, end.y + 4.f), Fade(0, 0, 0, 110, slide), round);
-  list->AddRectFilled(at, end, Fade(20, 25, 36, 240, slide), round);
-  list->AddRect(at, end, Fade(255, 200, 80, 210, slide), round, 0, std::max(1.5f, text * 0.1f));
+  list->AddRectFilled(ImVec2(at.x + 3.f, at.y + 4.f), ImVec2(end.x + 3.f, end.y + 4.f), Fade(0, 0, 0, 110, alpha), round);
+  list->AddRectFilled(at, end, Fade(20, 25, 36, 240, alpha), round);
+  list->AddRect(at, end, Fade(card.accent[0], card.accent[1], card.accent[2], 210, alpha), round, 0, std::max(1.5f, text * 0.1f));
 
   const ImVec2 image(at.x + pad, at.y + pad + (inner - badge) * 0.5f);
   if (card.badge != 0) {
     list->AddImage(card.badge, image, ImVec2(image.x + badge, image.y + badge), ImVec2(0.f, 0.f), ImVec2(1.f, 1.f),
-                   Fade(255, 255, 255, 255, slide));
+                   Fade(255, 255, 255, 255, alpha));
   } else {
-    DrawTrophy(list, image, badge, slide);
+    DrawTrophy(list, image, badge, alpha);
   }
 
   const float x = image.x + badge + pad;
   float y = at.y + pad + (inner - textHeight) * 0.5f;
-  list->AddText(font, smallSize, ImVec2(x, y), Fade(255, 200, 80, 255, slide), card.header);
+  list->AddText(font, smallSize, ImVec2(x, y), Fade(card.accent[0], card.accent[1], card.accent[2], 255, alpha), card.header);
   if (points.x > 0.f) {
-    list->AddText(font, smallSize, ImVec2(end.x - pad - points.x, y), Fade(170, 180, 200, 255, slide), card.points);
+    list->AddText(font, smallSize, ImVec2(end.x - pad - points.x, y), Fade(170, 180, 200, 255, alpha), card.points);
   }
   y += header.y + gap;
-  list->AddText(font, titleSize, ImVec2(x, y), Fade(255, 255, 255, 255, slide), card.title, nullptr, widest);
-  y += title.y + gap;
-  list->AddText(font, text, ImVec2(x, y), Fade(200, 208, 222, 255, slide), card.description, nullptr, widest);
+  list->AddText(font, titleSize, ImVec2(x, y), Fade(255, 255, 255, 255, alpha), card.title, nullptr, widest);
+  y += title.y;
+  if (described) {
+    y += gap;
+    list->AddText(font, text, ImVec2(x, y), Fade(200, 208, 222, 255, alpha), card.description, nullptr, widest);
+    y += description.y;
+  }
+  if (bar) {
+    y += gap * 2.f;
+    const ImVec2 to(end.x - pad, y + barHeight);
+    list->AddRectFilled(ImVec2(x, y), to, Fade(70, 78, 96, 255, alpha), barHeight * 0.5f);
+    const float full = x + (to.x - x) * std::min(card.done, 1.f);
+    if (full - x > barHeight) {
+      list->AddRectFilled(ImVec2(x, y), ImVec2(full, to.y),
+                          Fade(card.accent[0], card.accent[1], card.accent[2], 255, alpha), barHeight * 0.5f);
+    }
+  }
+  return (place.top ? end.y - origin.y : origin.y + size.y - at.y) + text * 0.5f;
 }
 
 } // namespace PortAchievementCard

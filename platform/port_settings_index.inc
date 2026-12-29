@@ -334,6 +334,7 @@
 {"Achievements", "", "Achievements", "Spectator mode", "achievements retroachievements send submit offline"},
 {"Achievements", "", "Achievements", "Notice position", "achievements banner popup corner left right top bottom center"},
 {"Achievements", "", "Achievements", "Notice size", "achievements banner popup small medium large scale"},
+{"Achievements", "", "Achievements", "Challenges and progress", "achievements missable reminder indicator boss counter"},
 {"Achievements", "", "Achievements", "RetroAchievements name", "retroachievements account user login"},
 {"Achievements", "", "Achievements", "RetroAchievements password", "retroachievements account login"},
 {"Achievements", "", "Achievements", "Log in to RetroAchievements", "retroachievements account sign in"},

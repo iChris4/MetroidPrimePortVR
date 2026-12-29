@@ -241,6 +241,7 @@ bool sAchievementEncore = false;
 bool sAchievementSpectator = false;
 int sAchievementPlace = PortDebug::kAchievementPlace_BottomLeft;
 int sAchievementSize = PortDebug::kAchievementSize_Medium;
+int sAchievementReminder = PortDebug::kAchievementReminder_Stay;
 bool sLiveSplit = false;
 std::string sLiveSplitAddress = "127.0.0.1:16834";
 bool sLiveSplitSplitUpgrades = true;
