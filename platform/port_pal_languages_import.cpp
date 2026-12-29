@@ -11,6 +11,7 @@
 
 #include <aurora/dvd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -106,8 +107,9 @@ int Import(const std::string& path, std::string& error) {
     ~Closer() { aurora_disc_image_close(image); }
   } closer{image};
   const PortDisc::Version found = PortDisc::Identify(id, discNumber, version);
-  if (found != PortDisc::Version::Pal) {
-    error = "This is not the PAL Metroid Prime (GM8P01): it is " +
+  const bool trilogy = PortDisc::IsTrilogy(found);
+  if (found != PortDisc::Version::Pal && !trilogy) {
+    error = "This is not the PAL Metroid Prime (GM8P01) or Metroid Prime Trilogy: it is " +
             (found == PortDisc::Version::Unknown ? std::string(id, 6) : std::string(PortDisc::Name(found))) + ".";
     return -1;
   }
@@ -121,6 +123,18 @@ int Import(const std::string& path, std::string& error) {
         }
       },
       &paks);
+  if (trilogy) {
+    // Metroid Prime's are in MP1. Strings.pak is mounted ahead of the rest there: its tables win.
+    paks.erase(std::remove_if(paks.begin(), paks.end(),
+                              [image](const std::pair<u32, std::string>& pak) {
+                                const std::string name = pak.second.substr(pak.second.rfind('/') + 1);
+                                return aurora_disc_image_find(image, ("MP1/" + name).c_str(), nullptr) != s32(pak.first);
+                              }),
+               paks.end());
+    std::stable_partition(paks.begin(), paks.end(), [](const std::pair<u32, std::string>& pak) {
+      return pak.second.find("Strings.") != std::string::npos;
+    });
+  }
   std::map<ResourceKey, std::vector<uint8_t>> resources;
   const auto readPaks = [&](const char* doing, const std::function<bool(uint32_t, uint32_t)>& want) {
     for (size_t i = 0; i < paks.size(); ++i) {
@@ -224,6 +238,12 @@ void Finish(bool ok, int tables, const std::string& message) {
 // (port_flaahgra_music.h), so one PAL import brings that in too. Its failure
 // doesn't fail the languages; the sentence says what happened.
 std::string AddFlaahgraTheme(const std::string& path) {
+  char id[6] = {};
+  AuroraDiscImage* image = aurora_disc_image_open(path.c_str(), id, nullptr, nullptr);
+  aurora_disc_image_close(image);
+  if (std::memcmp(id, "R3M", 3) == 0) {
+    return ""; // Trilogy's sound isn't taken
+  }
   std::string error;
   if (PortFlaahgraMusic::Import(path, error)) {
     return "Added the full Flaahgra theme as a mod.";
@@ -232,7 +252,7 @@ std::string AddFlaahgraTheme(const std::string& path) {
 }
 
 std::string DoneMessage(int tables, const std::string& flaahgra) {
-  return "Added the PAL disc's languages (" + std::to_string(tables) +
+  return "Added the disc's languages (" + std::to_string(tables) +
          " text tables). Restart the game to see them in every menu. " + flaahgra;
 }
 
@@ -312,7 +332,7 @@ int RunFromCommandLine(const std::string& path) {
     std::fprintf(stderr, "%s\n", error.c_str());
     return 1;
   }
-  std::printf("Added the PAL disc's languages: %d text tables in %s\n", tables, PortUtf8::ToUtf8(Folder()).c_str());
+  std::printf("Added the disc's languages: %d text tables in %s\n", tables, PortUtf8::ToUtf8(Folder()).c_str());
   std::printf("%s\n", AddFlaahgraTheme(path).c_str());
   return 0;
 }

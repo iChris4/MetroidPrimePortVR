@@ -7,7 +7,7 @@
 #include "port_debug.h"
 #include "port_pointer.h"
 #include "port_mods.h"
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 #include "port_importers.h"
 #include "port_remastered_import.h"
 #include "port_remastered_storage.h"
@@ -536,10 +536,10 @@ void DrawDreadSamusImport() {
   }
 }
 
-// Trilogy's radial beam and visor menus for a GameCube disc (port_trilogy_radial.h).
-void DrawTrilogyRadialImport() {
+// Trilogy's HUD, radial beam and visor menus and languages for a GameCube disc (port_trilogy_hud.h).
+void DrawTrilogyHudImport() {
   if (PortDisc::IsTrilogy(PortDisc::Current())) {
-    ImGui::TextWrapped("This Trilogy disc has the radial menus already: F1 > Controls > Options.");
+    ImGui::TextWrapped("This Trilogy disc has its own HUD, languages and radial menus (F1 > Controls > Options).");
     return;
   }
   std::string picked;
@@ -563,23 +563,39 @@ void DrawTrilogyRadialImport() {
 #if defined(__ANDROID__)
     std::remove(RemasteredPickFile(kTrilogyPick).c_str());
 #endif
-    if (PortTrilogyRadial::Start(picked)) {
+    if (PortTrilogyHud::Start(picked)) {
       SetRadialMenus(true);
     }
   }
   ImGui::TextWrapped(
-      "Adds the Wii's radial beam and visor menus to the GameCube game, from your own Metroid Prime Trilogy disc "
-      "image: hold a key, point, let go. It is the trilogy-radial-menus mod.");
-  const PortTrilogyRadial::State state = PortTrilogyRadial::Status();
-  const bool installed = PortTrilogyRadial::Installed();
+      "Adds Metroid Prime Trilogy's HUD, its radial beam and visor menus and its French, German, Italian and Spanish "
+      "text to the GameCube game, from your own Trilogy disc image. It is the trilogy-hud mod.");
+  const PortTrilogyHud::State state = PortTrilogyHud::Status();
+  const bool installed = PortTrilogyHud::Installed();
+  int hud = sInput.trilogyHud ? 1 : 0;
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Combo("HUD style", &hud, "GameCube\0Trilogy\0")) {
+    SetTrilogyHud(hud == 1);
+  }
+  ImGui::EndDisabled();
+  ItemHelp("Which HUD the game draws. It changes when a game is loaded. The menus and the crosshair stay the "
+           "GameCube's.");
+  bool radial = sInput.radialMenus;
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Checkbox("Use the radial menus", &radial)) {
+    SetRadialMenus(radial);
+  }
+  ImGui::EndDisabled();
+  ItemHelp("Hold Beam menu or Visor menu (F1 > Controls > Remap), point with the mouse, stick or C-stick, and let go "
+           "to pick.");
   ImGui::BeginDisabled(state.running);
   if (ImGui::Button("Load Trilogy disc image")) {
     OpenRemasteredDialog(kTrilogyPick);
   }
   if (installed) {
     ImGui::SameLine();
-    if (ImGui::Button("Remove##trilogy-radial")) {
-      PortTrilogyRadial::Remove();
+    if (ImGui::Button("Remove##trilogy-hud")) {
+      PortTrilogyHud::Remove();
     }
     ImGui::SetItemTooltip("Deletes the imported menus. Reload mods or restart to be rid of them.");
   }

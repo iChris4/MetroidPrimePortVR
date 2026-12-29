@@ -19,7 +19,7 @@
 #include "rstl/math.hpp"
 #ifdef TARGET_PC
 #include "MetroidPrime/HUD/CSamusHud.hpp"
-#include "port_disc.h"
+#include "port_trilogy_hud.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,7 +110,7 @@ CHudEnergyInterface::CHudEnergyInterface(CGuiFrame& hud, float energy, int total
 #ifdef TARGET_PC
   // @ fn_800E3994: Trilogy snaps the bar to the current energy at once (SetCurrEnergy with
   // mode 2, 800E3B10..800E3B1C); GC leaves it to the first SetCurrEnergy.
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::Shown()) {
     x2c_energybart01_energybar->SetCurrEnergy(energy, CAuiEnergyBarT01::kSM_Instant);
   }
 #endif

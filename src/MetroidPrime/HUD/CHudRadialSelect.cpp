@@ -14,7 +14,7 @@
 
 #include "port_disc.h"
 #include "port_radial.h"
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 
 #include <math.h>
 
@@ -22,8 +22,6 @@
 // frame, the base widget (both menus use "basewidget_visiorSelect"), then (highlight, icon)
 // for each slot. A slot is the beam id or the visor id.
 static const char* const skFrameNames[] = {"FRME_VisorSelect", "FRME_BeamSelect"};
-// On a GameCube disc they come from the trilogy-radial-menus mod, under ids of its own.
-static const CAssetId skModFrames[] = {PortTrilogyRadial::kVisorFrame, PortTrilogyRadial::kBeamFrame};
 static const char* const skMainFrameName = "model_main_frame";
 static const char* const skBaseWidgetName = "basewidget_visiorSelect";
 static const char* const skSlotNames[2][4][2] = {
@@ -58,7 +56,8 @@ CHudRadialSelect::CHudRadialSelect(EType type)
 : xPortType(type)
 , x0_token(rs_new TCachedToken< CGuiFrame >(PortDisc::IsTrilogy(PortDisc::Current())
                                                 ? gpSimplePool->GetObj(skFrameNames[type])
-                                                : gpSimplePool->GetObj(SObjectTag('FRME', skModFrames[type]))))
+                                                // From the trilogy-hud mod.
+                                                : gpSimplePool->GetObj(SObjectTag('FRME', PortTrilogyHud::FindRoot(skFrameNames[type])->id))))
 , x4_frame(nullptr)
 , x8_open(0.f)
 , xC_hold(0.f)

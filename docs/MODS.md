@@ -263,7 +263,7 @@ each), named by Remastered's language codes (`EUFR`, `EUSP`, `EUGE`, `EUIT`, `EU
   the disc's wording: a PAL disc's own translation where it has one, else English.
 - A PAL disc's French, German, Spanish and Italian work without the mod too.
 - Without the mod a USA disc stays in English unless a PAL image's languages are added: F1 > Game
-  > Language > "Add languages from a PAL disc..." (or `--import-pal-languages <image>`) reads the
+  > Language > "Add languages from a PAL or Trilogy disc..." (or `--import-pal-languages <image>`) reads the
   PAL image once and copies its French, German, Spanish and Italian text tables and fonts to
   `<user>/languages/`. The game keeps running from the USA disc, and the PAL image isn't needed
   afterwards. "Remove" deletes the copy. The same pass adds the PAL disc's
@@ -345,15 +345,19 @@ camera.
 
 See [`docs/DREAD_SAMUS.md`](DREAD_SAMUS.md) for the import and its limits.
 
-### Metroid Prime Trilogy radial menus
+### Metroid Prime Trilogy HUD, radial menus and languages
 
-Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's radial beam and visor
-menus on a GameCube disc, from your own Trilogy image (USA `R3ME01` or PAL `R3MP01`). The port has
-the menus' code; the import copies the two frames they draw (`FRME_BeamSelect`, `FRME_VisorSelect`)
-and their models, textures and fonts into the mod `trilogy-radial-menus`. A resource whose id the
-GameCube disc has with other contents gets an id of its own, so the rest of the game is unchanged.
-Then bind Beam menu and Visor menu (Controls > Remap) and see "Radial beam and visor menus" in
-[`SETTINGS.md`](SETTINGS.md).
+Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's HUD and radial beam and
+visor menus on a GameCube disc, from your own Trilogy image (USA `R3ME01` or PAL `R3MP01`). The port
+has their code; the import copies their frames, the HUD's text and the models, textures and fonts
+they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
+gets an id of its own, so the rest of the game is unchanged.
+
+- **HUD style** picks the GameCube or the Trilogy HUD (`trilogy_hud`), from the next game loaded.
+  The menus and the crosshair stay the GameCube's.
+- **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and
+  visor menus" in [`SETTINGS.md`](SETTINGS.md).
+- The image's [languages](#languages) are added too, unless some were imported already.
 
 ### Metroid Prime 2: Echoes suits
 

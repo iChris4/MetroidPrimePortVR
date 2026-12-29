@@ -1,11 +1,12 @@
-// The radial menus import: the image, the background run and the files it writes.
+// The Trilogy HUD import: the image, the background run and the files it writes.
 
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 
 #include "port_bytes.h"
 #include "port_disc_reader.h"
 #include "port_log.h"
 #include "port_mods.h"
+#include "port_pal_languages.h"
 #include "port_utf8_path.h"
 #include "port_ws.h"
 
@@ -21,7 +22,7 @@
 
 namespace fs = std::filesystem;
 
-namespace PortTrilogyRadial {
+namespace PortTrilogyHud {
 namespace {
 
 std::mutex sMutex;
@@ -97,7 +98,7 @@ public:
         }
       }
       if (!parsed) {
-        PortLog::Write("radial: MP1/%s has no table this reads\n", pak.name.c_str());
+        PortLog::Write("trilogy hud: MP1/%s has no table this reads\n", pak.name.c_str());
         continue;
       }
       ParsePakNames(header.data(), header.size(), m_names);
@@ -115,10 +116,10 @@ public:
     return true;
   }
 
-  uint32_t Frame(const char* name) const {
+  uint32_t Find(const char* name, uint32_t type) const {
     // Names keep their case on the disc; the game looks them up without it.
     for (const auto& [known, named] : m_names) {
-      if (named.type == FourCC("FRME") && known.size() == std::strlen(name) &&
+      if (named.type == type && known.size() == std::strlen(name) &&
           std::equal(known.begin(), known.end(), name, [](unsigned char a, unsigned char b) {
             return std::tolower(a) == std::tolower(b);
           })) {
@@ -203,11 +204,14 @@ bool Import(const std::string& path, std::string& message) {
   if (!wii.Open(path, message)) {
     return false;
   }
-  const uint32_t visor = wii.Frame(kVisorName);
-  const uint32_t beam = wii.Frame(kBeamName);
-  if (visor == 0 || beam == 0) {
-    message = "The image doesn't have the radial menus.";
-    return false;
+  std::vector<Wanted> wanted;
+  for (const Root& root : kRoots) {
+    const uint32_t id = wii.Find(root.name, root.type);
+    if (id == 0) {
+      message = "The image doesn't have " + std::string(root.name) + ".";
+      return false;
+    }
+    wanted.push_back({root.type, id, root.id});
   }
   SetMessage("Reading this disc");
   PortDiscReader disc;
@@ -229,14 +233,14 @@ bool Import(const std::string& path, std::string& message) {
   io.discHas = [&disc](uint32_t id) { return disc.HasId(id); };
   io.disc = [&disc](uint32_t type, uint32_t id, std::vector<uint8_t>& out) { return disc.Read(type, id, out); };
   io.write = [&staging](const std::string& name, const std::vector<uint8_t>& data) {
-    PortLog::Write("radial: %s, %zu bytes\n", name.c_str(), data.size());
+    PortLog::Write("trilogy hud: %s, %zu bytes\n", name.c_str(), data.size());
     std::ofstream out(staging / name, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
     out.flush();
     return bool(out);
   };
   int files = 0;
-  bool ok = Convert(io, visor, beam, files, message);
+  bool ok = Convert(io, wanted, files, message);
   if (ok) {
     fs::remove_all(ModFolder(), ec);
     ec.clear();
@@ -250,8 +254,12 @@ bool Import(const std::string& path, std::string& message) {
     fs::remove_all(staging, ec);
     return false;
   }
-  message = "Added the radial menus (" + std::to_string(files) + " files). Use Reload mods or restart the game, then "
-            "bind Beam menu and Visor menu (F1 > Controls > Remap).";
+  message = "Added Trilogy's HUD and radial menus (" + std::to_string(files) + " files). Use Reload mods or restart the "
+            "game. For the radial menus, bind Beam menu and Visor menu (F1 > Controls > Remap).";
+  // The image has French, German, Italian and Spanish text too, on the USA disc as well.
+  if (PortPalLanguages::Installed() == 0 && PortPalLanguages::Start(path)) {
+    message += " Its languages are being added: F1 > Game > Language.";
+  }
   return true;
 }
 
@@ -269,7 +277,7 @@ bool Start(const std::string& path) {
   std::thread([path] {
     std::string message;
     const bool ok = Import(path, message);
-    PortLog::Write("radial: %s\n", message.c_str());
+    PortLog::Write("trilogy hud: %s\n", message.c_str());
     std::lock_guard lock(sMutex);
     sState.running = false;
     sState.finished = true;
@@ -305,4 +313,4 @@ bool Remove() {
   return !ec;
 }
 
-} // namespace PortTrilogyRadial
+} // namespace PortTrilogyHud

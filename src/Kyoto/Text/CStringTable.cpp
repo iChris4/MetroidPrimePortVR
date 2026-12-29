@@ -357,7 +357,11 @@ void CStringTable::PortRemapImportedImageTextureIds() {
       for (size_t j = 0; j < strings[i].size() && strings[i][j] != L'\0'; ++j) {
         text.push_back(strings[i][j]);
       }
-      if (PortPalLanguages::RemapImportedImageTextureIds(text)) {
+      const bool remapped = PortPalLanguages::RemapImportedImageTextureIds(text);
+      const bool adapted = PortPalLanguages::AdaptImportedImages(text, [](uint32_t image) {
+        return gpResourceFactory->GetResLoader().ResourceExists(SObjectTag('TXTR', image));
+      });
+      if (remapped || adapted) {
         strings[i].clear();
         for (wchar_t c : text) {
           strings[i].push_back(c);

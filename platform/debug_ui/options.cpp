@@ -1278,6 +1278,13 @@ bool RadialMenus() {
 
 void SetRadialMenus(bool enabled) { StoreSetting(sInput.radialMenus, enabled); }
 
+bool TrilogyHud() {
+  EnsureInitialized();
+  return sInput.trilogyHud && !sOriginalExperience;
+}
+
+void SetTrilogyHud(bool enabled) { StoreSetting(sInput.trilogyHud, enabled); }
+
 int TurboBinding(int slot) {
   EnsureInitialized();
   if (slot == 2 && TouchActive()) {

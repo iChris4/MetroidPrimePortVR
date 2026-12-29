@@ -1,10 +1,10 @@
-// The radial menus import: which resources are taken, and their ids.
+// The Trilogy HUD import: which resources are taken, and their ids.
 #include "port_test.h"
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 
 #include <map>
 
-using namespace PortTrilogyRadial;
+using namespace PortTrilogyHud;
 
 namespace {
 using Bytes = std::vector<uint8_t>;
@@ -83,9 +83,11 @@ int main() {
     written[name] = data;
     return true;
   };
+  const std::vector<Wanted> wanted = {{kFrame, kVisor, FourCC("PRV1")}, {kFrame, kBeam, FourCC("PRB1")}};
+  REQUIRE(FindRoot("FRME_VisorSelect")->id == FourCC("PRV1") && FindRoot("FRME_Other") == nullptr);
   int files = 0;
   std::string error;
-  REQUIRE(Convert(io, kVisor, kBeam, files, error));
+  REQUIRE(Convert(io, wanted, files, error));
   REQUIRE(files == 5 && written.size() == 5);
   REQUIRE(written.count("50525631.FRME") == 1 && written.count("50524231.FRME") == 1);
   REQUIRE(written.count("CCCC0001.TXTR") == 0 && written.count("CCCC0002.TXTR") == 0); // the disc's stay
@@ -102,6 +104,6 @@ int main() {
   // Something it uses is missing.
   wii.erase(kNew);
   io.wiiType = [](uint32_t id) { return id == kNew ? kTexture : 0; };
-  REQUIRE(!Convert(io, kVisor, kBeam, files, error) && error.find("CCCC0003.TXTR") != std::string::npos);
+  REQUIRE(!Convert(io, wanted, files, error) && error.find("CCCC0003.TXTR") != std::string::npos);
   return 0;
 }

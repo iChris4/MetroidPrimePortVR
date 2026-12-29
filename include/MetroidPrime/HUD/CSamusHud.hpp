@@ -74,6 +74,8 @@ public:
   // Trilogy's HUD text comes from STRG_Hud, and STRG_Main index mainIdx (1..16) is STRG_Hud's
   // mainIdx - 1. Without it (GC) this is gpStringTable->GetString(mainIdx).
   static const wchar_t* PortHudString(int mainIdx);
+  // A HUD resource by name, Trilogy's import of it when that HUD is on (port_trilogy_hud.h).
+  static CToken PortHudObj(const char* name);
   // STRG_Hud index idx on Trilogy, STRG_Main index idx otherwise (0..7, the visor and beam names,
   // match in English).
   static const wchar_t* PortHudStringAt(int idx);

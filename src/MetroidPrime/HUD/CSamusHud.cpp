@@ -63,7 +63,7 @@
 #include "port_debug.h"
 #include "port_disc.h"
 #include "port_radial.h"
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 #endif
 
 #include <float.h>
@@ -103,6 +103,42 @@ static inline CQuaternion InvertHudRotation(const CQuaternion& rotation) {
   const CVector3f& inverseVector = -rotation.GetVector();
   return CQuaternion::ScalarVector(rotation.GetScalar(), inverseVector);
 }
+
+#ifdef TARGET_PC
+static bool sPortTrilogyHud = false;
+
+// Whether the trilogy-hud mod has this one.
+static bool PortImported(const char* name) {
+  const PortTrilogyHud::Root* root = PortTrilogyHud::FindRoot(name);
+  return root != nullptr &&
+         gpResourceFactory->GetResourceTypeById(root->id) == static_cast< FourCC >(root->type);
+}
+
+bool PortTrilogyHud::Shown() { return sPortTrilogyHud; }
+
+// Decided once per HUD, before its first frame: its parts are made for one kind or the other.
+static const char* PortHudKind(const char* name) {
+  sPortTrilogyHud = PortDisc::IsTrilogy(PortDisc::Current());
+  if (!sPortTrilogyHud && PortDebug::TrilogyHud()) {
+    sPortTrilogyHud = true;
+    for (const PortTrilogyHud::Root& root : PortTrilogyHud::kRoots) {
+      sPortTrilogyHud = sPortTrilogyHud && PortImported(root.name);
+    }
+  }
+  return name;
+}
+
+CToken CSamusHud::PortHudObj(const char* name) {
+  const PortTrilogyHud::Root* root = PortTrilogyHud::FindRoot(name);
+  return PortTrilogyHud::Shown() && !PortDisc::IsTrilogy(PortDisc::Current()) && root != nullptr
+             ? gpSimplePool->GetObj(SObjectTag(root->type, root->id))
+             : gpSimplePool->GetObj(name);
+}
+#define PORT_HUD_OBJ(name) CSamusHud::PortHudObj(name)
+#else
+#define PortHudKind(name) name
+#define PORT_HUD_OBJ(name) gpSimplePool->GetObj(name)
+#endif
 
 CTransform4f CSamusHud::BuildFinalCameraTransform(const CQuaternion& rot, const CVector3f& pos,
                                                   const CVector3f& camPos) {
@@ -429,9 +465,9 @@ void CSamusHud::UpdateThreatAssessment(float dt, const CStateManager& mgr) {
 CSamusHud::CSamusHud(const CStateManager& mgr)
 : x4_loadPhase(kLP_Zero)
 , x8_targetingMgr(mgr)
-, x258_frmeHelmet(gpSimplePool->GetObj(sHelmetName))
+, x258_frmeHelmet(PORT_HUD_OBJ(PortHudKind(sHelmetName)))
 , x264_loadedFrmeHelmet(nullptr)
-, x268_frmeBaseHud(gpSimplePool->GetObj(sBaseHudName))
+, x268_frmeBaseHud(PORT_HUD_OBJ(sBaseHudName))
 , x274_loadedFrmeBaseHud(nullptr)
 , x278_selectedHud(rstl::optional_object_null())
 , x288_loadedSelectedHud(nullptr)
@@ -505,8 +541,8 @@ CSamusHud::CSamusHud(const CStateManager& mgr)
   // @ fn_801C5694: Trilogy's HUD panes read their text from STRG_Hud. It takes
   // STRG_HudEngOnly instead when bit 4 of lbl_805C2768+0x20 is set (fn_800C9DEC). That flag is
   // set outside the HUD and is not ported. Loaded before UpdateStateTransition builds the HUD.
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
-    xPortHudStrings = rs_new TLockedToken< CStringTable >(gpSimplePool->GetObj("STRG_Hud"));
+  if (PortTrilogyHud::Shown()) {
+    xPortHudStrings = rs_new TLockedToken< CStringTable >(PORT_HUD_OBJ("STRG_Hud"));
     sPortHudStrings = **xPortHudStrings;
   }
 #endif
@@ -1310,23 +1346,23 @@ void CSamusHud::UpdateStateTransition(float dt, const CStateManager& mgr) {
         x278_selectedHud = rstl::optional_object_null();
         switch (x2c0_setState) {
         case kHS_Thermal:
-          x278_selectedHud = TCachedToken< CGuiFrame >(gpSimplePool->GetObj(sThermalHudName));
+          x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sThermalHudName));
           x278_selectedHud->Lock();
           break;
         case kHS_Combat:
-          x278_selectedHud = TCachedToken< CGuiFrame >(gpSimplePool->GetObj(sCombatHudName));
+          x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sCombatHudName));
           x278_selectedHud->Lock();
           break;
         case kHS_Scan:
-          x278_selectedHud = TCachedToken< CGuiFrame >(gpSimplePool->GetObj(sScanHudName));
+          x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sScanHudName));
           x278_selectedHud->Lock();
           break;
         case kHS_XRay:
-          x278_selectedHud = TCachedToken< CGuiFrame >(gpSimplePool->GetObj(sXRayHudName));
+          x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sXRayHudName));
           x278_selectedHud->Lock();
           break;
         case kHS_Ball:
-          x278_selectedHud = TCachedToken< CGuiFrame >(gpSimplePool->GetObj(sBallHudName));
+          x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sBallHudName));
           x278_selectedHud->Lock();
           break;
         default:
@@ -1526,7 +1562,7 @@ void CSamusHud::Update(float dt, const CStateManager& mgr, uint helmetVis, bool 
   // by min(1 - message alpha, deco text alpha - radial menu alpha), the radial alpha being the
   // larger open fraction of the two menus.
   if (!x28c_energyIntf.null()) {
-    x28c_energyIntf->SetAlpha(PortDisc::IsTrilogy(PortDisc::Current())
+    x28c_energyIntf->SetAlpha(PortTrilogyHud::Shown()
                                   ? rstl::min_val(1.f - messageTextAlpha,
                                                   rstl::max_val(0.f, allTextAlpha - PortRadialOpen()))
                                   : 1.f);
@@ -2317,8 +2353,7 @@ void CSamusHud::SetMessage(const rstl::wstring& text, const CHUDMemoParms& info)
 #ifdef TARGET_PC
 bool PortRadial::HasFrames() {
   return PortDisc::IsTrilogy(PortDisc::Current()) ||
-         (gpResourceFactory->GetResourceTypeById(PortTrilogyRadial::kVisorFrame) == 'FRME' &&
-          gpResourceFactory->GetResourceTypeById(PortTrilogyRadial::kBeamFrame) == 'FRME');
+         (PortImported("FRME_VisorSelect") && PortImported("FRME_BeamSelect"));
 }
 
 float CSamusHud::PortRadialOpen() const {

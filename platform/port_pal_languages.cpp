@@ -3,6 +3,7 @@
 
 #include "port_mods.h"
 
+#include <algorithm>
 #include <zlib.h>
 
 namespace PortPalLanguages {
@@ -35,6 +36,56 @@ std::string TypeName(uint32_t type) {
 }
 
 }  // namespace
+
+bool AdaptImportedImages(std::wstring& text, const std::function<bool(uint32_t id)>& has) {
+  // Wii art, and the GameCube button CTextParser.cpp's kPortWiiPrompts draws in its place, with the
+  // size Trilogy's own text gives that one.
+  static const struct {
+    const wchar_t* wii;
+    const wchar_t* gc;
+  } kPrompts[] = {
+      {L"FD49A515", L"SI,0.70,0.68,05AF9CAA"}, {L"DBAF2EC1", L"SI,0.70,0.68,833BEE04"},
+      {L"CAA9C2A7", L"SI,1.0,1.0,46434ED3"},   {L"EE7091F4", L"SI,0.70,1.0,2176CFF9"},
+      {L"660279AF", L"SI,0.6,0.85,2A13C23E"},  {L"DD924E6B", L"SI,0.6,0.85,F13452F8"},
+  };
+  bool changed = false;
+  for (size_t tag = text.find(L"&image="); tag != std::wstring::npos; tag = text.find(L"&image=", tag)) {
+    const size_t value = tag + 7;
+    const size_t end = text.find(L';', value);
+    if (end == std::wstring::npos) {
+      break;
+    }
+    std::wstring inside = text.substr(value, end - value);
+    if (inside.find(L'&') != std::wstring::npos) {
+      tag = value;
+      continue;
+    }
+    bool found = true;
+    for (const auto& prompt : kPrompts) {
+      if (inside.size() >= 8 && inside.compare(inside.size() - 8, 8, prompt.wii) == 0) {
+        text.replace(value, inside.size(), prompt.gc);
+        inside = prompt.gc;
+        changed = true;
+        break;
+      }
+    }
+    for (size_t at = 0; at < inside.size();) {
+      const size_t comma = std::min(inside.find(L',', at), inside.size());
+      const std::wstring part = inside.substr(at, comma - at);
+      if (part.size() == 8 && part.find_first_not_of(L"0123456789ABCDEFabcdef") == std::wstring::npos) {
+        found = found && has(uint32_t(std::stoul(part, nullptr, 16)));
+      }
+      at = comma + 1;
+    }
+    if (found) {
+      tag = value;
+    } else {
+      text.erase(tag, text.find(L';', tag) + 1 - tag);
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 bool RemapImportedImageTextureIds(std::wstring& text) {
   // PAL STRG_Main source string 50 follows USA string 49 by icon order. The

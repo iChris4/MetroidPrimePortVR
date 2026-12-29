@@ -19,7 +19,7 @@
 
 #ifdef TARGET_PC
 #include "MetroidPrime/HUD/CSamusHud.hpp"
-#include "port_disc.h"
+#include "port_trilogy_hud.h"
 #include <wchar.h>
 #endif
 
@@ -122,7 +122,7 @@ CHudMissileInterface::CHudMissileInterface(CGuiFrame& hud, int capacity, int mis
       gpTweakGuiColors->GetMissileDigitsOutline());
 #ifdef TARGET_PC
   // @ fn_800E5780 800E5984..800E598C: Trilogy draws the digits without the depth test.
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::Shown()) {
     x60_textpane_missiledigits->SetDepthTest(false);
   }
 #endif
@@ -158,7 +158,7 @@ void CHudMissileInterface::SetNumMissiles(int missiles, const CStateManager& mgr
   // capacity, so the meter reads full); Trilogy keeps "/capacity".
   if (CPlayerState::PortInfiniteAmmo(CPlayerState::kIT_Missiles)) {
     wchar_t text[16];
-    if (PortDisc::IsTrilogy(PortDisc::Current())) {
+    if (PortTrilogyHud::Shown()) {
       swprintf(text, 16, L"\x221E/%03d", CMath::Clamp(0, x4_missileCapacity, 999));
     } else {
       swprintf(text, 16, L"  \x221E");
@@ -166,7 +166,7 @@ void CHudMissileInterface::SetNumMissiles(int missiles, const CStateManager& mgr
     x60_textpane_missiledigits->TextSupport().SetText(rstl::wstring(text));  // copies the stack buffer
   } else
   // @ fn_800E5B04: Trilogy shows the count over the capacity, "%03d/%03d" (lbl_80470E48).
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::Shown()) {
     char trilogyDigits[16];
     sprintf(trilogyDigits, "%03d/%03d", CMath::Clamp(0, missiles, 999),
             CMath::Clamp(0, x4_missileCapacity, 999));

@@ -383,8 +383,11 @@
 - Swap the Scan and X-Ray visor buttons (Controls > Options, persisted as
   `swap_scan_xray`, off by default): each visor takes the other's D-pad
   direction, as in Remastered (D-pad right Scan, left X-Ray).
+- HUD style (Mods > Built-in mods > Metroid Prime Trilogy, persisted as `trilogy_hud`, off by
+  default): with the `trilogy-hud` mod imported on a GameCube disc, 1 draws Trilogy's HUD in place
+  of the GameCube one, from the next game loaded ([`MODS.md`](MODS.md)).
 - Radial beam and visor menus (Controls > Options, persisted as `radial_menus`,
-  off by default; Metroid Prime Trilogy discs, or the `trilogy-radial-menus` mod imported from one
+  off by default; Metroid Prime Trilogy discs, or the `trilogy-hud` mod imported from one
   under F1 > Mods > Built-in mods): holding the Beam menu or
   Visor menu action (Remap, unbound by default) opens the Wii version's radial
   menu. Mouse, stick, gyro or C-stick point at an entry, the view holds still,

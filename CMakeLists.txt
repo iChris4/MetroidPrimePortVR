@@ -455,8 +455,8 @@ set(MP_PORT_SOURCES
     platform/port_pal_languages_import.cpp
     platform/port_flaahgra_music.cpp
     platform/port_flaahgra_music_import.cpp
-    platform/port_trilogy_radial.cpp
-    platform/port_trilogy_radial_import.cpp
+    platform/port_trilogy_hud.cpp
+    platform/port_trilogy_hud_import.cpp
     platform/port_actor_collision_bounds.cpp
     platform/port_importers.cpp
     platform/port_importers_lines.cpp
@@ -1263,8 +1263,8 @@ if(MP_BUILD_TESTS)
             platform/port_mods_pak.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
-    mp_port_test(port_trilogy_radial_tests
-        SOURCES tests/port_trilogy_radial.cpp platform/port_trilogy_radial.cpp
+    mp_port_test(port_trilogy_hud_tests
+        SOURCES tests/port_trilogy_hud.cpp platform/port_trilogy_hud.cpp
         INCLUDES platform/include)
     mp_port_test(port_flaahgra_music_tests
         SOURCES tests/port_flaahgra_music.cpp platform/port_flaahgra_music.cpp

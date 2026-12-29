@@ -1,14 +1,15 @@
-// The radial menus import: which resources, and their ids (port_trilogy_radial.h).
+// The Trilogy HUD import: which resources, and their ids (port_trilogy_hud.h).
 
-#include "port_trilogy_radial.h"
+#include "port_trilogy_hud.h"
 
 #include "port_bytes.h"
 
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <set>
 
-namespace PortTrilogyRadial {
+namespace PortTrilogyHud {
 namespace {
 
 std::string FileName(uint32_t id, uint32_t type) {
@@ -49,15 +50,31 @@ bool ParsePakNames(const uint8_t* data, size_t size, std::map<std::string, Named
   return true;
 }
 
-bool Convert(const Io& io, uint32_t visor, uint32_t beam, int& files, std::string& error) {
-  constexpr uint32_t kFrame = FourCC("FRME");
+const Root* FindRoot(const char* name) {
+  for (const Root& root : kRoots) {
+    if (std::strcmp(root.name, name) == 0) {
+      return &root;
+    }
+  }
+  return nullptr;
+}
+
+bool Convert(const Io& io, const std::vector<Wanted>& wanted, int& files, std::string& error) {
   struct Resource {
     uint32_t type = 0;
     std::vector<uint8_t> data;
     std::vector<std::pair<size_t, uint32_t>> uses; // where, and which
   };
   std::map<uint32_t, Resource> found;
-  std::deque<std::pair<uint32_t, uint32_t>> next{{kFrame, visor}, {kFrame, beam}};
+  std::deque<std::pair<uint32_t, uint32_t>> next;
+  // Each one's id in the mod, 0 for the disc's own.
+  std::map<uint32_t, uint32_t> ids;
+  std::set<uint32_t> taken;
+  for (const Wanted& want : wanted) {
+    next.emplace_back(want.type, want.from);
+    ids[want.from] = want.to;
+    taken.insert(want.to);
+  }
   while (!next.empty()) {
     const auto [type, id] = next.front();
     next.pop_front();
@@ -71,8 +88,8 @@ bool Convert(const Io& io, uint32_t visor, uint32_t beam, int& files, std::strin
       return false;
     }
     // Ids are hashes, so four bytes that are one of the image's are that resource. A texture's
-    // are pixels.
-    if (type != FourCC("TXTR")) {
+    // are pixels, a table's text.
+    if (type != FourCC("TXTR") && type != FourCC("STRG")) {
       for (size_t at = 0; at + 4 <= resource.data.size(); ++at) {
         const uint32_t used = port::ReadBE32(resource.data.data() + at);
         const uint32_t usedType = used != id && used != 0 && used != 0xffffffff ? io.wiiType(used) : 0;
@@ -86,9 +103,6 @@ bool Convert(const Io& io, uint32_t visor, uint32_t beam, int& files, std::strin
     found.emplace(id, std::move(resource));
   }
 
-  // Each one's id in the mod, 0 for the disc's own.
-  std::map<uint32_t, uint32_t> ids{{visor, kVisorFrame}, {beam, kBeamFrame}};
-  std::set<uint32_t> taken{kVisorFrame, kBeamFrame};
   for (const auto& [id, resource] : found) {
     if (ids.count(id) != 0) {
       continue;
@@ -126,4 +140,4 @@ bool Convert(const Io& io, uint32_t visor, uint32_t beam, int& files, std::strin
   return true;
 }
 
-} // namespace PortTrilogyRadial
+} // namespace PortTrilogyHud

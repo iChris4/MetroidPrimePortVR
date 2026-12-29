@@ -3,7 +3,7 @@
 // Languages from a PAL disc for a USA one.
 //
 // A USA disc has only English text. A player who plays it can still read the
-// French, German, Spanish or Italian of their own PAL disc: the import copies
+// French, German, Spanish or Italian of their own PAL (or Trilogy) disc: the import copies
 // every STRG off the PAL image into <user>/languages, as <id>.lang, and
 // CStringTable adds those tables' languages to the USA disc's
 // (FStringTableFactory; the PAL layout is put back in 1.00's order first).
@@ -25,6 +25,9 @@ namespace PortPalLanguages {
 // On a USA disc, the PAL map-legend icons use different TXTR ids. Rewrite
 // those ids only inside complete &image=...; tags (not text or font tags).
 bool RemapImportedImageTextureIds(std::wstring& text);
+// Trilogy's text shows some Wii Remote buttons. Points those images at the GameCube ones, then
+// takes out the image tags whose textures the disc lacks (`has`). Whether anything changed.
+bool AdaptImportedImages(std::wstring& text, const std::function<bool(uint32_t id)>& has);
 
 // Reads up to `size` bytes at `offset` of a PAK; returns how many it read.
 using ReadAt = std::function<size_t(uint64_t offset, uint8_t* out, size_t size)>;
