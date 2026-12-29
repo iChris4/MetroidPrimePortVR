@@ -110,7 +110,9 @@ bool Convert(const Io& io, const std::vector<Wanted>& wanted, int& files, std::s
     uint32_t own = id;
     if (io.discHas(id)) {
       std::vector<uint8_t> disc;
-      if (resource.uses.empty() && io.disc(resource.type, id, disc) && disc == resource.data) {
+      if (resource.type == FourCC("TXTR") && io.prompt && io.prompt(id)) {
+        own = 0;
+      } else if (resource.uses.empty() && io.disc(resource.type, id, disc) && disc == resource.data) {
         own = 0;
       } else {
         own = id ^ 0x54520000; // "TR"

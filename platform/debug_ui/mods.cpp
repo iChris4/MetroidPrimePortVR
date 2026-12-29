@@ -581,6 +581,25 @@ void DrawTrilogyHudImport() {
   ImGui::EndDisabled();
   ItemHelp("Which HUD the game draws. It changes when a game is loaded. The menus and the crosshair stay the "
            "GameCube's.");
+  if (installed && sInput.trilogyHud) {
+    static constexpr struct {
+      const char* label;
+      int part;
+    } kParts[] = {
+        {"Helmet and menus", PortTrilogyHud::kPart_Base},  {"Combat Visor", PortTrilogyHud::kPart_Combat},
+        {"Scan Visor", PortTrilogyHud::kPart_Scan},        {"Thermal Visor", PortTrilogyHud::kPart_Thermal},
+        {"X-Ray Visor", PortTrilogyHud::kPart_XRay},       {"Morph Ball HUD", PortTrilogyHud::kPart_Ball},
+    };
+    ImGui::Indent();
+    for (const auto& [label, part] : kParts) {
+      int kind = sInput.trilogyHudParts >> part & 1;
+      if (ImGui::Combo(label, &kind, "GameCube\0Trilogy\0")) {
+        SetTrilogyHudPart(part, kind == 1);
+      }
+    }
+    ImGui::Unindent();
+    ItemHelp("Each visor's own HUD, at once. The helmet and menus change when a game is loaded.");
+  }
   bool radial = sInput.radialMenus;
   ImGui::BeginDisabled(!installed);
   if (ImGui::Checkbox("Use the radial menus", &radial)) {

@@ -375,7 +375,11 @@ they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has w
 gets an id of its own, so the rest of the game is unchanged.
 
 - **HUD style** picks the GameCube or the Trilogy HUD (`trilogy_hud`), from the next game loaded.
-  The menus and the crosshair stay the GameCube's.
+  The menus and the crosshair stay the GameCube's. With Trilogy, each visor's HUD, the Morph Ball's
+  and the helmet with the beam and visor menus can still be the GameCube's (`trilogy_hud_parts`); a
+  visor's changes at once.
+- The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
+  Remote's. An import made before this needs importing again.
 - **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and
   visor menus" in [`SETTINGS.md`](SETTINGS.md).
 - The image's [languages](#languages) are added too, unless some were imported already.

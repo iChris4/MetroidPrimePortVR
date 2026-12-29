@@ -1285,6 +1285,14 @@ bool TrilogyHud() {
 
 void SetTrilogyHud(bool enabled) { StoreSetting(sInput.trilogyHud, enabled); }
 
+bool TrilogyHudPart(int part) { return TrilogyHud() && (sInput.trilogyHudParts >> part & 1) != 0; }
+
+void SetTrilogyHudPart(int part, bool trilogy) {
+  EnsureInitialized();
+  StoreSetting(sInput.trilogyHudParts,
+               trilogy ? sInput.trilogyHudParts | 1 << part : sInput.trilogyHudParts & ~(1 << part));
+}
+
 int TurboBinding(int slot) {
   EnsureInitialized();
   if (slot == 2 && TouchActive()) {

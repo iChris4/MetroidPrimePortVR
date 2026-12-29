@@ -105,7 +105,11 @@ static inline CQuaternion InvertHudRotation(const CQuaternion& rotation) {
 }
 
 #ifdef TARGET_PC
+// Trilogy's frames are there to be used, and the helmet, base frame and menus made, and the visor's
+// frame last loaded, are its.
+static bool sPortTrilogyReady = false;
 static bool sPortTrilogyHud = false;
+static bool sPortTrilogyVisor = false;
 
 // Whether the trilogy-hud mod has this one.
 static bool PortImported(const char* name) {
@@ -115,22 +119,39 @@ static bool PortImported(const char* name) {
 }
 
 bool PortTrilogyHud::Shown() { return sPortTrilogyHud; }
+bool PortTrilogyHud::VisorShown() { return sPortTrilogyVisor; }
 
-// Decided once per HUD, before its first frame: its parts are made for one kind or the other.
+// Whether that part of the HUD is to be Trilogy's. A Trilogy disc has no other.
+static bool PortWantsTrilogy(int part) {
+  return sPortTrilogyReady &&
+         (PortDisc::IsTrilogy(PortDisc::Current()) || PortDebug::TrilogyHudPart(part));
+}
+static bool PortVisorWantsTrilogy(EHudState state) {
+  static_assert(kHS_Combat == PortTrilogyHud::kPart_Combat && kHS_XRay == PortTrilogyHud::kPart_XRay &&
+                kHS_Thermal == PortTrilogyHud::kPart_Thermal &&
+                kHS_Scan == PortTrilogyHud::kPart_Scan && kHS_Ball == PortTrilogyHud::kPart_Ball);
+  return state != kHS_None && PortWantsTrilogy(state);
+}
+
+// Decided once per HUD, before its first frame: the helmet, the base frame and the menus are made for
+// one kind or the other. A visor's frame is loaded each time it is put on, so it is asked for then.
 static const char* PortHudKind(const char* name) {
-  sPortTrilogyHud = PortDisc::IsTrilogy(PortDisc::Current());
-  if (!sPortTrilogyHud && PortDebug::TrilogyHud()) {
-    sPortTrilogyHud = true;
+  sPortTrilogyReady = PortDisc::IsTrilogy(PortDisc::Current());
+  if (!sPortTrilogyReady && PortDebug::TrilogyHud()) {
+    sPortTrilogyReady = true;
     for (const PortTrilogyHud::Root& root : PortTrilogyHud::kRoots) {
-      sPortTrilogyHud = sPortTrilogyHud && PortImported(root.name);
+      sPortTrilogyReady = sPortTrilogyReady && PortImported(root.name);
     }
   }
+  sPortTrilogyHud = PortWantsTrilogy(PortTrilogyHud::kPart_Base);
+  sPortTrilogyVisor = false;
   return name;
 }
 
 CToken CSamusHud::PortHudObj(const char* name) {
   const PortTrilogyHud::Root* root = PortTrilogyHud::FindRoot(name);
-  return PortTrilogyHud::Shown() && !PortDisc::IsTrilogy(PortDisc::Current()) && root != nullptr
+  const bool trilogy = root != nullptr && root->visor ? sPortTrilogyVisor : sPortTrilogyHud;
+  return trilogy && !PortDisc::IsTrilogy(PortDisc::Current()) && root != nullptr
              ? gpSimplePool->GetObj(SObjectTag(root->type, root->id))
              : gpSimplePool->GetObj(name);
 }
@@ -1324,7 +1345,14 @@ void CSamusHud::UpdateHudDamage(float dt, const CStateManager& mgr, uint helmetV
 void CSamusHud::UpdateStateTransition(float dt, const CStateManager& mgr) {
   if (x2cc_preLoadCountdown == 0) {
     const EHudState desired = GetDesiredHudState(mgr);
-    if (desired != x2c0_setState) {
+#ifdef TARGET_PC
+    // Port: another HUD picked for this visor loads it again.
+    const bool otherKind = desired != kHS_None && x2c4_activeTransState == kTS_NotTransitioning &&
+                           PortVisorWantsTrilogy(desired) != sPortTrilogyVisor;
+#else
+    const bool otherKind = false;
+#endif
+    if (desired != x2c0_setState || otherKind) {
       x2c0_setState = desired;
       bool ballTransition = desired == kHS_Ball || x2bc_nextState == kHS_Ball;
       x2c8_transT = ballTransition ? FLT_EPSILON : x2c8_transT;
@@ -1344,6 +1372,9 @@ void CSamusHud::UpdateStateTransition(float dt, const CStateManager& mgr) {
       if (x2cc_preLoadCountdown == 0) {
         UninitializeFrameGlueMutable();
         x278_selectedHud = rstl::optional_object_null();
+#ifdef TARGET_PC
+        sPortTrilogyVisor = PortVisorWantsTrilogy(x2c0_setState);
+#endif
         switch (x2c0_setState) {
         case kHS_Thermal:
           x278_selectedHud = TCachedToken< CGuiFrame >(PORT_HUD_OBJ(sThermalHudName));
@@ -1562,7 +1593,7 @@ void CSamusHud::Update(float dt, const CStateManager& mgr, uint helmetVis, bool 
   // by min(1 - message alpha, deco text alpha - radial menu alpha), the radial alpha being the
   // larger open fraction of the two menus.
   if (!x28c_energyIntf.null()) {
-    x28c_energyIntf->SetAlpha(PortTrilogyHud::Shown()
+    x28c_energyIntf->SetAlpha(PortTrilogyHud::VisorShown()
                                   ? rstl::min_val(1.f - messageTextAlpha,
                                                   rstl::max_val(0.f, allTextAlpha - PortRadialOpen()))
                                   : 1.f);

@@ -110,7 +110,7 @@ CHudEnergyInterface::CHudEnergyInterface(CGuiFrame& hud, float energy, int total
 #ifdef TARGET_PC
   // @ fn_800E3994: Trilogy snaps the bar to the current energy at once (SetCurrEnergy with
   // mode 2, 800E3B10..800E3B1C); GC leaves it to the first SetCurrEnergy.
-  if (PortTrilogyHud::Shown()) {
+  if (PortTrilogyHud::VisorShown()) {
     x2c_energybart01_energybar->SetCurrEnergy(energy, CAuiEnergyBarT01::kSM_Instant);
   }
 #endif

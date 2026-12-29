@@ -255,6 +255,8 @@ bool ApplySetting(std::string_view keyView, std::string_view valueView) {
     s.swapScanXray = ParseBool(value);
   } else if (key == "trilogy_hud") {
     s.trilogyHud = ParseBool(value);
+  } else if (key == "trilogy_hud_parts") {
+    s.trilogyHudParts = std::atoi(value.c_str()) & 0x3f;
   } else if (key == "radial_menus") {
     s.radialMenus = ParseBool(value);
   } else if (key == "shift_key" || key == "shift_key_alt" || key == "shift_pad") {
@@ -357,6 +359,7 @@ void WriteControlSettings(std::ostream& out) {
   out << "spring_ball=" << (s.springBall ? 1 : 0) << '\n';
   out << "swap_scan_xray=" << (s.swapScanXray ? 1 : 0) << '\n';
   out << "trilogy_hud=" << (s.trilogyHud ? 1 : 0) << '\n';
+  out << "trilogy_hud_parts=" << s.trilogyHudParts << '\n';
   out << "radial_menus=" << (s.radialMenus ? 1 : 0) << '\n';
   out << "shift_key=" << s.shiftBindings[0] << '\n';
   out << "shift_key_alt=" << s.shiftBindings[1] << '\n';

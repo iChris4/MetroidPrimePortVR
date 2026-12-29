@@ -27,21 +27,28 @@ struct Root {
   const char* name;
   uint32_t type;
   uint32_t id;
+  bool visor = false; // one visor's (or the Morph Ball's) frame
 };
 inline constexpr Root kRoots[] = {
     {"FRME_VisorSelect", FourCC("FRME"), FourCC("PRV1")}, {"FRME_BeamSelect", FourCC("FRME"), FourCC("PRB1")},
     {"FRME_BaseHud", FourCC("FRME"), FourCC("PRH0")},     {"FRME_Helmet", FourCC("FRME"), FourCC("PRH1")},
-    {"FRME_CombatHud", FourCC("FRME"), FourCC("PRH2")},   {"FRME_XRayHudNew", FourCC("FRME"), FourCC("PRH3")},
-    {"FRME_ScanHud", FourCC("FRME"), FourCC("PRH4")},     {"FRME_ThermalHud", FourCC("FRME"), FourCC("PRH5")},
-    {"FRME_BallHud", FourCC("FRME"), FourCC("PRH6")},     {"FRME_ScanHudFlat", FourCC("FRME"), FourCC("PRH7")},
+    {"FRME_CombatHud", FourCC("FRME"), FourCC("PRH2"), true},   {"FRME_XRayHudNew", FourCC("FRME"), FourCC("PRH3"), true},
+    {"FRME_ScanHud", FourCC("FRME"), FourCC("PRH4"), true},     {"FRME_ThermalHud", FourCC("FRME"), FourCC("PRH5"), true},
+    {"FRME_BallHud", FourCC("FRME"), FourCC("PRH6"), true},     {"FRME_ScanHudFlat", FourCC("FRME"), FourCC("PRH7"), true},
     {"STRG_Hud", FourCC("STRG"), FourCC("PRHS")},
 };
 // The root of that name; null when there is none.
 const Root* FindRoot(const char* name);
 
-// Whether the running game's HUD is Trilogy's: a Trilogy disc, or the import with the setting on
-// (PortDebug::TrilogyHud) when the HUD was made (CSamusHud.cpp).
+// The HUD's parts, each the GameCube's or Trilogy's (PortDebug::TrilogyHudPart): the visors, by
+// EHudState, then the helmet with the base frame and the menus.
+enum Part { kPart_Combat, kPart_XRay, kPart_Thermal, kPart_Scan, kPart_Ball, kPart_Base, kPartCount };
+
+// Whether the running game's helmet, base frame and menus are Trilogy's: a Trilogy disc, or the
+// import with the setting on (PortDebug::TrilogyHud) when the HUD was made (CSamusHud.cpp).
 bool Shown();
+// The same of the visor's frame, when it was last loaded.
+bool VisorShown();
 
 // A PAK's named resources ("FRME_BeamSelect" -> type and id). False when the header is cut short.
 struct Named {
@@ -57,6 +64,9 @@ struct Io {
   std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> wii;
   // The GameCube disc.
   std::function<bool(uint32_t id)> discHas;
+  // A picture of a button, which the disc's own stands for: Trilogy has the Wii Remote's under the
+  // same id, and the port shows the player's key or button over the disc's (port_prompts.h).
+  std::function<bool(uint32_t id)> prompt;
   std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> disc;
   std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
 };

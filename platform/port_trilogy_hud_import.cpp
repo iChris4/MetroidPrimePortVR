@@ -7,6 +7,7 @@
 #include "port_log.h"
 #include "port_mods.h"
 #include "port_pal_languages.h"
+#include "port_prompts.h"
 #include "port_utf8_path.h"
 #include "port_ws.h"
 
@@ -231,6 +232,7 @@ bool Import(const std::string& path, std::string& message) {
   io.wiiType = [&wii](uint32_t id) { return wii.Type(id); };
   io.wii = [&wii](uint32_t type, uint32_t id, std::vector<uint8_t>& out) { return wii.Read(type, id, out); };
   io.discHas = [&disc](uint32_t id) { return disc.HasId(id); };
+  io.prompt = [](uint32_t id) { return PortPrompts::IsPromptAsset(id); };
   io.disc = [&disc](uint32_t type, uint32_t id, std::vector<uint8_t>& out) { return disc.Read(type, id, out); };
   io.write = [&staging](const std::string& name, const std::vector<uint8_t>& data) {
     std::ofstream out(staging / name, std::ios::binary | std::ios::trunc);
