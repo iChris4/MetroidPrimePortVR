@@ -356,19 +356,51 @@ void DrawSuitPirates(const char* const (&names)[PortPrime3Suits::kSuitCount]) {
   }
 }
 
+// A body for every suit and, below, one for each: the same for Prime's pirates and Echoes' bodies.
+// `forms` are the names by value (0: Samus), `bySuit` the value for a pirate of each kind.
+template <int N>
+void DrawBodyChoice(const char* label, const char* same, const char* const (&forms)[N], int bySuit, int all,
+                    void (*setAll)(int), int (*own)(int), void (*setOwn)(int, int)) {
+  const auto name = [&](int form) {
+    return form < 0 ? same : form == bySuit ? "A pirate for each suit" : forms[form];
+  };
+  if (ImGui::BeginCombo(label, name(all))) {
+    for (int i = 0; i <= N; ++i) {
+      const int form = i < N ? i : bySuit;
+      if (ImGui::Selectable(name(form), form == all)) {
+        setAll(form);
+        MarkDirty();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  if (ImGui::TreeNode(forms, "A character for each suit")) {
+    for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
+      if (ImGui::BeginCombo(PortPrime3Suits::kSuitNames[suit], name(own(suit)))) {
+        for (int form = -1; form < N; ++form) {
+          if (ImGui::Selectable(name(form), form == own(suit))) {
+            setOwn(suit, form);
+            MarkDirty();
+          }
+        }
+        ImGui::EndCombo();
+      }
+    }
+    ImGui::TreePop();
+  }
+}
+
 // The disc's own Space Pirates to play as (port_prime_pirates_mod.h), with their import.
 void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
   DrawBuiltinModToggle(PortPrimePirates::kModName, "Use the Space Pirates",
                        ModImportStale(status, PortPrimePirates::kModName));
-  int form = PortPrimePirates::Form();
-  if (ImGui::Combo("Play as a pirate", &form, PortPrimePirates::kForms, PortPrimePirates::kFormCount)) {
-    PortPrimePirates::SetForm(form);
-    MarkDirty();
-  }
+  DrawBodyChoice("Play as a pirate", "Same as Play as a pirate", PortPrimePirates::kForms, PortPrimePirates::kBySuit,
+                 PortPrimePirates::Form(), PortPrimePirates::SetForm, PortPrimePirates::SuitForm,
+                 PortPrimePirates::SetSuitForm);
   ItemHelp("A Space Pirate of this game in place of every suit's body, in third person, cutscenes and the pause "
            "screen, over the characters of the other games. The Morph Ball stays the suit's.");
-  if (form == PortPrimePirates::kBySuit) {
+  if (PortPrimePirates::Form() == PortPrimePirates::kBySuit) {
     using namespace PortPrimePirates;
     DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
   }
@@ -377,7 +409,7 @@ void DrawPrimePirates(const PortMods::Status& status) {
     return m.name == PortPrimePirates::kModName;
   });
   if (mod != status.mods.end() && mod->enabled && !ModImportStale(status, PortPrimePirates::kModName) &&
-      form != PortPrimePirates::FormServed()) {
+      !PortPrimePirates::Applied()) {
     ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
     ImGui::SameLine();
     if (ImGui::SmallButton("Reload mods##pirates")) {
@@ -445,15 +477,13 @@ void DrawBuiltinMods() {
       MarkDirty();
     }
     ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's grey and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
-    int dark = PortEchoesSuits::DarkSamus();
-    if (ImGui::Combo("Play as", &dark, PortEchoesSuits::kForms, PortEchoesSuits::kFormCount)) {
-      PortEchoesSuits::SetDarkSamus(dark);
-      MarkDirty();
-    }
+    DrawBodyChoice("Play as", "Same as Play as", PortEchoesSuits::kForms, PortEchoesSuits::kBySuit,
+                   PortEchoesSuits::DarkSamus(), PortEchoesSuits::SetDarkSamus, PortEchoesSuits::SuitForm,
+                   PortEchoesSuits::SetSuitForm);
     ItemHelp("A body in place of every suit's, in third person, cutscenes and the pause screen: Dark Samus, with "
              "her Morph Ball (last form is the see-through one of her final battle), or one of Echoes' Space "
              "Pirates.");
-    if (dark == PortEchoesSuits::kBySuit) {
+    if (PortEchoesSuits::DarkSamus() == PortEchoesSuits::kBySuit) {
       using namespace PortEchoesSuits;
       DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
     }
@@ -463,7 +493,7 @@ void DrawBuiltinMods() {
       return m.name == PortEchoesSuits::kModName;
     });
     if (echoes != status.mods.end() && echoes->enabled && !ModImportStale(status, PortEchoesSuits::kModName) &&
-        dark != PortEchoesSuits::DarkSamusServed()) {
+        !PortEchoesSuits::FormsApplied()) {
       ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
       ImGui::SameLine();
       if (ImGui::SmallButton("Reload mods##echoes")) {

@@ -87,12 +87,11 @@ inline constexpr int kDarkSamusSkinKey = 0x44534B;  // "DSK"
 // Dark_Samus_Form_2); then Echoes' pirates (PortPrime3Suits::ImportPirates).
 inline constexpr const char* kForms[] = {
     "Samus", "Dark Samus", "Dark Samus, last form", "Space Pirate", "Dark Pirate", "Pirate Commando",
-    "Dark Pirate Commando", "A pirate for each suit"};
+    "Dark Pirate Commando"};
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
-// The last one: by suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest.
-inline constexpr int kBySuit = kFormCount - 1;
+// A pirate for each suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest.
+inline constexpr int kBySuit = 100;
 inline constexpr int kSuitForms[] = {3, 4, 5, 6};
-constexpr int FormOf(int form, int suit) { return form == kBySuit ? kSuitForms[suit] : form; }
 inline constexpr int kFirstPirate = 3;
 constexpr uint32_t DarkSamusId(uint32_t cinf, int form = 1) {
   return PortModelVariant::Id(cinf, kDarkSamusKey + ((form - 1) << 24));
@@ -125,7 +124,11 @@ constexpr uint32_t DarkBallSkinId(uint32_t id) { return PortModelVariant::Id(id,
 // 0 off, else her form.
 void SetDarkSamus(int form);
 int DarkSamus();
-// The form the loaded mods serve: the setting when they last loaded, if the import has her.
-int DarkSamusServed();
+// A suit's own (settings echoes_dark_samus_power, _varia, _gravity and _phazon), before the one for
+// all; -1 for none of its own.
+void SetSuitForm(int suit, int form);
+int SuitForm(int suit);
+// Whether the loaded mods serve what the settings ask for.
+bool FormsApplied();
 
 }  // namespace PortEchoesSuits

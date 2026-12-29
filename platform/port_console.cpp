@@ -3615,13 +3615,13 @@ void CmdEchoesCannon() {
 void CmdDarkSamus() {
   const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
   if (const int form = std::atoi(value.c_str());
-      !value.empty() && value.find_first_not_of("0123456789") == std::string::npos && form < PortEchoesSuits::kFormCount) {
+      !value.empty() && value.find_first_not_of("0123456789") == std::string::npos && (form < PortEchoesSuits::kFormCount || form == PortEchoesSuits::kBySuit)) {
     PortEchoesSuits::SetDarkSamus(form);
   } else if (!value.empty()) {
-    return Finish("usage: darksamus [0-7]");
+    return Finish("usage: darksamus [0-6|100]");
   }
-  Out("darksamus %d (served %d)", PortEchoesSuits::DarkSamus(),
-      PortEchoesSuits::DarkSamusServed());
+  Out("darksamus %d%s", PortEchoesSuits::DarkSamus(),
+      PortEchoesSuits::FormsApplied() ? "" : " (reload the mods to apply)");
   Finish();
 }
 
@@ -5260,7 +5260,7 @@ const CommandSpec kCommands[] = {
      "echoescannon [0|1]  the Echoes arm cannon in first person (echoes_first_person_cannon), from the "
      "next beam selected; prints it"},
     {"darksamus", CmdDarkSamus, nullptr,
-     "darksamus [0-7]     play as Echoes' Dark Samus, 2 her last form, 3 on the Space Pirates (echoes_dark_samus), from the next mod reload; prints it "
+     "darksamus [0-6|100] play as Echoes' Dark Samus, 2 her last form, 3 on the Space Pirates (echoes_dark_samus), from the next mod reload; prints it "
      "and whether this load serves her"},
     {"interp", CmdInterp, nullptr,
      "interp [actor|pose|particle|all <0|1>]   frame interpolation settings (F1 Video > Frame rate)"},

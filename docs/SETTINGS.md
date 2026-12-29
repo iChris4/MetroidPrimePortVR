@@ -1192,14 +1192,17 @@
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
   (`MODS.md`); the Metroid Prime section's "Play as a pirate"
-  (`prime_pirate`, 0 for Samus; `MODS.md`) and "The character's own arms in first person"
+  (`prime_pirate`, 0 for Samus; `MODS.md`), with one of its own for each suit
+  (`prime_pirate_power`, `prime_pirate_varia`, `prime_pirate_gravity`, `prime_pirate_phazon`; -1 for the same, and
+  `echoes_dark_samus_power`, `echoes_dark_samus_varia`, `echoes_dark_samus_gravity`, `echoes_dark_samus_phazon` for
+  Echoes') and "The character's own arms in first person"
   (`character_arms`, on by default, for the characters of all three games); the Metroid Dread section's "Dread arm cannon in first person"
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
   `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
   first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
   cannon from the next beam selected, `MODS.md`); "Shots and doors in the cannon's colours"
   (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); its "Play as"
-  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 6 Echoes' Space Pirates, 7 one for each suit; from the next mod reload, `MODS.md`), and the Prime 3 import's
+  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 6 Echoes' Space Pirates, 100 one for each suit; from the next mod reload, `MODS.md`), and the Prime 3 import's
   Character (`prime3_character`, 0 for Samus, likewise) with one of its own for each suit
   (`prime3_character_power`, `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`; -1 for the same)
   and its "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default); the Remastered import's "What to import" (`remastered_skip`: the

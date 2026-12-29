@@ -333,9 +333,10 @@ otherwise.
 Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
 the disc being played, as the mod `prime-pirates`. **Play as a pirate** (`prime_pirate`, 0 for Samus)
 puts one in place of every suit's body from the next mod reload, over the other games' characters: 1
-the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers, 6 the Shadow Pirate, 7 one for each suit: the
-common one, Power, Wave and Plasma from the Power Suit to the Phazon. Each has a skeleton of its own and
-fires from the weapon it carries.
+the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers, 6 the Shadow Pirate, 7 the Flying Pirate, 8 the
+Aqua Pirate, 100 one for each suit: the common one, Power, Wave and Plasma from the Power Suit to the Phazon. Each has a skeleton of its own and
+fires from the weapon it carries. Each suit can have its own (`prime_pirate_power` and the like; Echoes' bodies,
+`echoes_dark_samus_power` and the like).
 
 **The character's own arms in first person** (`character_arms`, on by default) goes for the characters of
 Prime, Echoes and Corruption alike: the left arm is cut from the body and laid on Prime's arm skeleton,
@@ -433,14 +434,14 @@ Power Suit stays Prime's.
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
 - "Play as" (`echoes_dark_samus`, 0 Samus, 1 Dark Samus, 2 her last form, the see-through one
-  of the final battle; console `darksamus 0-7`) puts Echoes'
+  of the final battle; console `darksamus 0-6|100`) puts Echoes'
   Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
   her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
   reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
   first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
   have no ball, and from before 9 no last form; import again.
   From 3 on it is one of Echoes' Space Pirates, on a skeleton of its own: 3 the common one, 4 the Dark
-  Pirate, 5 the Pirate Commando, 6 the dark one (from version 12 on); 7 is one for each suit, in that
+  Pirate, 5 the Pirate Commando, 6 the dark one (from version 12 on); 100 is one for each suit, in that
   order from Power to Phazon.
 
 ## Texture packs

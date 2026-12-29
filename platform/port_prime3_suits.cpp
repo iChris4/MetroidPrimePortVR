@@ -1502,13 +1502,14 @@ struct Pirate {
 constexpr Pirate kPrimePirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
     {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A}, {0x5D2E422C, 0x3601EDFA},
+    {0x0AF13E64, 0x61DE91B2, 0x75296FF8}, {0x392A6CF7, 0x5205C321, 0x75296FF8},
 };
-static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kBySuit));
+static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kFormCount));
 constexpr Pirate kEchoesPirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xE7DAD275, 0x8CF57DA3}, {0xAC8BD901, 0xC7A476D7},
     {0x09F6C961, 0x62D966B7, 0xC43C667A},
 };
-static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kBySuit));
+static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kFormCount));
 // The game draws the Power Trooper's lights in this colour (CSpacePirate's x8cc_trooperColor, a TEV
 // register); as Samus' body it has no such register, so their textures take it.
 constexpr uint32_t kPowerLights[] = {0x2B688D6D, 0xEE6241CB, 0xC27C648E};
@@ -1684,7 +1685,8 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       PortDread::PrimeSkeleton skeleton;
       good = PortDread::ParseCinf(bones.data(), bones.size(), skeleton, &why);
       for (const auto& joint : skeleton.joints) {
-        joints.push_back({joint.id, joint.parent, joint.name});
+        // The Flying Pirates have a gun on each arm: the right one's muzzle is the hand's.
+        joints.push_back({joint.id, joint.parent, joint.name == "R_gun_LCTR" ? "GUN_LCTR" : joint.name});
         heads.push_back({joint.head[0], joint.head[1], joint.head[2]});
       }
     }
