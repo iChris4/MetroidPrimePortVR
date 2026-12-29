@@ -117,6 +117,23 @@ void Turn(uint32_t reference, uint32_t picked, float rows[3][3]) {
   }
 }
 
+// The same, as bright: a turn to a pale colour from a deep one (Plasma's red) keeps its grey, a
+// third of its brightness, so the rows are scaled until the reference reaches the picked colour.
+void TurnBright(uint32_t reference, uint32_t picked, float rows[3][3]) {
+  Turn(reference, picked, rows);
+  const Rgb from = Unpack(reference);
+  double top = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    top = std::max(top, rows[i][0] * from.r + rows[i][1] * from.g + rows[i][2] * from.b);
+  }
+  const double gain = top > 0.0 ? std::max(ToPolar(Unpack(picked)).value / top, 1.0) : 1.0;
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      rows[i][j] = float(rows[i][j] * gain);
+    }
+  }
+}
+
 struct Look {
   uint32_t shot, door; // 0 = the game's
 };
@@ -124,7 +141,7 @@ struct Look {
 // Ice is its Dark Beam, Wave its Annihilator, Plasma its Light Beam; Corruption's blue, green and red
 // looks go to Ice, Wave and Plasma. A door as blue as the ones any beam opens would pass for one.
 constexpr Look kLooks[2][kBeamCount] = {
-    {{0, 0}, {0xC212FF, 0xA62BFF}, {0x57BFFF, 0xB4E4F0}, {0xFFE680, 0xFFF0B0}, {0, 0}},
+    {{0, 0}, {0xC212FF, 0xA62BFF}, {0xEAF5E0, 0xC4CCC0}, {0xFFDC60, 0xFFDC60}, {0, 0}},
     {{0, 0}, {0x2B99FF, 0}, {0x62FF2C, 0x62FF2C}, {0xFF551D, 0xFF551D}, {0xC8FF20, 0}},
 };
 
@@ -154,7 +171,7 @@ bool DoorMatrix(int beam, float rows[3][3]) {
     return false;
   }
   if (door->reference != 0xFFFFFF) {
-    Turn(door->reference, *colour, rows);
+    TurnBright(door->reference, *colour, rows);
     return true;
   }
   // The Ice doors are grey, with no hue to turn: their brightness takes the colour.
@@ -211,7 +228,7 @@ bool Matrix(int beam, float rows[3][3]) {
   }
   if (beam >= 0 && beam < kBeamCount && !sPicks[beam] && !PortDebug::OriginalExperience()) {
     if (const uint32_t shot = CannonLook(beam, &Look::shot); shot != 0) {
-      Turn(kBeams[beam].reference, shot, rows);
+      TurnBright(kBeams[beam].reference, shot, rows);
       return true;
     }
   }

@@ -406,7 +406,7 @@ void DrawBuiltinMods() {
       PortBeamColours::SetCannonColours(beamColours);
       MarkDirty();
     }
-    ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's pale blue and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
+    ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's grey and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
     bool dark = PortEchoesSuits::PlayAsDarkSamus();
     if (ImGui::Checkbox("Play as Dark Samus", &dark)) {
       PortEchoesSuits::SetPlayAsDarkSamus(dark);
