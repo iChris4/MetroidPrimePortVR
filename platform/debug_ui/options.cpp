@@ -1283,14 +1283,23 @@ bool TrilogyHud() {
   return sInput.trilogyHud && !sOriginalExperience;
 }
 
-void SetTrilogyHud(bool enabled) { StoreSetting(sInput.trilogyHud, enabled); }
+void SetTrilogyHud(bool enabled) {
+  StoreSetting(sInput.trilogyHud, enabled);
+  if (enabled) {
+    StoreSetting(sInput.trilogyHudParts, 0x3f);
+  }
+}
 
 bool TrilogyHudPart(int part) { return TrilogyHud() && (sInput.trilogyHudParts >> part & 1) != 0; }
 
 void SetTrilogyHudPart(int part, bool trilogy) {
   EnsureInitialized();
-  StoreSetting(sInput.trilogyHudParts,
-               trilogy ? sInput.trilogyHudParts | 1 << part : sInput.trilogyHudParts & ~(1 << part));
+  const int now = sInput.trilogyHud ? sInput.trilogyHudParts : 0;
+  const int parts = trilogy ? now | 1 << part : now & ~(1 << part);
+  StoreSetting(sInput.trilogyHud, parts != 0);
+  if (parts != 0) {
+    StoreSetting(sInput.trilogyHudParts, parts);
+  }
 }
 
 int TurboBinding(int slot) {
