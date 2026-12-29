@@ -95,26 +95,52 @@ void DrawList(const PortRetroAch::Client& client) {
   ImGui::Spacing();
   ImGui::ProgressBar(static_cast< float >(status.unlocked) / static_cast< float >(status.total), ImVec2(-1.f, 0.f),
                      progress.c_str());
-  static const char* const kNames[PortRetroAch::kGroup_Count] = {"Bosses and story", "Challenges", "Upgrades",
+  int order = sAchievementOrder;
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
+  if (ImGui::Combo("List by", &order, "Kind\0Locked and unlocked\0")) {
+    SetAchievementOrder(order);
+  }
+  int show = sAchievementShow;
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
+  if (ImGui::Combo("Show achievements", &show, "All\0Locked\0Unlocked\0")) {
+    SetAchievementShow(show);
+  }
+
+  const bool byState = sAchievementOrder == kAchievementOrder_State;
+  static const char* const kKinds[PortRetroAch::kGroup_Count] = {"Bosses and story", "Challenges", "Upgrades",
                                                                  "Exploration",      "Hard mode",  "Other"};
-  for (int group = 0; group < PortRetroAch::kGroup_Count; ++group) {
+  static const char* const kStates[] = {"Locked", "Unlocked"};
+  const auto groupOf = [byState](const PortRetroAch::Row& row) {
+    return byState ? (row.unlocked ? 1 : 0) : static_cast< int >(PortRetroAch::GroupOf(row));
+  };
+  const auto shown = [](const PortRetroAch::Row& row) {
+    return sAchievementShow == kAchievementShow_All || row.unlocked == (sAchievementShow == kAchievementShow_Unlocked);
+  };
+  for (int group = 0; group < (byState ? 2 : static_cast< int >(PortRetroAch::kGroup_Count)); ++group) {
     int unlocked = 0;
     int total = 0;
+    int rows = 0;
     for (const PortRetroAch::Row& row : client.List()) {
-      if (PortRetroAch::GroupOf(row) == group) {
+      if (groupOf(row) == group) {
         ++total;
         unlocked += row.unlocked ? 1 : 0;
+        rows += shown(row) ? 1 : 0;
       }
     }
-    if (total == 0) {
+    if (rows == 0) {
       continue;
     }
-    const std::string title =
-        std::string(kNames[group]) + "  " + std::to_string(unlocked) + " / " + std::to_string(total);
-    ImGui::SeparatorText(title.c_str());
+    // The count is left out of the id, so a header stays as it was left.
+    const std::string name = byState ? kStates[group] : kKinds[group];
+    const std::string title = name + "  " +
+                              (byState ? std::to_string(total) : std::to_string(unlocked) + " / " + std::to_string(total)) +
+                              "###achievements-" + name;
+    if (!ImGui::CollapsingHeader(title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+      continue;
+    }
     for (const bool done : {false, true}) { // the ones still to earn first
       for (const PortRetroAch::Row& row : client.List()) {
-        if (row.unlocked == done && PortRetroAch::GroupOf(row) == group) {
+        if (row.unlocked == done && groupOf(row) == group && shown(row)) {
           DrawRow(row);
         }
       }

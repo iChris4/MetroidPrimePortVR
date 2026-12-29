@@ -719,6 +719,11 @@ enum EAchievementReminder {
   kAchievementReminder_Count
 };
 void SetAchievementReminder(int mode);
+// The F1 list: by kind or by locked and unlocked, and which of the two it shows.
+enum EAchievementOrder { kAchievementOrder_Kind, kAchievementOrder_State, kAchievementOrder_Count };
+enum EAchievementShow { kAchievementShow_All, kAchievementShow_Locked, kAchievementShow_Unlocked, kAchievementShow_Count };
+void SetAchievementOrder(int order);
+void SetAchievementShow(int show);
 bool AchievementReminders();
 bool LiveSplit();
 void SetLiveSplit(bool enabled);

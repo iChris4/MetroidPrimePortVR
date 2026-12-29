@@ -983,7 +983,9 @@
   2 bottom right, 3 top left, 4 top center or 5 top right, and `achievement_size` makes it 0 small,
   1 medium (the default) or 2 large. `achievement_reminder` is for the ones that can be lost and the
   counted ones: 0 off, 1 a notice as a challenge starts or the count moves, 2 (the default) also a
-  smaller card that stays while the challenge lasts.
+  smaller card that stays while the challenge lasts. The list is by kind (`achievement_order` 0, the
+  default) or by locked and unlocked (1), and shows all, the locked or the unlocked
+  (`achievement_show` 0, 1 or 2).
 - Update check (F1 > System > Updates; on by default, `update_check`,
   `MP_UPDATE_CHECK=0` turns it off for a run). At every launch it asks
   `api.github.com/repos/Odrannnn/MetroidPrimePort/releases/latest` (an HTTPS

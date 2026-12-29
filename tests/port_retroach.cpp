@@ -63,6 +63,7 @@ struct Server {
   bool down = false;
   std::string hash;
   std::string unlocked;
+  std::string owned;
 
   static bool Has(const std::string& body, const std::string& arg) {
     return ("&" + body + "&").find("&" + arg + "&") != std::string::npos;
@@ -88,6 +89,10 @@ struct Server {
       R"({"ID":1,"MemAddr":"0xH000010=1_d0xH000010=0","Title":"First","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"1","BadgeURL":"https://media.retroachievements.org/Badge/1.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0},)"
       R"({"ID":2,"MemAddr":"0xH000012=1_T:0xH000011=1_T:d0xH000011=0","Title":"Second","Description":"D","Points":5,"Author":"A","Modified":1,"Created":1,"BadgeName":"2","BadgeURL":"https://media.retroachievements.org/Badge/2.png","BadgeLockedURL":"u","Flags":3,"Type":null,"Rarity":1.0,"RarityHardcore":1.0})"
                    R"(],"Leaderboards":[]}]})"};
+    }
+    if (Has(body, "r=unlocks")) {
+      return {200, Has(body, "h=0") ? R"({"Success":true,"UserUnlocks":[)" + owned + R"(],"GameID":3154,"HardcoreMode":false})"
+                                    : R"({"Success":true,"UserUnlocks":[],"GameID":3154,"HardcoreMode":true})"};
     }
     if (Has(body, "r=startsession")) {
       return {200, R"({"Success":true,"HardcoreUnlocks":[],"Unlocks":[)" + unlocked + R"(],"ServerNow":1700000001})"};
@@ -176,6 +181,7 @@ int main() {
   {
     // The kept login; what the account has isn't earned again, unless in encore mode.
     server.unlocked = R"({"ID":1,"When":1700000000})";
+    server.owned = "1";
     memory[0x10] = 0;
     Client client(host);
     frames(client, 5);
@@ -191,9 +197,14 @@ int main() {
     frames(client, 3);
     REQUIRE(client.TakeEvent(event) && event.title == "First");
 
-    // Spectator mode sends nothing.
+    // Spectator mode sends nothing, and still knows what the account has.
+    memory[0x10] = 0;
     client.SetModes(false, true);
     frames(client, 5);
+    REQUIRE(client.GetStatus().game && client.GetStatus().unlocked == 1);
+    memory[0x10] = 1;
+    frames(client, 3);
+    REQUIRE(!client.TakeEvent(event));
     const int awards = server.Awards();
     memory[0x12] = 1;
     frames(client, 3);
@@ -248,7 +259,7 @@ int main() {
 
   // Never hardcore, never a secret in a URL, always the real server over https.
   for (const Request& r : server.seen) {
-    REQUIRE(r.body.find("h=1") == std::string::npos);
+    REQUIRE(r.body.find("h=1") == std::string::npos || Server::Has(r.body, "r=unlocks")); // that only reads
     REQUIRE(r.url.compare(0, 31, "https://retroachievements.org/d") == 0);
     REQUIRE(r.url.find("TOKEN") == std::string::npos && r.url.find("right") == std::string::npos);
   }

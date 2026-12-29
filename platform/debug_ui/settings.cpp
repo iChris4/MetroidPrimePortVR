@@ -514,6 +514,20 @@ const SettingKey kSettingKeys[] = {
                                : PortDebug::kAchievementPlace_BottomLeft;
      },
      [](std::ostream& out) { out << sAchievementPlace; }, false, "4", "2"},
+    {"achievement_order",
+     [](const std::string& value) {
+       sAchievementOrder = std::atoi(value.c_str()) == PortDebug::kAchievementOrder_State
+                               ? PortDebug::kAchievementOrder_State
+                               : PortDebug::kAchievementOrder_Kind;
+     },
+     [](std::ostream& out) { out << sAchievementOrder; }, false, "1", "0"},
+    {"achievement_show",
+     [](const std::string& value) {
+       const int show = std::atoi(value.c_str());
+       sAchievementShow =
+           show >= 0 && show < PortDebug::kAchievementShow_Count ? show : PortDebug::kAchievementShow_All;
+     },
+     [](std::ostream& out) { out << sAchievementShow; }, false, "1", "2"},
     {"achievement_reminder",
      [](const std::string& value) {
        const int mode = std::atoi(value.c_str());

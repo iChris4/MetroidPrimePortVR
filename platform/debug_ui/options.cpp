@@ -1352,6 +1352,13 @@ void SetAchievementPlace(int place) {
   StoreSetting(sAchievementPlace, place >= 0 && place < kAchievementPlace_Count ? place : kAchievementPlace_BottomLeft);
 }
 
+void SetAchievementOrder(int order) {
+  StoreSetting(sAchievementOrder, order >= 0 && order < kAchievementOrder_Count ? order : kAchievementOrder_Kind);
+}
+void SetAchievementShow(int show) {
+  StoreSetting(sAchievementShow, show >= 0 && show < kAchievementShow_Count ? show : kAchievementShow_All);
+}
+
 void SetAchievementReminder(int mode) {
   StoreSetting(sAchievementReminder,
                mode >= 0 && mode < kAchievementReminder_Count ? mode : kAchievementReminder_Stay);

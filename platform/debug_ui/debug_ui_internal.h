@@ -238,6 +238,8 @@ extern bool sAchievementSpectator;
 extern int sAchievementPlace;
 extern int sAchievementSize;
 extern int sAchievementReminder;
+extern int sAchievementOrder;
+extern int sAchievementShow;
 extern bool sLiveSplit;
 extern std::string sLiveSplitAddress;
 extern bool sLiveSplitSplitUpgrades;

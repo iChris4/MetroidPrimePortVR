@@ -7,6 +7,7 @@
 #include "port_ws.h"
 
 #include "rc_api_request.h"
+#include "rc_api_user.h"
 #include "rc_client.h"
 #include "rc_error.h"
 
@@ -182,6 +183,7 @@ struct Client::Impl {
   std::map< std::string, std::string > badgeUrls;
   std::map< std::string, std::string > badgeFiles;
   std::set< std::string > badgesAsked;
+  std::set< uint32_t > owned; // what the account has, as it says itself
 
   std::filesystem::path LoginFile() const { return PortUtf8::FromUtf8(host.folder + "retroachievements.txt"); }
 
@@ -265,6 +267,46 @@ struct Client::Impl {
 
   static void RC_CCONV Handle(const rc_client_event_t* event, rc_client_t* client);
 
+  // What the account has. rc_client doesn't ask in spectator mode, which has no session.
+  void AskUnlocks(uint32_t game) {
+    owned.clear();
+    for (const uint32_t mode : {0u, 1u}) { // the server keeps the two apart; this only reads
+      rc_api_fetch_user_unlocks_request_t params = {};
+      params.username = user.c_str();
+      params.api_token = token.c_str();
+      params.game_id = game;
+      params.hardcore = mode;
+      rc_api_request_t api = {};
+      if (rc_api_init_fetch_user_unlocks_request_hosted(&api, &params, nullptr) == RC_OK) {
+        auto request = std::make_shared< Request >();
+        request->url = api.url != nullptr ? api.url : "";
+        request->body = api.post_data != nullptr ? api.post_data : "";
+        request->contentType = api.content_type != nullptr ? api.content_type : "";
+        const uint32_t asked = login;
+        Add([this, request, asked]() -> Work {
+          auto reply = std::make_shared< Reply >(host.post(*request));
+          Wipe(request->body);
+          return [this, reply, asked] {
+            rc_api_server_response_t server = {};
+            server.body = reply->body.c_str();
+            server.body_length = reply->body.size();
+            server.http_status_code = reply->status;
+            rc_api_fetch_user_unlocks_response_t response = {};
+            if (reply->status == 200 &&
+                rc_api_process_fetch_user_unlocks_server_response(&response, &server) == RC_OK && asked == login) {
+              for (uint32_t i = 0; i < response.num_achievement_ids; ++i) {
+                owned.insert(response.achievement_ids[i]);
+              }
+              refresh = true;
+            }
+            rc_api_destroy_fetch_user_unlocks_response(&response);
+          };
+        });
+      }
+      rc_api_destroy_request(&api);
+    }
+  }
+
   Event Make(EEvent kind, const Row& row) const {
     Event event;
     event.kind = kind;
@@ -339,13 +381,19 @@ void RC_CCONV Client::Impl::Handle(const rc_client_event_t* event, rc_client_t* 
     const Row row = MakeRow(*event->achievement);
     PortLog::Write("[retroachievements] unlocked %u\n", row.id);
     self.unlocked.insert(row.id);
-    self.events.push_back(self.Make(kEvent_Unlocked, row));
+    // In spectator mode rc_client doesn't know which ones the account has.
+    if (self.encore || self.owned.count(row.id) == 0 || rc_client_get_spectator_mode_enabled(client) == 0) {
+      self.events.push_back(self.Make(kEvent_Unlocked, row));
+    }
     self.refresh = true;
     break;
   }
   case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
   case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE: {
     const Row row = MakeRow(*event->achievement);
+    if (!self.encore && self.owned.count(row.id) != 0) {
+      break;
+    }
     Event now = self.Make(kEvent_Progress, row);
     now.progress = row.progress;
     now.done = event->achievement->measured_percent / 100.f;
@@ -358,6 +406,9 @@ void RC_CCONV Client::Impl::Handle(const rc_client_event_t* event, rc_client_t* 
   }
   case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW: {
     const Row row = MakeRow(*event->achievement);
+    if (!self.encore && self.owned.count(row.id) != 0) {
+      break;
+    }
     owner.mChallenges.push_back(row);
     // One that comes and goes is told once a minute.
     const Clock::time_point now = Clock::now();
@@ -370,8 +421,9 @@ void RC_CCONV Client::Impl::Handle(const rc_client_event_t* event, rc_client_t* 
   }
   case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE: {
     const uint32_t id = event->achievement->id;
-    std::erase_if(owner.mChallenges, [id](const Row& row) { return row.id == id; });
-    self.hidden.push_back(MakeRow(*event->achievement)); // earned or lost: known after the frame
+    if (std::erase_if(owner.mChallenges, [id](const Row& row) { return row.id == id; }) != 0) {
+      self.hidden.push_back(MakeRow(*event->achievement)); // earned or lost: known after the frame
+    }
     break;
   }
   case RC_CLIENT_EVENT_SERVER_ERROR:
@@ -433,6 +485,7 @@ void Client::Forget() {
   self.nextTry = {};
   self.delay = 15;
   self.events.clear();
+  self.owned.clear();
   mRows.clear();
   mChallenges.clear();
   mStatus = Status();
@@ -553,6 +606,9 @@ void Client::LoadGame() {
               client.mStatus.message.clear();
               self.delay = 15;
               self.evaluating = false;
+              if (game != nullptr) {
+                self.AskUnlocks(game->id);
+              }
               client.Refresh();
               PortLog::Write("[retroachievements] disc %s is game %u, casual mode, %d achievements%s%s\n",
                              self.discHash.c_str(), game != nullptr ? game->id : 0, client.mStatus.total,
@@ -598,7 +654,8 @@ void Client::Refresh() {
       if (a.id >= kNotice) {
         continue;
       }
-      const Row row = MakeRow(a);
+      Row row = MakeRow(a);
+      row.unlocked = row.unlocked || self.owned.count(row.id) != 0;
       ++mStatus.total;
       mStatus.unlocked += row.unlocked ? 1 : 0;
       mStatus.points += row.unlocked ? static_cast< int >(row.points) : 0;
