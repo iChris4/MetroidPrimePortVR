@@ -442,7 +442,8 @@ void DrawBuiltinMods() {
       ImGui::EndCombo();
     }
     ItemHelp("Who takes the place of every suit's body, in third person, cutscenes and the pause screen. The "
-             "first-person arms and the Morph Ball stay the suit's.");
+             "first-person arms and the Morph Ball stay the suit's, but Dark Samus rolls as her Morph Ball in Metroid Prime "
+             "2: Echoes once the Echoes suits are imported.");
     const auto prime3 = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
       return m.name == PortPrime3Suits::kModName;
     });

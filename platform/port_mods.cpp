@@ -1056,6 +1056,54 @@ void Initialize() {
         ++served;
       }
     }
+    // Corruption has no ball for its Dark Samus: hers from the Echoes import, when that was made, on
+    // or off (PortEchoesSuits::kDarkBall).
+    if (served != 0 && sCharacter == 1) {
+      const fs::path echoes = FromUtf8(Folder()) / PortEchoesSuits::kModName;
+      const auto take = [&](uint32_t type, uint32_t from, uint32_t to) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "%08X.", from);
+        const fs::path file = echoes / (name + FourCCString(type));
+        std::error_code failed;
+        const uint64_t size = fs::file_size(file, failed);
+        if (failed) {
+          return false;
+        }
+        loose[{type, to}] = LooseResource{type, to, ToUtf8(file), size, PortEchoesSuits::kModName};
+        return true;
+      };
+      constexpr uint32_t kANCS = 0x414E4353, kCMDL = 0x434D444C, kCSKR = 0x43534B52, kTXTR = 0x54585452;
+      size_t balls = 0;
+      for (const auto& t : PortDreadSamus::kBallTargets) {
+        const uint32_t model = PortEchoesSuits::DarkBallId(t.cmdl), low = PortEchoesSuits::DarkBallId(t.low);
+        std::ifstream in(echoes / (([&] {
+                           char name[16];
+                           std::snprintf(name, sizeof(name), "%08X.CMDL", model);
+                           return std::string(name);
+                         })()),
+                         std::ios::binary);
+        const std::string cmdl = in ? port::ReadAllText(in) : std::string();
+        // Its textures: the first section starts with their count and ids.
+        const auto word = [&cmdl](size_t at) {
+          return at + 4 <= cmdl.size() ? port::ReadBE32(reinterpret_cast<const uint8_t*>(cmdl.data()) + at) : 0u;
+        };
+        const size_t set = (44 + size_t(word(36)) * 4 + 31) & ~size_t(31);
+        const uint32_t textures = word(set);
+        if (cmdl.empty() || textures == 0 || textures > 64 ||
+            !take(kCMDL, model, model) || !take(kCSKR, PortEchoesSuits::DarkBallSkinId(t.cmdl),
+                                                PortEchoesSuits::DarkBallSkinId(t.cmdl)) ||
+            !take(kANCS, PortEchoesSuits::DarkBallId(t.ancs), PortModelVariant::Id(t.ancs, t.suit)) ||
+            !take(kCMDL, low, PortModelVariant::Id(t.low, t.suit))) {
+          break;
+        }
+        for (uint32_t i = 0; i < textures; ++i) {
+          take(kTXTR, word(set + 4 + size_t(i) * 4), word(set + 4 + size_t(i) * 4));
+        }
+        ++balls;
+      }
+      PortLog::Write("mods: Dark Samus's Morph Ball %s\n",
+                     balls != 0 ? "is the Echoes import's" : "needs the Echoes suits imported");
+    }
     if (served != 0) {
       sCharacterServed = sCharacter;
       PortLog::Write("mods: %s serves %s as %zu Samus body model(s)\n", PortPrime3Suits::kModName,
