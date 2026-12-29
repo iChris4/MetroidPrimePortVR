@@ -920,8 +920,8 @@ bool Mirror(PrimeCmdl& model, std::vector<uint8_t>& cskr, const std::map<uint32_
       }
       size += kind != 0 ? 2 : 0;
     }
-    // The other side of each triangle shows: every list the other way round. A strip with an odd number
-    // of vertices turns only with one more, its first again.
+    // The other side of each triangle shows: every list the other way round. A strip with an even
+    // number of vertices turns only with one more, its first again.
     size_t p = surface.size() - length;
     Bytes list;
     while (p + 3 <= surface.size() && surface[p] != 0) {
@@ -934,10 +934,10 @@ bool Mirror(PrimeCmdl& model, std::vector<uint8_t>& cskr, const std::map<uint32_
         list.insert(list.end(), surface.begin() + std::ptrdiff_t(first + size_t(i) * size),
                     surface.begin() + std::ptrdiff_t(first + size_t(i + 1) * size));
       };
-      const bool odd = op == 0x98 && count % 2 != 0;
+      const bool again = op == 0x98 && count != 0 && count % 2 == 0;
       list.push_back(surface[p]);
-      Put16(list, count + (odd ? 1 : 0));
-      if (odd) {
+      Put16(list, count + (again ? 1 : 0));
+      if (again) {
         corner(count - 1);
       }
       if (op == 0xA0 && count != 0) {
