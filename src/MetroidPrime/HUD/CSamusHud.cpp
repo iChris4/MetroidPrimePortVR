@@ -137,7 +137,7 @@ static bool PortVisorWantsTrilogy(EHudState state) {
 // one kind or the other. A visor's frame is loaded each time it is put on, so it is asked for then.
 static const char* PortHudKind(const char* name) {
   sPortTrilogyReady = PortDisc::IsTrilogy(PortDisc::Current());
-  if (!sPortTrilogyReady && PortDebug::TrilogyHud()) {
+  if (!sPortTrilogyReady) {
     sPortTrilogyReady = true;
     for (const PortTrilogyHud::Root& root : PortTrilogyHud::kRoots) {
       sPortTrilogyReady = sPortTrilogyReady && PortImported(root.name);
