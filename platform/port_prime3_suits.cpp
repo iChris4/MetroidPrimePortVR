@@ -7,6 +7,7 @@
 #include "port_character_arms_mod.h"
 #include "port_dread_samus.h"
 #include "port_model_variant.h"
+#include "port_other_m_mod.h"
 #include "port_prime_pirates_mod.h"
 
 #include <algorithm>
@@ -1254,6 +1255,26 @@ bool GripPose(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& joi
 }
 } // namespace
 
+namespace {
+bool SplitCmdl(const Bytes& in, PortEchoesSuits::PrimeCmdl& out, std::string* error);
+bool OtherMPistol(const Io& io, PortEchoesSuits::PrimeCmdl& out, std::map<uint32_t, Bytes>& pictures) {
+  Bytes data;
+  std::string ignored;
+  if (!io.otherM || !io.otherM(Hex8(PortOtherM::PistolId()) + ".CMDL", data) || !SplitCmdl(data, out, &ignored) ||
+      out.materialSets.size() != 1) {
+    return false;
+  }
+  Reader set{out.materialSets[0].data(), out.materialSets[0].size()};
+  for (uint32_t i = 0; i < std::min(set.U32(0), 64u); ++i) {
+    const uint32_t id = set.U32(4 + size_t(i) * 4);
+    if (!io.otherM(Hex8(id) + ".TXTR", pictures[id]) || !io.write(Hex8(id) + ".TXTR", pictures[id])) {
+      return false;
+    }
+  }
+  return !set.bad;
+}
+} // namespace
+
 bool Import(const Io& io, Result& result, std::string& error) {
   std::map<uint64_t, uint32_t> textures;
   std::set<uint32_t> taken;
@@ -1383,7 +1404,21 @@ bool Import(const Io& io, Result& result, std::string& error) {
   PortCharacterArms::Io arms;
   arms.retail = io.retail;
   arms.write = io.write;
+  // Other M's pistol and its textures, by their ids there, which this mod has too.
+  std::map<uint32_t, Bytes> pistolPictures;
+  PortEchoesSuits::PrimeCmdl pistol;
+  const bool hasPistol = OtherMPistol(io, pistol, pistolPictures);
+  if (hasPistol) {
+    arms.pistol = [&pistol](PortEchoesSuits::PrimeCmdl& out) {
+      out = pistol;
+      return true;
+    };
+  }
   arms.picture = [&](uint32_t own, Bytes& out) {
+    if (const auto found = pistolPictures.find(own); found != pistolPictures.end()) {
+      out = found->second;
+      return true;
+    }
     for (const auto& [id, mine] : textures) {
       if (mine != own) {
         continue;

@@ -156,6 +156,7 @@ struct Material {
 struct Node {
   std::string name;
   int parent = -1;
+  bool billboard = false; // turned to the camera by the game
   Matrix world;
 };
 struct Corner {
@@ -279,8 +280,75 @@ bool ParseList(const Bytes& data, size_t offset, size_t size, float scale, const
   return true;
 }
 
-// `level`: a node to leave without its own turn.
-bool ParseSource(const Bytes& data, Source& out, std::string* error, const char* level = "") {
+// Where a node is in its parent, as an animation has it.
+struct Pose {
+  float scale[3], angle[3], at[3]; // turns of a whole
+  float yaw = 0.f;                 // and all below it then turned about the vertical through it, in radians
+};
+using Poses = std::vector<Pose>;
+
+// One animation of a file of them, a Poses for each of its frames (30 to a second).
+bool ParseAnimation(const Bytes& data, uint32_t which, size_t nodes, std::vector<Poses>& out, std::string* error) {
+  const size_t groups = L32(data, 0);
+  const uint32_t count = L16(data, 20);
+  const size_t group = which < count ? L32(data, groups + size_t(which) * 4) : 0;
+  if (group == 0 || group + 20 > data.size()) {
+    return Fail(error, "an animation is missing");
+  }
+  const uint32_t frames = L32(data, group);
+  const size_t tables[3] = {L32(data, group + 4), L32(data, group + 8), L32(data, group + 12)}, at = L32(data, group + 16);
+  if (frames == 0 || frames > 1000 || at + nodes * 48 > data.size()) {
+    return Fail(error, "animation not understood");
+  }
+  out.assign(frames, Poses(nodes));
+  for (size_t node = 0; node < nodes; ++node) {
+    for (size_t part = 0; part < 3; ++part) { // scale, turn, place
+      const size_t entry = at + node * 48 + part * 16;
+      for (size_t k = 0; k < 3; ++k) {
+        const uint32_t blend = data[entry + k], length = L16(data, entry + 4 + k * 2), first = L16(data, entry + 10 + k * 2);
+        const auto value = [&](uint32_t i) {
+          return part == 1 ? float(L16(data, tables[1] + size_t(first + i) * 2)) / 65536.f
+                           : Fixed(L32(data, tables[part] + size_t(first + i) * 4));
+        };
+        for (uint32_t frame = 0; frame < frames; ++frame) {
+          float now;
+          const uint32_t last = blend > 1 ? (frames - 1) >> (blend / 2) << (blend / 2) : 0;
+          if (length <= 1) {
+            now = value(0);
+          } else if (blend <= 1) {
+            now = value(frame);
+          } else if (frame >= last) {
+            now = value(length - frames + frame);
+          } else {
+            const float a = value(frame / blend), share = float(frame % blend) / float(blend);
+            float step = value(frame / blend + 1) - a;
+            step -= part == 1 ? std::round(step) : 0.f; // the shorter way round
+            now = a + step * share;
+          }
+          Pose& pose = out[frame][node];
+          (part == 0 ? pose.scale : part == 1 ? pose.angle : pose.at)[k] = now;
+        }
+      }
+    }
+  }
+  return true;
+}
+// Between two of them.
+Poses Between(const Poses& a, const Poses& b, float share) {
+  Poses out = a;
+  for (size_t i = 0; i < a.size(); ++i) {
+    for (size_t k = 0; k < 3; ++k) {
+      const float turn = b[i].angle[k] - a[i].angle[k];
+      out[i].scale[k] += (b[i].scale[k] - a[i].scale[k]) * share;
+      out[i].angle[k] += (turn - std::round(turn)) * share;
+      out[i].at[k] += (b[i].at[k] - a[i].at[k]) * share;
+    }
+  }
+  return out;
+}
+
+// `poses`: the nodes as they are there, not as stored.
+bool ParseSource(const Bytes& data, Source& out, std::string* error, const Poses* poses = nullptr) {
   constexpr size_t kMaterial = 132, kNode = 240, kList = 32;
   const float scale = Fixed(L32(data, 4)) * float(1u << std::min(L32(data, 0), 16u));
   const uint32_t materials = L16(data, 72), nodes = L16(data, 74), meshes = L16(data, 96), weights = L16(data, 28);
@@ -316,6 +384,8 @@ bool ParseSource(const Bytes& data, Source& out, std::string* error, const char*
     const char* const name = reinterpret_cast<const char*>(data.data()) + at;
     node.name.assign(name, strnlen(name, 64));
     node.parent = int16_t(uint16_t(L16(data, at + 64)));
+    node.billboard = data[at + 140] != 0;
+    const Pose* const pose = poses != nullptr && i < poses->size() ? &(*poses)[i] : nullptr;
     if (node.parent >= int(i)) {
       return Fail(error, "node before its parent");
     }
@@ -326,19 +396,28 @@ bool ParseSource(const Bytes& data, Source& out, std::string* error, const char*
     float angle[3], s[3], c[3];
     Matrix local;
     for (size_t k = 0; k < 3; ++k) {
-      angle[k] = node.name == level ? 0.f : float(L16(data, at + 92 + k * 2)) / 65536.f * 6.28318531f;
+      angle[k] = (pose != nullptr ? pose->angle[k] : float(L16(data, at + 92 + k * 2)) / 65536.f) * 6.28318531f;
       s[k] = std::sin(angle[k]);
       c[k] = std::cos(angle[k]);
-      local.at[k] = Fixed(L32(data, at + 100 + k * 4));
+      local.at[k] = pose != nullptr ? pose->at[k] : Fixed(L32(data, at + 100 + k * 4));
     }
     // About X, then Y, then Z.
     const float turn[9] = {c[1] * c[2], s[0] * s[1] * c[2] - c[0] * s[2], c[0] * s[1] * c[2] + s[0] * s[2],
                            c[1] * s[2], s[0] * s[1] * s[2] + c[0] * c[2], c[0] * s[1] * s[2] - s[0] * c[2],
                            -s[1],       s[0] * c[1],                      c[0] * c[1]};
     for (size_t k = 0; k < 9; ++k) {
-      local.turn[k] = turn[k] * Fixed(L32(data, at + 80 + k % 3 * 4));
+      local.turn[k] = turn[k] * (pose != nullptr ? pose->scale[k % 3] : Fixed(L32(data, at + 80 + k % 3 * 4)));
     }
     node.world = node.parent < 0 ? local : out.nodes[size_t(node.parent)].world * local;
+    if (pose != nullptr && pose->yaw != 0.f) {
+      Matrix about;
+      about.turn[0] = about.turn[8] = std::cos(pose->yaw);
+      about.turn[2] = std::sin(pose->yaw);
+      about.turn[6] = -about.turn[2];
+      Matrix turned = about * node.world;
+      std::copy_n(node.world.at, 3, turned.at);
+      node.world = turned;
+    }
     out.nodes.push_back(std::move(node));
   }
   std::vector<int> table;
@@ -352,6 +431,10 @@ bool ParseSource(const Bytes& data, Source& out, std::string* error, const char*
     if (mesh.material >= int(materials) || list + 8 > data.size() ||
         !ParseList(data, L32(data, list), L32(data, list + 4), scale, out.nodes, table, owner[i], mesh)) {
       return Fail(error, "display list not understood");
+    }
+    // The glows that are a picture the game turns to the camera would be seen for the squares they are.
+    if (owner[i] >= 0 && out.nodes[size_t(owner[i])].billboard) {
+      continue;
     }
     out.meshes.push_back(std::move(mesh));
   }
@@ -710,9 +793,12 @@ uint32_t TextureId(uint64_t id) { return uint32_t(id); }
 struct Hunter {
   const char* body;   // the archives and models start with it
   bool legs = true;   // as a person's; the others' bend back
-  const char* gun = ""; // the node its gun is stored tipped by, level in every pose of the game's
+  int moves = -1, walks = -1; // its alternate form's animations: always, and going somewhere
 };
-constexpr Hunter kHunters[] = {{"Kanden"}, {"Nox", false}, {"Samus"}, {"Spire"}, {"Sylux"}, {"Trace", false}, {"Weavel", true, "weavelGun"}};
+// Kanden's crawls in the game's code.
+constexpr Hunter kHunters[] = {{"Kanden"},      {"Nox", false, 0},      {"Samus"},         {"Spire"},
+                               {"Sylux", true, 0}, {"Trace", false, 0, 2}, {"Weavel", true, 0, 2}};
+constexpr int kGunIdle = 2; // of every gun's animations
 static_assert(std::size(kHunters) == size_t(kCount));
 
 bool ConvertHunter(const Io& io, int hunter, std::string* error) {
@@ -728,8 +814,8 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
   }
   const Pictures pictures(table, texels), gunPictures(gunTable, gunTexels);
   Textures textures(io, hunter);
-  const auto open = [&](const Bytes& from, const std::string& file, Source& out, const char* level = "") {
-    return FromArchive(from, file, data) ? ParseSource(data, out, error, level) : Fail(error, "there is no " + file);
+  const auto open = [&](const Bytes& from, const std::string& file, Source& out, const Poses* poses = nullptr) {
+    return FromArchive(from, file, data) ? ParseSource(data, out, error, poses) : Fail(error, "there is no " + file);
   };
 
   // The body, on each skeleton of Samus'.
@@ -811,7 +897,14 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
   // Its gun, the first person's own model, its lights in each beam's colour.
   {
     Model gun;
-    if (!open(local, name + "Gun_Model.bin", source, kHunters[hunter - 1].gun) || !ToModel(source, gunPictures, "gun", true, textures, gun, error)) {
+    // As it is held: stored, Samus' has its muzzle open.
+    std::vector<Poses> held;
+    Bytes moves;
+    if (!FromArchive(local, name + "Gun_Anim.bin", moves)) {
+      return Fail(error, "there is no " + name + "Gun_Anim.bin");
+    }
+    if (!open(local, name + "Gun_Model.bin", source) || !ParseAnimation(moves, kGunIdle, source.nodes.size(), held, error) ||
+        !open(local, name + "Gun_Model.bin", source, &held[0]) || !ToModel(source, gunPictures, "gun", true, textures, gun, error)) {
       return false;
     }
     float low[3], high[3], tip[3] = {};
@@ -865,17 +958,83 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
 
   // Its alternate form as each of Prime's balls, which are as large.
   {
+    const std::string file = name + "Alt_lod0_Model.bin";
     Model ball;
-    if (!open(archive, name + "Alt_lod0_Model.bin", source) || !ToModel(source, pictures, "body", false, textures, ball, error)) {
+    if (!open(archive, file, source)) {
       return false;
     }
-    float low[3], high[3];
+    std::vector<Poses> sets[2];
+    if (hunter == 1) {
+      // A wave along its joints, the head steady.
+      constexpr int kFrames = 48;
+      for (int frame = 0; frame < kFrames; ++frame) {
+        Poses poses(source.nodes.size());
+        for (size_t i = 0; i < poses.size(); ++i) {
+          const Matrix &world = source.nodes[i].world, above = i > 0 ? source.nodes[i - 1].world : Matrix();
+          for (size_t k = 0; k < 3; ++k) { // stored without turns
+            poses[i].scale[k] = 1.f;
+            poses[i].angle[k] = 0.f;
+            poses[i].at[k] = world.at[k] - above.at[k];
+          }
+          poses[i].yaw = (i == 0 ? 0.12f : 0.42f) * std::sin(6.28318531f * float(frame) / float(kFrames) - 1.2f * float(i));
+        }
+        sets[0].push_back(std::move(poses));
+      }
+    }
+    Bytes moves;
+    for (int set = 0; set < 2; ++set) {
+      const int which = set == 0 ? kHunters[hunter - 1].moves : kHunters[hunter - 1].walks;
+      std::vector<Poses> frames;
+      if (which < 0) {
+        continue;
+      }
+      if (!FromArchive(archive, name + "Alt_Anim.bin", moves) ||
+          !ParseAnimation(moves, uint32_t(which), source.nodes.size(), frames, error)) {
+        return Fail(error, "the alternate form's animation is not understood");
+      }
+      // Twice as many as there are. Noxus' is not a cycle: it opens its blades.
+      for (size_t i = 0; i < frames.size(); ++i) {
+        const Poses& next = Spins(hunter) ? frames[std::min(i + 1, frames.size() - 1)] : frames[(i + 1) % frames.size()];
+        sets[set].push_back(frames[i]);
+        sets[set].push_back(Between(frames[i], next, 0.5f));
+      }
+    }
+    if (!open(archive, file, source, sets[0].empty() ? nullptr : &sets[0][0]) ||
+        !ToModel(source, pictures, "body", false, textures, ball, error)) {
+      return false;
+    }
+    float low[3], high[3], down[3] = {};
     Bounds(ball.positions, low, high);
     if (!Rolls(hunter)) {
       // On the ground, the middle over the ball's.
       constexpr float kRadius = 0.51f;
-      for (size_t i = 0; i < ball.positions.size(); ++i) {
-        ball.positions[i] -= i % 3 == 2 ? low[2] + kRadius : (low[i % 3] + high[i % 3]) / 2.f;
+      for (size_t k = 0; k < 3; ++k) {
+        down[k] = k == 2 ? low[2] + kRadius : (low[k] + high[k]) / 2.f;
+      }
+    }
+    const auto lower = [&](Model& model) {
+      for (size_t i = 0; i < model.positions.size(); ++i) {
+        model.positions[i] -= down[i % 3];
+      }
+    };
+    lower(ball);
+    for (int set = 0; set < 2; ++set) {
+      for (size_t frame = 0; frame < sets[set].size(); ++frame) {
+        Model moment;
+        PortEchoesSuits::PrimeCmdl cmdl;
+        Bytes none;
+        if (!open(archive, file, source, &sets[set][frame]) || !ToModel(source, pictures, "body", false, textures, moment, error)) {
+          return false;
+        }
+        lower(moment);
+        moment.groups.clear();
+        const uint32_t id = FrameId(hunter, set, int(frame));
+        if (!PortPrime3Suits::Write(moment, TextureId, cmdl, none, error)) {
+          return false;
+        }
+        if (io.retailId(id) || !io.write(Hex8(id) + ".CMDL", PortEchoesSuits::WriteCmdl(cmdl))) {
+          return Fail(error, "could not write the alternate form");
+        }
       }
     }
     if (!WriteBalls(io, std::move(ball), hunter, error)) {

@@ -1,6 +1,9 @@
 #ifndef _CMORPHBALL
 #define _CMORPHBALL
 
+#ifdef TARGET_PC
+#include "port_alt_form.h"
+#endif
 #include "Kyoto/Audio/CSfxHandle.hpp"
 #include "Kyoto/CRandom16.hpp"
 #include "Kyoto/Math/CQuaternion.hpp"
@@ -328,6 +331,7 @@ private:
   // (kb topic/particle-variable-bindings). Handles are looked up once per generator; the water
   // factor (CMorphBallMP1 + 0x22a8) mixes the glow's dry and wet values and drives its light.
   const void* xPortSwooshVarGen[2];
+  mutable PortAltForm xPortAltForm; // a hunter's alternate form, as it moves
   u16 xPortSwooshVar[2];
   // Remastered builds one BallInnerGlow gen per colour index (CMorphBallMP1 ctor 0xcdf494:
   // Power, Varia, VariaWithSpiderBall, Gravity, Phazon at +0x2100) and updates/renders only the

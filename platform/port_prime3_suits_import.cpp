@@ -5,12 +5,16 @@
 
 #include "port_remastered_import_internal.h"
 
+#include "port_mods.h"
+#include "port_other_m_mod.h"
 #include "port_prime3_suits.h"
 #include "port_utf8_path.h"
 
 #include <aurora/dvd.h>
 
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 namespace PortRemastered {
 namespace ImportDetail {
@@ -199,6 +203,11 @@ void RunPrime3(std::string imagePath, fs::path mods) {
   io.retailId = [&retail](uint32_t id) { return retail.HasId(id); };
   io.write = [&staging](const std::string& name, const std::vector<uint8_t>& data) {
     return WriteFile(staging / FromUtf8(name), data);
+  };
+  io.otherM = [](const std::string& name, std::vector<uint8_t>& out) {
+    std::ifstream in(FromUtf8(PortMods::Folder()) / PortOtherM::kModName / name, std::ios::binary);
+    out.assign(std::istreambuf_iterator<char>(in), {});
+    return !out.empty();
   };
   io.log = [](const std::string& line) {
     PortLog::Write("%s\n", line.c_str());

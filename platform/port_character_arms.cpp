@@ -701,7 +701,36 @@ Bytes PistolPicture(uint64_t id) {
                             : Swatches({0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF});
 }
 
+// Where the muzzle of the pistol there is lies from the hand.
+void PistolMuzzle(const Io& io, float (&out)[3]) {
+  std::copy_n(kPistolMuzzle, 3, out);
+  PrimeCmdl model;
+  if (!io.pistol || !io.pistol(model)) {
+    return;
+  }
+  float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
+  out[1] = F32(model.header, 28);
+  for (size_t at = 0; at + 12 <= model.arrays[0].size(); at += 12) {
+    for (size_t k = 0; k < 2 && F32(model.arrays[0], at + 4) > out[1] - 0.012f; ++k) {
+      low[k] = std::min(low[k], F32(model.arrays[0], at + k * 8));
+      high[k] = std::max(high[k], F32(model.arrays[0], at + k * 8));
+    }
+  }
+  out[0] = (low[0] + high[0]) / 2.f;
+  out[2] = (low[1] + high[1]) / 2.f;
+}
 bool MakePistol(const Io& io, const float (&hand)[3], bool alongX, PrimeCmdl& out, std::string* error) {
+  if (io.pistol && io.pistol(out)) {
+    Move(out, std::min(out.arrays[0].size(), out.arrays[1].size()) / 12, [&](size_t, float* p, float* n) {
+      const float at[3] = {p[0] + hand[0], p[1] + hand[1], p[2] + hand[2]}, way[3] = {n[0], n[1], n[2]};
+      p[0] = alongX ? at[1] : at[0];
+      p[1] = alongX ? -at[0] : at[1];
+      p[2] = at[2];
+      n[0] = alongX ? way[1] : way[0];
+      n[1] = alongX ? -way[0] : way[1];
+    });
+    return true;
+  }
   Bytes none;
   return PortPrime3Suits::Write(PistolModel(hand, alongX), PistolTexture, out, none, error) &&
          ((io.write(Hex8(PistolTexture(kPistolPaint)) + ".TXTR", PistolPicture(kPistolPaint)) &&
@@ -754,14 +783,15 @@ bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, Gun kind, std::st
   };
   // Its muzzle: the locator, where the weapon is the body's, else the tip of the arm; the sidearm's.
   const float end = F32(model.header, 28);
-  float muzzle[3] = {}, held[3] = {};
+  float muzzle[3] = {}, held[3] = {}, reach[3];
+  PistolMuzzle(io, reach);
   if (locator >= 0) {
     lay(body.own.joints[size_t(locator)].head, from, muzzle);
   }
   if (pistol) {
     middle(end - kFist, held);
     for (int k = 0; k < 3; ++k) {
-      muzzle[k] = held[k] + kPistolMuzzle[k];
+      muzzle[k] = held[k] + reach[k];
     }
   } else if (muzzle[1] < 0.4f * end || muzzle[1] > 1.2f * end) {
     middle(end * 0.9f, muzzle);
@@ -809,7 +839,7 @@ bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, Gun kind, std::st
   // MergeCmdl counts the entries by the arrays' sizes.
   if (pistol) {
     for (int k = 0; k < 3; ++k) {
-      held[k] = to[k] - kPistolMuzzle[k] * scale;
+      held[k] = to[k] - reach[k] * scale;
     }
     PrimeCmdl sidearm;
     if (!MakePistol(io, held, false, sidearm, error) ||
@@ -1207,7 +1237,9 @@ bool AttachPistol(const Io& io, Body& body, std::string* error) {
   }
   // PistolModel's axes: the barrel along +Y.
   const float hand[3] = {-(low[1] + high[1]) / 2.f, (low[0] + high[0]) / 2.f, (low[2] + high[2]) / 2.f};
-  const float muzzle[3] = {hand[1] + kPistolMuzzle[1], -hand[0], hand[2] + kPistolMuzzle[2]};
+  float reach[3];
+  PistolMuzzle(io, reach);
+  const float muzzle[3] = {hand[1] + reach[1], -hand[0] - reach[0], hand[2] + reach[2]};
   return MakePistol(io, hand, true, model, error) && Attach(body, std::move(model), muzzle, error);
 }
 

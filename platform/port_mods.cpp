@@ -102,6 +102,7 @@ std::set<uint32_t> sEchoesGuns;
 int sGunGame = 0;
 // The beam ANCS whose Federation weapon it serves, and the bodies whose arm it is drawn on.
 std::set<uint32_t> sWeapons;
+std::map<std::pair<int, bool>, int> sBallGlows; // PortHunters::OwnBall, by CPlayerState::EPlayerSuit
 bool sDreadOn = true; // not only loaded for what is picked of it
 std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
 // The first-person gun of each suit (PortPrime3Suits::kSuitNames), when it is a character's: the one the
@@ -538,7 +539,14 @@ bool PortEchoesSuits::SeeThrough(uint32_t bodyCmdl) { return PortMods::sSeeThrou
 void PortHunters::SetSmooth(bool on) { PortMods::sHuntersSmooth = on; }
 bool PortHunters::Smooth() { return PortMods::sHuntersSmooth; }
 bool PortHunters::SmoothApplied() { return PortMods::sHuntersSmooth == PortMods::sHuntersSmoothLoaded; }
-int PortHunters::BallOf(int suit) { return suit >= 0 && suit < 4 ? PortMods::sHunterBalls[suit] : 0; }
+int PortHunters::BallOf(int suit, bool spider) {
+  return suit >= 0 && suit < 4 && !(spider && LeavesSpider(PortMods::sHunterBalls[suit])) ? PortMods::sHunterBalls[suit] : 0;
+}
+bool PortHunters::OwnBall(int suit, bool spider) { return PortMods::sBallGlows.count({suit, spider}) != 0; }
+int PortHunters::BallGlow(int suit, bool spider) {
+  const auto found = PortMods::sBallGlows.find({suit, spider});
+  return found != PortMods::sBallGlows.end() ? found->second : 0;
+}
 bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
 namespace {
 int sGunNow = 0; // PortEchoesSuits::GunGame, of the gun last asked for
@@ -801,6 +809,7 @@ void Initialize() {
   PortCharacters::Load();
   PortCharacters::ClearCloaked();
   sWeapons.clear();
+  sBallGlows.clear();
   sMuzzleBodies.clear();
   std::fill(std::begin(sSuitGun), std::end(sSuitGun), 0u);
   std::fill(std::begin(sHunterBalls), std::end(sHunterBalls), 0);
@@ -1261,6 +1270,10 @@ void Initialize() {
       if (hunter == 0) {
         continue;
       }
+      if (t.spider && PortHunters::LeavesSpider(hunter)) {
+        sHunterBalls[t.suit] = hunter;
+        continue; // Prime's, which has the Spider Ball's parts
+      }
       const auto ancs = loose.find({0x414E4353u, PortHunters::BallId(t.ancs, hunter)}); // 'ANCS'
       const auto low = loose.find({0x434D444Cu, PortHunters::BallId(t.low, hunter)});   // 'CMDL'
       if (ancs == loose.end() || low == loose.end() || ancs->second.mod != PortCharacters::kGames[game].mod) {
@@ -1442,6 +1455,40 @@ void Initialize() {
       }
     }
     PortSuitColours::SetServed(served);
+  }
+
+  // The balls that are another game's (PortHunters::OwnBall). Echoes' Varia and Light ones are the same with
+  // the Spider Ball: Prime's, which shows it, is used then.
+  for (const auto& t : PortDreadSamus::kBallTargets) {
+    const uint32_t ancs = PortModelVariant::Id(t.ancs, t.suit);
+    const auto found = loose.find({0x414E4353u, ancs}); // 'ANCS'
+    if (found == loose.end()) {
+      continue;
+    }
+    static constexpr int kBallSuits[] = {0, 2, 1, 3};
+    const std::string& mod = found->second.mod;
+    const int character = PortCharacters::Loaded(PortCharacters::kBody, kBallSuits[t.suit]);
+    const int hunter = PortHunters::BallOf(t.suit, t.spider);
+    const bool samus = PortCharacters::IsSamus(character), echoes = mod == PortEchoesSuits::kModName;
+    if (hunter == 0 && echoes && samus && t.spider && t.suit >= 2) {
+      for (const auto& key : {std::pair{0x414E4353u, ancs}, std::pair{0x434D444Cu, PortModelVariant::Id(t.cmdl, t.suit)},
+                              std::pair{0x434D444Cu, PortModelVariant::Id(t.low, t.suit)}}) {
+        loose.erase(key);
+        looseMod.erase(key);
+        sResourceProviders.erase(key);
+      }
+      continue;
+    }
+    // By CMorphBall::skBallHullGlowColors: 0 ochre, 1 sky blue, 3 blue, 4 red, 5 teal, 6 lime, 7 lavender.
+    static constexpr int kHunterGlows[] = {0, 0, 7, 0, 4, 5, 4, 0};
+    static constexpr int kEchoesGlows[] = {0, 4, 0, 1}, kPrime3Glows[] = {0, 1, 0, 3};
+    if (hunter != 0) {
+      sBallGlows[{t.suit, t.spider}] = hunter < 8 ? kHunterGlows[hunter] : 0;
+    } else if (echoes) {
+      sBallGlows[{t.suit, t.spider}] = samus ? kEchoesGlows[t.suit] : 3; // Dark Samus'
+    } else if (mod == PortPrime3Suits::kModName) {
+      sBallGlows[{t.suit, t.spider}] = kPrime3Glows[t.suit];
+    }
   }
 
   // The bodies the Dread Samus import serves, for the game to leave out Prime's cannon on them.

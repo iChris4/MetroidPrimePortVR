@@ -11,8 +11,11 @@ namespace PortOtherM {
 inline constexpr const char* kModName = "other-m";
 inline constexpr const char* kStampName = ".other-m-version";
 // Bump when the output changes.
-// 2: left hands where Prime's is.
-inline constexpr int kVersion = 2;
+// 2: left hands where Prime's is. 3: smaller sizes of every texture, the armour's shine and relief, the
+// pistol by itself.
+inline constexpr int kVersion = 3;
+// Zero Suit Samus' pistol as PortCharacterArms::Io::pistol takes it, for Corruption's too.
+constexpr uint32_t PistolId() { return PortModelVariant::Id(0x4F54484D, 0xFFFF); }
 
 // By number, from 1 (PortCharacters).
 inline constexpr const char* kNames[] = {"Samus, Power Suit (Other M)", "Samus, Varia Suit (Other M)",

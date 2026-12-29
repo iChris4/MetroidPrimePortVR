@@ -9,6 +9,7 @@
 #include "port_hunters.h"
 #include "port_other_m_mod.h"
 #include "port_prime3_suits.h"
+#include "port_remastered_image.h"
 #include "port_prime3_suits_mod.h"
 
 #include <algorithm>
@@ -90,6 +91,7 @@ struct Part {
   int positions = 0, normals = 0, uvs = -1;
   std::vector<std::array<Corner, 3>> triangles;
   std::string texture; // the first of its material, empty for none
+  std::string shine, relief; // and the others: laid by the normals over it, and its slopes
   bool bothSides = false;
 };
 struct Source {
@@ -313,6 +315,13 @@ bool ReadModel(const Bytes& data, const std::string& name, Source& out, std::str
         if (r.U32(m + 0x2C) != 0) {
           const size_t layer = m + r.U32(m + 0x30);
           part.texture = r.Text(layer + r.U32(layer));
+          const auto other = [&](uint32_t which) {
+            const size_t one = layer + size_t(which) * 0x34;
+            const std::string name = r.U32(m + 0x2C) > which ? r.Text(one + r.U32(one)) : std::string();
+            return name == part.texture ? std::string() : name;
+          };
+          part.shine = other(1);
+          part.relief = other(2);
         }
         part.bothSides = r.U32(m + 0x18) == 0;
         out.parts.push_back(std::move(part));
@@ -367,6 +376,143 @@ bool ReadTexture(const Bytes& data, const std::string& name, Bytes& out, bool& c
     }
   }
   return false;
+}
+
+// Each texel of the first level of a CMPR or RGB5A3 TXTR.
+bool ReadTexels(const Bytes& txtr, PortRemastered::Image& out) {
+  const Reader r{txtr};
+  const uint32_t format = r.U32(0);
+  out.width = int(r.U16(4));
+  out.height = int(r.U16(6));
+  if ((format != 10 && format != 8) || out.width < 4 || out.height < 4) {
+    return false;
+  }
+  out.rgba.assign(size_t(out.width) * size_t(out.height) * 4, 255);
+  const auto put = [&](int x, int y, const std::array<uint8_t, 4>& c) {
+    if (x < out.width && y < out.height) {
+      std::copy_n(c.data(), 4, &out.rgba[(size_t(y) * size_t(out.width) + size_t(x)) * 4]);
+    }
+  };
+  const auto wide = [](uint32_t v, uint32_t top) { return uint8_t((v & top) * 255 / top); };
+  size_t at = 12;
+  if (format == 8) {
+    for (int y = 0; y < out.height; y += 4) {
+      for (int x = 0; x < out.width; x += 4) {
+        for (int i = 0; i < 16; ++i, at += 2) {
+          const uint32_t v = r.U16(at);
+          put(x + i % 4, y + i / 4, (v & 0x8000) != 0 ? std::array<uint8_t, 4>{wide(v >> 10, 31), wide(v >> 5, 31), wide(v, 31), 255}
+                                                      : std::array<uint8_t, 4>{wide(v >> 8, 15), wide(v >> 4, 15), wide(v, 15), wide(v >> 12, 7)});
+        }
+      }
+    }
+    return true;
+  }
+  for (int y = 0; y < out.height; y += 8) {
+    for (int x = 0; x < out.width; x += 8) {
+      for (int block = 0; block < 4; ++block, at += 8) {
+        const uint32_t ends[2] = {r.U16(at), r.U16(at + 2)}, bits = r.U32(at + 4);
+        std::array<uint8_t, 4> colours[4];
+        for (int e = 0; e < 2; ++e) {
+          colours[e] = {wide(ends[e] >> 11, 31), wide(ends[e] >> 5, 63), wide(ends[e], 31), 255};
+        }
+        for (size_t k = 0; k < 4; ++k) {
+          const int a = colours[0][k], b = colours[1][k];
+          colours[2][k] = uint8_t(ends[0] > ends[1] ? (2 * a + b) / 3 : (a + b) / 2);
+          colours[3][k] = uint8_t(ends[0] > ends[1] ? (a + 2 * b) / 3 : k == 3 ? 0 : (a + b) / 2);
+        }
+        for (int i = 0; i < 16; ++i) {
+          put(x + block % 2 * 4 + i % 4, y + block / 2 * 4 + i / 4, colours[bits >> (30 - i * 2) & 3]);
+        }
+      }
+    }
+  }
+  return true;
+}
+// Half as wide and high, by what is not clear.
+PortRemastered::Image Half(const PortRemastered::Image& in) {
+  PortRemastered::Image out;
+  out.width = in.width / 2;
+  out.height = in.height / 2;
+  out.rgba.resize(size_t(out.width) * size_t(out.height) * 4);
+  for (int y = 0; y < out.height; ++y) {
+    for (int x = 0; x < out.width; ++x) {
+      int sum[3] = {}, plain[3] = {}, alpha = 0;
+      for (int i = 0; i < 4; ++i) {
+        const uint8_t* const p = &in.rgba[(size_t(y * 2 + i / 2) * size_t(in.width) + size_t(x * 2 + i % 2)) * 4];
+        for (int k = 0; k < 3; ++k) {
+          sum[k] += p[k] * p[3];
+          plain[k] += p[k];
+        }
+        alpha += p[3];
+      }
+      uint8_t* const to = &out.rgba[(size_t(y) * size_t(out.width) + size_t(x)) * 4];
+      for (int k = 0; k < 3; ++k) {
+        to[k] = uint8_t(alpha > 0 ? sum[k] / alpha : plain[k] / 4);
+      }
+      to[3] = uint8_t(alpha / 4);
+    }
+  }
+  return out;
+}
+Bytes WriteRgb5A3(PortRemastered::Image image) {
+  Bytes out;
+  const auto put16 = [&out](uint32_t v) {
+    out.push_back(uint8_t(v >> 8));
+    out.push_back(uint8_t(v));
+  };
+  uint32_t levels = 1;
+  for (int w = image.width, h = image.height; w > 8 && h > 8; w /= 2, h /= 2) {
+    ++levels;
+  }
+  put16(0), put16(8), put16(uint32_t(image.width)), put16(uint32_t(image.height)), put16(0), put16(levels);
+  for (uint32_t level = 0; level < levels; ++level) {
+    for (int y = 0; y < image.height; y += 4) {
+      for (int x = 0; x < image.width; x += 4) {
+        for (int i = 0; i < 16; ++i) {
+          const int px = std::min(x + i % 4, image.width - 1), py = std::min(y + i / 4, image.height - 1);
+          const uint8_t* const p = &image.rgba[(size_t(py) * size_t(image.width) + size_t(px)) * 4];
+          put16(p[3] >= 240 ? 0x8000u | uint32_t(p[0] >> 3) << 10 | uint32_t(p[1] >> 3) << 5 | uint32_t(p[2] >> 3)
+                            : uint32_t(p[3] >> 5) << 12 | uint32_t(p[0] >> 4) << 8 | uint32_t(p[1] >> 4) << 4 | uint32_t(p[2] >> 4));
+        }
+      }
+    }
+    if (level + 1 < levels) {
+      image = Half(image);
+    }
+  }
+  return out;
+}
+// `picture` with every smaller size, without which its lines crawl when it is not seen close, and the
+// light from above on the slopes of `relief` (IA8), which the game has bend its shine.
+void FinishTexture(Bytes& picture, const Bytes& relief) {
+  PortRemastered::Image image;
+  const uint32_t format = Reader{picture}.U32(0);
+  if (!ReadTexels(picture, image)) {
+    return;
+  }
+  const Reader slopes{relief};
+  const int wide = int(slopes.U16(4)), high = int(slopes.U16(6));
+  if (relief.size() > 12 && slopes.U32(0) == 3 && wide >= 4 && high >= 4) {
+    for (int y = 0; y < image.height; ++y) {
+      for (int x = 0; x < image.width; ++x) {
+        const int sx = x * wide / image.width, sy = y * high / image.height;
+        const size_t texel = (size_t(sy / 4) * size_t((wide + 3) / 4) + size_t(sx / 4)) * 16 + size_t(sy % 4 * 4 + sx % 4);
+        const float lean = float(slopes.U8(12 + texel * 2 + 1)) / 128.f - 1.f; // up and down the picture
+        uint8_t* const p = &image.rgba[(size_t(y) * size_t(image.width) + size_t(x)) * 4];
+        for (int k = 0; k < 3; ++k) {
+          p[k] = uint8_t(std::clamp(float(p[k]) * (1.f + 0.45f * lean) + 26.f * std::max(lean, 0.f), 0.f, 255.f));
+        }
+      }
+    }
+  }
+  picture = format == 10 ? PortRemastered::EncodeTxtrCmpr(image, false) : WriteRgb5A3(std::move(image));
+}
+// A plain grey one.
+Bytes Grey(uint32_t level) {
+  PortRemastered::Image image;
+  image.width = image.height = 8;
+  image.rgba.assign(8 * 8 * 4, uint8_t(level));
+  return PortRemastered::EncodeTxtrCmpr(image, false);
 }
 
 // Prime's name for a bone of these, by the part of the body its own ends in.
@@ -448,7 +594,7 @@ public:
         return Fail(error, "an array is missing");
       }
       uint32_t material = 0;
-      if (!Material(data, part.texture, material, error)) {
+      if (!Material(data, part, material, error)) {
         return false;
       }
       PortPrime3Suits::Surface surface;
@@ -568,9 +714,21 @@ public:
     return io;
   }
 
+  // Its materials whose texture's name starts with that.
+  std::set<uint32_t> Named(const std::string& start) const {
+    std::set<uint32_t> out;
+    for (const auto& [key, material] : m_materials) {
+      if (std::get<1>(key).rfind(start, 0) == 0) {
+        out.insert(material);
+      }
+    }
+    return out;
+  }
+
 private:
-  bool Material(const Bytes& data, const std::string& texture, uint32_t& out, std::string* error) {
-    const auto key = std::pair{data.data(), texture};
+  bool Material(const Bytes& data, const Part& part, uint32_t& out, std::string* error) {
+    const std::string& texture = part.texture;
+    const auto key = std::make_tuple(data.data(), texture, part.shine, part.relief);
     if (const auto found = m_materials.find(key); found != m_materials.end()) {
       out = found->second;
       return true;
@@ -580,6 +738,12 @@ private:
     if (!ReadTexture(data, texture, picture, clear)) {
       return Fail(error, "texture " + texture + " not understood");
     }
+    Bytes relief, shine;
+    bool ignored = false;
+    if (!part.relief.empty() && !ReadTexture(data, part.relief, relief, ignored)) {
+      relief.clear();
+    }
+    FinishTexture(picture, relief);
     const uint32_t id = PortModelVariant::Id(0x4F54484D, m_number << 8 | int(m_materials.size())); // "OTHM"
     if (m_io.retailId(id) || !m_io.write(Hex8(id) + ".TXTR", picture)) {
       return Fail(error, "could not write texture " + Hex8(id));
@@ -588,13 +752,33 @@ private:
     PortPrime3Suits::Material material;
     material.color = id;
     material.cutout = clear ? id : 0;
+    // The shine: a grey picture of the lights round it, on black.
+    if (!clear && !part.shine.empty() && ReadTexture(data, part.shine, shine, ignored) && shine.size() > 12 && shine[3] == 1) {
+      const auto [least, most] = std::minmax_element(shine.begin() + 12, shine.end());
+      if (*least < 16 && *most > 48) {
+        const auto add = [&](int which, Bytes made) -> uint32_t {
+          const uint32_t own = PortModelVariant::Id(0x4F54484D, m_number << 8 | which | int(m_materials.size()));
+          if (m_io.retailId(own) || !m_io.write(Hex8(own) + ".TXTR", made)) {
+            return 0;
+          }
+          m_pictures[own] = std::move(made);
+          return own;
+        };
+        const uint32_t strength = std::min(255u, 120u * 255u / uint32_t(*most));
+        material.mask = add(0x40, Grey(strength));
+        material.reflection = add(0x80, shine);
+        if (material.mask == 0 || material.reflection == 0) {
+          return Fail(error, "could not write the shine of " + texture);
+        }
+      }
+    }
     out = m_materials[key] = uint32_t(model.sets[0].size());
     model.sets[0].push_back(material);
     return true;
   }
   const Io& m_io;
   int m_number;
-  std::map<std::pair<const uint8_t*, std::string>, uint32_t> m_materials;
+  std::map<std::tuple<const uint8_t*, std::string, std::string, std::string>, uint32_t> m_materials;
   std::map<uint32_t, Bytes> m_pictures;
 };
 
@@ -696,6 +880,75 @@ bool Convert(const Io& io, int number, std::string* error) {
     }
     for (size_t i = 0; i < groupOfNormal.size(); ++i) {
       turn(&before[size_t(positionOf[i]) * 3], &model.normals[i * 3], true, share(groupOfNormal[i], uint32_t(elbow)));
+    }
+  }
+  // Zero Suit Samus' pistol by itself, from the middle of the hand that holds it: the barrel along +Y.
+  if (number == 3) {
+    const std::set<uint32_t> metal = body.Named("zero_samus_gun");
+    std::set<uint32_t> ofGun;
+    Model pistol = model;
+    pistol.surfaces.clear();
+    for (const auto& surface : model.surfaces) {
+      if (metal.count(surface.material) == 0) {
+        continue;
+      }
+      pistol.surfaces.push_back(surface);
+      for (const auto& primitive : surface.primitives) {
+        for (const Vertex& vertex : primitive.second) {
+          ofGun.insert(vertex.position);
+        }
+      }
+    }
+    constexpr float kFist = 0.095f; // as PortCharacterArms'
+    float end = -1e9f, low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+    for (int pass = 0; pass < 2; ++pass) {
+      for (size_t i = 0; i < groupOf.size(); ++i) {
+        const float* const p = &model.positions[i * 3];
+        if (share(groupOf[i], hand) < 0.99f || ofGun.count(uint32_t(i)) != 0) {
+          continue;
+        }
+        end = pass == 0 ? std::max(end, p[0]) : end;
+        for (size_t k = 0; k < 3 && pass == 1 && p[0] >= end - kFist; ++k) {
+          low[k] = std::min(low[k], p[k]);
+          high[k] = std::max(high[k], p[k]);
+        }
+      }
+    }
+    // Only what it uses of the arrays.
+    std::map<uint32_t, uint32_t> places, ways;
+    std::vector<float> positions, normals;
+    const auto lay = [](const std::vector<float>& from, uint32_t i, const float (&origin)[3], std::vector<float>& to) {
+      const float p[3] = {from[size_t(i) * 3] - origin[0], from[size_t(i) * 3 + 1] - origin[1], from[size_t(i) * 3 + 2] - origin[2]};
+      to.insert(to.end(), {-p[1], p[0], p[2]});
+      return uint32_t(to.size() / 3 - 1);
+    };
+    const float middle[3] = {(low[0] + high[0]) / 2.f, (low[1] + high[1]) / 2.f, (low[2] + high[2]) / 2.f};
+    for (auto& surface : pistol.surfaces) {
+      for (auto& primitive : surface.primitives) {
+        for (Vertex& vertex : primitive.second) {
+          if (places.count(vertex.position) == 0) {
+            places[vertex.position] = lay(model.positions, vertex.position, middle, positions);
+          }
+          if (ways.count(vertex.normal) == 0) {
+            ways[vertex.normal] = lay(model.normals, vertex.normal, kNone, normals);
+          }
+          vertex = {places[vertex.position], ways[vertex.normal], vertex.uv, -1};
+        }
+      }
+    }
+    pistol.positions = std::move(positions);
+    pistol.normals = std::move(normals);
+    pistol.groups.clear();
+    PortEchoesSuits::PrimeCmdl cmdl;
+    Bytes none;
+    if (pistol.surfaces.empty()) {
+      return Fail(error, "no pistol");
+    }
+    if (!PortPrime3Suits::Write(pistol, [](uint64_t id) { return uint32_t(id); }, cmdl, none, error)) {
+      return false;
+    }
+    if (io.retailId(PistolId()) || !io.write(Hex8(PistolId()) + ".CMDL", PortEchoesSuits::WriteCmdl(cmdl))) {
+      return Fail(error, "could not write the pistol");
     }
   }
   // The muzzle: the middle of where the right arm, or what it holds, ends.

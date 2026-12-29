@@ -3,7 +3,9 @@
 #include "port_mods.h"
 #include "port_ball_looks.h"
 #include "port_characters_mod.h"
+#include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
+#include "port_hunters_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_suit_colours.h"
 #include "port_debug.h"
@@ -221,6 +223,25 @@ int main() {
   Set(kGun, kEverySuit, kOwn);
   PortMods::Initialize();
   Check(from(body).empty(), "Prime's own Samus was replaced"); // GunAncs leaves the cannon out
+  // The balls that are another game's, and what is left to Prime's with the Spider Ball.
+  {
+    const auto& ball = PortDreadSamus::kBallTargets[2]; // Varia's, 2 for the ball
+    const auto& spider = PortDreadSamus::kBallTargets[6];
+    for (const char* const name : {"echoes-suits", "prime3-suits"}) {
+      for (const uint32_t id : {ball.ancs, spider.ancs}) {
+        char file[16];
+        std::snprintf(file, sizeof(file), "%08X.ANCS", PortModelVariant::Id(id, 2));
+        std::ofstream(root / name / file) << "fixture";
+      }
+    }
+    Check(!PortHunters::OwnBall(2, false) && !PortHunters::OwnBall(2, true), "Prime's balls taken for another's");
+    Set(kBody, kEverySuit, kSamusPrime3);
+    PortMods::Initialize();
+    Check(PortHunters::OwnBall(2, false) && PortHunters::OwnBall(2, true), "Prime 3's balls");
+    Set(kBody, kEverySuit, kSamusEchoes);
+    PortMods::Initialize();
+    Check(PortHunters::OwnBall(2, false) && !PortHunters::OwnBall(2, true), "Echoes' Varia ball with the Spider Ball");
+  }
   Set(kBody, kEverySuit, kSamusHunters);
   Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
   Set(kBody, kEverySuit, kSamusOtherM);

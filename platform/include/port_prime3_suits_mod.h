@@ -23,7 +23,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 11: the characters' arms, the sidearm and the weapon's lights by beam.
 // 12: the characters' weapons straight before the eyes, Zero Suit Samus' hand on a grip.
 // 13: left hands where Prime's is, the weapons part of the bodies.
-inline constexpr int kVersion = 13;
+// 14: Zero Suit Samus with Other M's pistol, when that was imported.
+inline constexpr int kVersion = 14;
 
 // Corruption's people to play as, by number (PortCharacters; 0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under

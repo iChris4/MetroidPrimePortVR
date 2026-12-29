@@ -98,6 +98,8 @@ struct Io {
   std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> retail;
   std::function<bool(uint32_t id)> retailId;
   std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
+  // Optional: a file of the other-m mod, whose pistol Zero Suit Samus then holds.
+  std::function<bool(const std::string& name, std::vector<uint8_t>& out)> otherM;
   std::function<void(const std::string& line)> log;
   std::function<bool()> cancelled;
   std::function<void(size_t done, size_t total)> progress;

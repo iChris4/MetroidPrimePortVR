@@ -338,7 +338,8 @@ from the imports of all the games in one list. Each choice is for every suit, an
 - **Samus** has an entry for each game: her suits, Morph Balls, left arms and arm cannon as Prime (1), Echoes (2),
   Corruption (3), Hunters (4), Other M (5), Dread (6) or Prime Remastered (7) has them. Every import can be there
   at once; what is picked is what shows, and a suit that game lacks is Prime's own (Echoes and Corruption have no
-  Power Suit here). Automatic (0) is whichever of the suits switched on (`mods_disabled`) loads last. The mods
+  Power Suit here). With the Spider Ball, Hunters', Other M's and Echoes' Varia and Light Morph Balls give way to
+  Prime's own Spider Ball, which shows it; Corruption's, Dread's and Echoes' Dark one stay. Automatic (0) is whichever of the suits switched on (`mods_disabled`) loads last. The mods
   `prime-pirates`, `echoes-suits`, `prime3-suits`, `hunters` and `other-m` load whenever they are there, since
   nothing of theirs shows unless picked, and `dread-samus` does too once it is. Echoes' and Corruption's arm
   cannons cannot both be in use in one mix: the first suit that asks for one decides.
@@ -377,8 +378,10 @@ Under F1 > Mods > Built-in mods > Metroid Prime Hunters: the seven bounty hunter
 character, 401 to 407), from your own Metroid Prime Hunters `.nds`, or any file of the `archives` folder of one
 already taken apart, as the mod `hunters`. No keys are needed. Each body stands on a skeleton of its own; the
 first-person gun is the game's own model of it, its lights in the beam's colour; and the alternate form takes the
-place of the suit's Morph Ball: Samus' and Spire's roll, the others stand on the ground facing the way they go, and
-Noxus' spins. They are the game's shapes: only how the textures look can change.
+place of the suit's Morph Ball: Samus' and Spire's roll, the others stand on the ground facing the way they go, with
+the game's own animations: Trace's and Weavel's walk, Sylux' turns and Noxus' spins, opening its blades with its
+speed. Kanden's, which the game moves by its code, waves along its body. They are the game's shapes: only how the
+textures look can change.
 
 "Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) shows them without the DS' pixels, from
 the next mod reload. Both versions are in the mod.
@@ -387,7 +390,7 @@ the next mod reload. Both versions are in the mod.
 
 Under F1 > Mods > Built-in mods > Metroid: Other M: eight of its characters to play as (Select a character, 501 to
 508), from your own disc image (`R3O`), as the mod `other-m`. The two suits have Samus' arm cannon and bring their
-Morph Balls; Zero Suit Samus holds her own pistol; Adam and the soldiers carry their rifles, the hand turned so that
+Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too when it is imported after this; Adam and the soldiers carry their rifles, the hand turned so that
 these stand upright. Melissa Bergman and the Cyborg Zebesian have their bare right arm. The Gravity Suit is left out:
 in Other M it is the Varia Suit in a purple glow the game adds.
 

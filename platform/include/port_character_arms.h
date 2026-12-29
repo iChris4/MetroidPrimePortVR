@@ -25,6 +25,9 @@ struct Io {
   std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
   // A texture of the body by the id its materials have.
   std::function<bool(uint32_t id, std::vector<uint8_t>& out)> picture;
+  // Optional: a pistol for kGun_Pistol and AttachPistol in place of the port's own, unskinned, from the
+  // middle of the hand that holds it with the barrel along +Y and its top up; false for none.
+  std::function<bool(PortEchoesSuits::PrimeCmdl& out)> pistol;
 };
 enum Gun {
   kGun_Own,    // its right forearm, with the weapon that is part of it

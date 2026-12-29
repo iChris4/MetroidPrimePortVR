@@ -1,6 +1,9 @@
 #ifndef _CSAMUSDOLL
 #define _CSAMUSDOLL
 
+#ifdef TARGET_PC
+#include "port_alt_form.h"
+#endif
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "MetroidPrime/CModelData.hpp"
 #include "Kyoto/Audio/CSfxHandle.hpp"
@@ -83,6 +86,10 @@ private:
   rstl::reserved_vector< TLockedToken< CSkinnedModel >, 2 > x118_suitModel1and2;
   rstl::optional_object< CModelData > x134_suitModelBoots;
   rstl::optional_object< CModelData > x184_ballModelData;
+#ifdef TARGET_PC
+  bool PortOwnBall() const; // another game's, whole
+  mutable PortAltForm xPortAltForm;
+#endif
   TCachedToken< CModel > x1d4_spiderBallGlass;
   uint x1e0_ballMatIdx;
   uint x1e4_glassMatIdx;

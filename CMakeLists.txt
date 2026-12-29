@@ -529,6 +529,7 @@ set(MP_PORT_SOURCES
     platform/port_prime3_suits.cpp
     platform/port_echoes_suits_import.cpp
     platform/port_prime_pirates_import.cpp
+    platform/port_alt_form.cpp
     platform/port_hunters.cpp
     platform/port_hunters_import.cpp
     platform/port_other_m.cpp
