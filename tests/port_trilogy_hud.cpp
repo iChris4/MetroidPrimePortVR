@@ -101,6 +101,12 @@ int main() {
   REQUIRE(written.count(name) == 1 && Get(written[name], 0) == 6);
   REQUIRE(Get(written["CCCC0003.TXTR"], 0) == kOther);
 
+  // A button's picture stays the disc's, though the image has another.
+  written.clear();
+  io.prompt = [](uint32_t id) { return id == kOther; };
+  REQUIRE(Convert(io, wanted, files, error));
+  REQUIRE(files == 4 && Get(written["BBBB0001.CMDL"], 4) == kOther);
+
   // Something it uses is missing.
   wii.erase(kNew);
   io.wiiType = [](uint32_t id) { return id == kNew ? kTexture : 0; };

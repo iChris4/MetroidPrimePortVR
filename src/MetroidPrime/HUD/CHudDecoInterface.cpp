@@ -84,7 +84,7 @@ CHudDecoInterfaceCombat::CHudDecoInterfaceCombat(CGuiFrame& hud)
 #ifdef TARGET_PC
   // @ fn_800E0F8C (800E10D4..800E1134): Trilogy labels the combat HUD's energy word, as the scan
   // HUD does (fn_800E1AB0).
-  if (PortTrilogyHud::Shown()) {
+  if (PortTrilogyHud::VisorShown()) {
     if (CGuiTextPane* pane = static_cast< CGuiTextPane* >(hud.FindWidget("textpane_energyword"))) {
       pane->TextSupport().SetExtraCharacterSpace(2); // stw 2, 0x104(pane) = textSupport+0x30
       // GetString(0x57) "ENERGY", in the port's 1.00 order (see the scan HUD).
@@ -325,7 +325,7 @@ CHudDecoInterfaceScan::CHudDecoInterfaceScan(CGuiFrame& hud)
 #ifdef TARGET_PC
   // @ fn_800E1AB0 (800E1CE8..800E1D38): Trilogy labels the scan HUD's energy word. The asm
   // has no null check; GC's FRME_ScanHudFlat may lack the pane.
-  if (PortTrilogyHud::Shown()) {
+  if (PortTrilogyHud::VisorShown()) {
     if (CGuiTextPane* pane = static_cast< CGuiTextPane* >(hud.FindWidget("textpane_energyword"))) {
       pane->TextSupport().SetExtraCharacterSpace(2); // stw 2, 0x104(pane) = textSupport+0x30
       // Trilogy's GetString(0x57) "ENERGY"; the port puts STRG_Main in 1.00 order
@@ -450,7 +450,7 @@ void CHudDecoInterfaceScan::InitializeFlatFrame() {
   x260_flat_basewidget_textgroup->SetVisibility(false, kTM_Children);
 #ifdef TARGET_PC
   // @ fn_800E2280: Trilogy draws the status text without a depth test (800E23F0).
-  if (PortTrilogyHud::Shown()) {
+  if (PortTrilogyHud::VisorShown()) {
     x254_flat_textpane_scanning->SetDepthTest(false);
   }
 #endif
