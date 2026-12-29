@@ -275,10 +275,19 @@ constexpr Person kPeople[] = {
     {0x4ABAF50840702709, 0xC64B63BF2E7C4576, 0xBE863AA9A66B1448}, {0x84388E673EFF2454, 0xC48B908FCDCB551F, 0x621D2731354F808F},
     {0xBA4C979E3730E594, 0x7A66775DE2B6F57B, 0x621D2731354F808F}, {0xD1466B38A70B4199, 0xA979D74D5992DA7D, 0x4E24FE05D6787B98},
     {0x526385545A33B7AB, 0xC64636AB2ED49335, 0xE52946468BDC7AB5}, {0x97E24BC0B85E7F16, 0xCA7B0217A1F6930C, 0xF655F1C5AC38B0F9},
+    {0x47BED4D03EBAB3CA, 0xBD84CD66DC33CCBB, 0x6D25B82428BB4F52}, {0x1A1A86E47C868B29, 0x0297F9D61748C9FA, 0x6D25B82428BB4F52},
+    {0x92274A7AD4DBF1E1, 0xA98FBD417D16185A, 0x6D25B82428BB4F52}, {0x5B9239B8B1C068E5, 0xA90AC6E1C1BF1571, 0x8ABB5956F93A6527},
 };
 static_assert(std::size(kPeople) == size_t(kCharacterCount));
 constexpr uint32_t kSkeletons[] = {0x19C53902, 0xA496DA02, 0xF76E70A6}; // cutscenes, in game, the pause screen
 constexpr uint64_t kGun = 0xACF2E405F3E829CD, kGunSkin = 0x7A0C74817F41F528, kGunCinf3 = 0x9A0C67752D5F88E9;
+// The PED Troopers' arm weapon, lying as on the arm it is cut from: the way of its barrel and its
+// size next to Samus'.
+constexpr uint64_t kWeapon = 0x6A8F1EAD991332D0;
+constexpr float kWeaponWay[3] = {-0.291f, 0.95f, -0.113f};
+constexpr float kWeaponScale = 0.6f;
+constexpr float kWeaponTip = 0.583f;   // LBEAM on Prime's gun
+constexpr float kWeaponBack = -0.05f;  // along the forearm from GUN_LCTR
 
 } // namespace
 
@@ -1047,6 +1056,71 @@ bool Cutout(const std::vector<uint8_t>& color, const std::vector<uint8_t>& cutou
   return true;
 }
 
+namespace {
+// The Federation weapon's vertices: its barrel along +Y and its tip at LBEAM, or, in the hand, along
+// +X from the elbow's side of GUN_LCTR.
+void LayWeapon(Model& model, bool hand) {
+  // The shortest turn from the barrel's way to +Y.
+  const float length = std::sqrt(kWeaponWay[0] * kWeaponWay[0] + kWeaponWay[1] * kWeaponWay[1] + kWeaponWay[2] * kWeaponWay[2]);
+  const float x = kWeaponWay[0] / length, y = kWeaponWay[1] / length, z = kWeaponWay[2] / length;
+  const float h = 1.f / (1.f + y);
+  const float turn[9] = {1.f - h * x * x, -x, -h * x * z, x, y, z, -h * x * z, -z, 1.f - h * z * z};
+  const auto rotate = [&turn](float* v) {
+    const float in[3] = {v[0], v[1], v[2]};
+    for (int k = 0; k < 3; ++k) {
+      v[k] = turn[k * 3] * in[0] + turn[k * 3 + 1] * in[1] + turn[k * 3 + 2] * in[2];
+    }
+  };
+  float low = 1e9f, high = -1e9f;
+  for (size_t i = 0; i + 2 < model.positions.size(); i += 3) {
+    rotate(&model.positions[i]);
+    for (size_t k = 0; k < 3; ++k) {
+      model.positions[i + k] *= kWeaponScale;
+    }
+    low = std::min(low, model.positions[i + 1]);
+    high = std::max(high, model.positions[i + 1]);
+  }
+  for (size_t i = 0; i + 2 < model.normals.size(); i += 3) {
+    rotate(&model.normals[i]);
+  }
+  // The middle of the muzzle's end on the axis.
+  float ends[4] = {1e9f, -1e9f, 1e9f, -1e9f};
+  for (size_t i = 0; i + 2 < model.positions.size(); i += 3) {
+    if (model.positions[i + 1] > high - 0.12f * (high - low)) {
+      ends[0] = std::min(ends[0], model.positions[i]);
+      ends[1] = std::max(ends[1], model.positions[i]);
+      ends[2] = std::min(ends[2], model.positions[i + 2]);
+      ends[3] = std::max(ends[3], model.positions[i + 2]);
+    }
+  }
+  const float shift[3] = {-(ends[0] + ends[1]) / 2.f, hand ? kWeaponBack - low : kWeaponTip - high,
+                          -(ends[2] + ends[3]) / 2.f};
+  const auto turnHand = [hand](float* v) {
+    if (hand) {
+      const float across = v[0];
+      v[0] = v[1];
+      v[1] = -across;
+    }
+  };
+  for (size_t i = 0; i + 2 < model.positions.size(); i += 3) {
+    for (size_t k = 0; k < 3; ++k) {
+      model.positions[i + k] += shift[k];
+    }
+    turnHand(&model.positions[i]);
+  }
+  for (size_t i = 0; i + 2 < model.normals.size(); i += 3) {
+    turnHand(&model.normals[i]);
+  }
+  for (Surface& surface : model.surfaces) {
+    rotate(surface.centre);
+    for (size_t k = 0; k < 3; ++k) {
+      surface.centre[k] = surface.centre[k] * kWeaponScale + shift[k];
+    }
+    turnHand(surface.centre);
+  }
+}
+} // namespace
+
 bool Import(const Io& io, Result& result, std::string& error) {
   std::map<uint64_t, uint32_t> textures;
   std::set<uint32_t> taken;
@@ -1309,6 +1383,58 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
   }
 
+  // The Federation's weapon: one look for the five beams.
+  {
+    Bytes data, none, retailSkin, cskr;
+    Model parsed;
+    std::string why;
+    if (!read(kCMDL, kWeapon, "Federation weapon", data) || !retail(kCSKR, PortEchoesSuits::kGuns[0].cskr, retailSkin)) {
+      return false;
+    }
+    PortEchoesSuits::PrimeCmdl cmdl, hand;
+    uint32_t joint = 0;
+    bool made = ParseModel(data, {}, parsed, &why);
+    if (made) {
+      Model held = parsed;
+      LayWeapon(parsed, false);
+      parsed.sets.assign(std::size(PortEchoesSuits::kBeamAncs), parsed.sets.front());
+      LayWeapon(held, true);
+      held.sets.resize(1);
+      made = Write(parsed, texture, cmdl, none, &why) && Write(held, texture, hand, none, &why) &&
+             PortEchoesSuits::MainJoint(retailSkin, joint, &why) &&
+             PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why);
+    }
+    if (!made) {
+      error = "Federation weapon: " + why;
+      return false;
+    }
+    const auto& gun = PortEchoesSuits::kGuns[0];
+    if (!write(Weapon(gun.cmdl), "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(Weapon(gun.cskr), "CSKR", cskr) ||
+        !write(kHandWeapon, "CMDL", PortEchoesSuits::WriteCmdl(hand))) {
+      return false;
+    }
+    for (const uint32_t id : PortEchoesSuits::kBeamAncs) {
+      Bytes ancs;
+      if (!retail(kANCS, id, ancs)) {
+        return false;
+      }
+      if (!PortEchoesSuits::PatchGunAncs(ancs, &why)) {
+        error = "Prime's gun " + Hex8(id) + ": " + why;
+        return false;
+      }
+      Reader a{ancs.data(), ancs.size()};
+      for (size_t at = 0; at + 8 <= ancs.size(); ++at) {
+        if (a.U32(at) == PortEchoesSuits::Cannon(gun.cmdl) && a.U32(at + 4) == PortEchoesSuits::Cannon(gun.cskr)) {
+          Set32(ancs, at, Weapon(gun.cmdl));
+          Set32(ancs, at + 4, Weapon(gun.cskr));
+        }
+      }
+      if (!write(Weapon(id), "ANCS", ancs)) {
+        return false;
+      }
+    }
+  }
+
   if (!step()) {
     return false;
   }
@@ -1334,6 +1460,239 @@ bool Import(const Io& io, Result& result, std::string& error) {
   }
   if (io.progress) {
     io.progress(total, total);
+  }
+  return true;
+}
+
+namespace {
+// By form from PortEchoesSuits::kFirstPirate on; they share a skeleton.
+struct Pirate {
+  bool echoes;
+  uint32_t cmdl, cskr;
+};
+constexpr Pirate kPirates[] = {
+    {false, 0x7B3904EB, 0x1016AB3D}, {false, 0xF8691B86, 0x9346B450}, {false, 0x45E6DE5B, 0x2EC9718D},
+    {false, 0x5EB5ADFA, 0x359A022C}, {false, 0x202AC74C, 0x4B05689A}, {true, 0x7B3904EB, 0x1016AB3D},
+    {true, 0xE7DAD275, 0x8CF57DA3},  {true, 0xAC8BD901, 0xC7A476D7},
+};
+static_assert(std::size(kPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kFormCount));
+constexpr uint32_t kPirateCinf = 0x0C9669BC;
+
+// A Prime CMDL in its parts.
+bool SplitCmdl(const Bytes& in, PortEchoesSuits::PrimeCmdl& out, std::string* error) {
+  Reader r{in.data(), in.size()};
+  const uint32_t count = r.U32(36), sets = r.U32(40), arrays = (r.U32(8) & 0x4) != 0 ? 5 : 4;
+  if (r.bad || r.U32(0) != 0xDEADBABE || r.U32(4) != 2 || count > in.size() / 4 || sets + arrays + 1 >= count) {
+    return Fail(error, "not a Prime model");
+  }
+  out = {};
+  out.header.assign(in.begin(), in.begin() + 44);
+  size_t at = (44 + size_t(count) * 4 + 31) & ~size_t(31);
+  for (uint32_t i = 0; i < count; ++i) {
+    const size_t length = r.U32(44 + size_t(i) * 4);
+    if (!r.Has(at, length)) {
+      return Fail(error, "model cut short");
+    }
+    if (i != sets + arrays) { // the surfaces' offsets are written anew
+      auto& part = i < sets ? out.materialSets : i < sets + arrays ? out.arrays : out.surfaces;
+      part.emplace_back(in.begin() + std::ptrdiff_t(at), in.begin() + std::ptrdiff_t(at + length));
+    }
+    at += length;
+  }
+  return true;
+}
+
+// `cmdl` and its `cskr` on Prime's skeleton through Reskin: a Prime skin covers the vertices in runs,
+// positions and normals alike.
+bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<PortEchoesSuits::EchoesJoint>& joints,
+           const std::vector<std::vector<float>>& heads, const PortDread::PrimeSkeleton& prime,
+           PortDread::PrimeSkeleton& own, std::string* error) {
+  if (!PortEchoesSuits::FloatNormals(cmdl, error)) {
+    return false;
+  }
+  Model model;
+  for (int a = 0; a < 2; ++a) {
+    Reader r{cmdl.arrays[size_t(a)].data(), cmdl.arrays[size_t(a)].size()};
+    auto& to = a == 0 ? model.positions : model.normals;
+    for (size_t i = 0; i < r.size / 12 * 3; ++i) {
+      to.push_back(r.F32(i * 4));
+    }
+  }
+  for (const Bytes& surface : cmdl.surfaces) {
+    Reader r{surface.data(), surface.size()};
+    model.surfaces.push_back({0, {r.F32(0), r.F32(4), r.F32(8)}, {}});
+  }
+  if (model.surfaces.empty()) {
+    return Fail(error, "model has no surfaces");
+  }
+  std::vector<Vertex> vertices;
+  std::vector<uint32_t> runs;
+  Reader k{cskr.data(), cskr.size()};
+  const uint32_t groups = k.U32(0);
+  size_t at = 4;
+  uint32_t next = 0;
+  for (uint32_t g = 0; g < groups && !k.bad; ++g) {
+    const uint32_t weights = k.U32(at);
+    if (k.bad || weights == 0 || weights > 64) {
+      return Fail(error, "skin group not understood");
+    }
+    auto& group = model.groups.emplace_back();
+    for (uint32_t w = 0; w < weights; ++w) {
+      group.push_back({k.U32(at + 4 + w * 8), k.F32(at + 8 + w * 8)});
+    }
+    at += 4 + size_t(weights) * 8;
+    runs.push_back(k.U32(at));
+    at += 4;
+    for (uint32_t v = 0; v < runs.back() && !k.bad; ++v, ++next) {
+      if (size_t(next) * 3 + 2 >= model.positions.size() || size_t(next) * 3 + 2 >= model.normals.size()) {
+        return Fail(error, "skin covers more vertices than the model has");
+      }
+      // Not the padding of the arrays, all zeros.
+      const float* const p = &model.positions[size_t(next) * 3];
+      const float* const n = &model.normals[size_t(next) * 3];
+      if (p[0] != 0.f || p[1] != 0.f || p[2] != 0.f || n[0] != 0.f || n[1] != 0.f || n[2] != 0.f) {
+        vertices.push_back({next, next, 0, int(g)});
+      }
+    }
+  }
+  if (k.bad || vertices.empty()) {
+    return Fail(error, "skin cut short");
+  }
+  const std::vector<Vertex> before = vertices;
+  model.surfaces.front().primitives.emplace_back(uint8_t(0x90), std::move(vertices));
+  if (!Reskin(model, joints, heads, prime, &own, error)) {
+    return false;
+  }
+  const auto& after = model.surfaces.front().primitives.front().second;
+  const auto put = [](Bytes& out, size_t offset, float value) {
+    uint32_t bits;
+    std::memcpy(&bits, &value, 4);
+    Set32(out, offset, bits);
+  };
+  float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+  for (size_t i = 0; i < after.size(); ++i) {
+    for (size_t c = 0; c < 3; ++c) {
+      const float value = model.positions[size_t(before[i].position) * 3 + c];
+      low[c] = std::min(low[c], value);
+      high[c] = std::max(high[c], value);
+      put(cmdl.arrays[0], size_t(before[i].position) * 12 + c * 4, value);
+      put(cmdl.arrays[1], size_t(before[i].position) * 12 + c * 4, model.normals[size_t(after[i].normal) * 3 + c]);
+    }
+  }
+  for (size_t c = 0; c < 3; ++c) {
+    put(cmdl.header, 12 + c * 4, low[c]);
+    put(cmdl.header, 24 + c * 4, high[c]);
+    for (size_t s = 0; s < cmdl.surfaces.size(); ++s) {
+      put(cmdl.surfaces[s], c * 4, model.surfaces[s].centre[c]);
+    }
+  }
+  cskr.clear();
+  Put32(cskr, groups);
+  for (size_t g = 0; g < model.groups.size(); ++g) {
+    Put32(cskr, uint32_t(model.groups[g].size()));
+    for (const Weight& weight : model.groups[g]) {
+      Put32(cskr, weight.joint);
+      PutF(cskr, weight.weight);
+    }
+    Put32(cskr, runs[g]);
+  }
+  // Prime's footer, which an Echoes skin has in another form.
+  for (int i = 0; i < 2; ++i) {
+    Put32(cskr, 0xFFFFFFFF);
+    Put32(cskr, next);
+  }
+  return true;
+}
+} // namespace
+
+bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
+  std::set<uint32_t> written; // textures, by their own ids
+  for (size_t i = 0; i < std::size(kPirates); ++i) {
+    const Pirate& pirate = kPirates[i];
+    const int form = PortEchoesSuits::kFirstPirate + int(i);
+    const std::string what = PortEchoesSuits::kForms[form];
+    const auto& read = pirate.echoes ? io.echoes : io.retail;
+    if (io.cancelled && io.cancelled()) {
+      error = "Cancelled.";
+      return false;
+    }
+    Bytes data, skin, bones;
+    if (!read(kCMDL, pirate.cmdl, data) || !read(kCSKR, pirate.cskr, skin) || !read(kCINF, kPirateCinf, bones)) {
+      error = "The disc has no " + what + " (" + Hex8(pirate.cmdl) + ").";
+      return false;
+    }
+    std::string why;
+    PortEchoesSuits::PrimeCmdl model;
+    std::vector<uint32_t> ignored;
+    std::vector<PortEchoesSuits::EchoesJoint> joints;
+    std::vector<std::vector<float>> heads;
+    bool good = pirate.echoes ? PortEchoesSuits::ConvertCmdl(data, model, ignored, &why) : SplitCmdl(data, model, &why);
+    if (good && pirate.echoes) {
+      good = PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) && ParseHeads(bones, heads);
+    } else if (good) {
+      PortDread::PrimeSkeleton skeleton;
+      good = PortDread::ParseCinf(bones.data(), bones.size(), skeleton, &why);
+      for (const auto& joint : skeleton.joints) {
+        joints.push_back({joint.id, joint.parent, joint.name});
+        heads.push_back({joint.head[0], joint.head[1], joint.head[2]});
+      }
+    }
+    if (!good) {
+      error = what + ": " + why;
+      return false;
+    }
+    // Its textures under ids of their own: Prime's are only in the PAKs its pirates are in.
+    for (Bytes& set : model.materialSets) {
+      const uint32_t count = Reader{set.data(), set.size()}.U32(0);
+      if (count > set.size() / 4 - 1) {
+        error = what + ": material set not understood";
+        return false;
+      }
+      for (uint32_t t = 0; t < count; ++t) {
+        const uint32_t id = Reader{set.data(), set.size()}.U32(4 + size_t(t) * 4);
+        const uint32_t own = PortModelVariant::Id(id, pirate.echoes ? 0x504952 : 0x504931); // "PIR", "PI1"
+        Set32(set, 4 + size_t(t) * 4, own);
+        if (!written.insert(own).second) {
+          continue;
+        }
+        Bytes picture;
+        if (io.retailId(own) || !read(kTXTR, id, picture)) {
+          error = what + ": texture " + Hex8(id) + " is missing.";
+          return false;
+        }
+        if (!io.write(Hex8(own) + ".TXTR", picture)) {
+          error = "Could not write " + Hex8(own) + ".TXTR.";
+          return false;
+        }
+      }
+    }
+    for (const uint32_t skeleton : kSkeletons) {
+      PortEchoesSuits::PrimeCmdl body = model;
+      Bytes weights = skin, primeBones, cinf;
+      PortDread::PrimeSkeleton prime, own;
+      if (!io.retail(kCINF, skeleton, primeBones) ||
+          !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
+          !Refit(body, weights, joints, heads, prime, own, &why) ||
+          !PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), own, cinf, &why)) {
+        error = what + ": " + why;
+        return false;
+      }
+      const uint32_t modelId = PortEchoesSuits::DarkSamusId(skeleton, form);
+      const uint32_t skinId = PortEchoesSuits::DarkSamusSkinId(skeleton, form);
+      if (io.retailId(modelId) || io.retailId(skinId) || io.retailId(SkeletonId(modelId))) {
+        error = what + ": an output id is a Prime resource.";
+        return false;
+      }
+      if (!io.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(body)) ||
+          !io.write(Hex8(skinId) + ".CSKR", weights) || !io.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) {
+        error = "Could not write " + what + ".";
+        return false;
+      }
+    }
+    ++converted;
+    if (io.log) {
+      io.log("echoes: " + what + ", " + std::to_string(model.surfaces.size()) + " surfaces");
+    }
   }
   return true;
 }

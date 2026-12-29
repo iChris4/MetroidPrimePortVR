@@ -22,7 +22,8 @@ inline constexpr const char* kStampName = ".echoes-suits-version";
 // 7: the Varia and Light balls also as the Varia and Phazon Spider Balls.
 // 8: Dark Samus's Morph Ball (kDarkBall).
 // 9: her last form, the see-through one.
-inline constexpr int kVersion = 9;
+// 10: Space Pirates (kForms).
+inline constexpr int kVersion = 10;
 
 // The first-person arm cannon (CGunWeapon::LoadGunModels: characters 0 and 1 of each beam's ANCS).
 // Echoes' gun and hologram have Prime's ids and are skinned on its own CINF 46ED31E0, the same 50
@@ -76,12 +77,19 @@ inline bool IsBody(uint32_t id) {
 // every body of the skeleton below, the Power Suit's included; the Fusion suits keep theirs. Takes effect when the mods next load.
 inline constexpr int kDarkSamusKey = 0x44534D;  // "DSM"
 inline constexpr int kDarkSamusSkinKey = 0x44534B;  // "DSK"
-// `form` 1 is the armoured one, 2 her last (ANCS 765330FA's Dark_Samus_Form_2).
+// By the setting's value (0: Samus). 1 is the armoured Dark Samus, 2 her last form (ANCS 765330FA's
+// Dark_Samus_Form_2); the pirates are Prime's own, then Echoes' (PortPrime3Suits::ImportPirates).
+inline constexpr const char* kForms[] = {
+    "Samus",         "Dark Samus",     "Dark Samus, last form",  "Space Pirate (Prime)",
+    "Power Trooper", "Ice Trooper",    "Wave Trooper",           "Plasma Trooper",
+    "Space Pirate (Echoes)", "Dark Pirate", "Pirate Commando"};
+inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
+inline constexpr int kFirstPirate = 3;
 constexpr uint32_t DarkSamusId(uint32_t cinf, int form = 1) {
-  return PortModelVariant::Id(cinf, kDarkSamusKey + (form == 2 ? 0x1000000 : 0));
+  return PortModelVariant::Id(cinf, kDarkSamusKey + ((form - 1) << 24));
 }
 constexpr uint32_t DarkSamusSkinId(uint32_t cinf, int form = 1) {
-  return PortModelVariant::Id(cinf, kDarkSamusSkinKey + (form == 2 ? 0x1000000 : 0));
+  return PortModelVariant::Id(cinf, kDarkSamusSkinKey + ((form - 1) << 24));
 }
 struct DarkBody {
   uint32_t cinf;

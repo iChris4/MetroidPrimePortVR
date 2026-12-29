@@ -18,14 +18,16 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 6: a trunk that fits Samus' shoulders and a neck of their own.
 // 7: the arm cannon's blue look on Ice and its red one on Plasma.
 // 8: every body keeps its own proportions, on a skeleton of its own (SkeletonId).
-inline constexpr int kVersion = 8;
+// 9: Space Pirates, and the Federation's arm weapon.
+inline constexpr int kVersion = 9;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
 // every suit body of that skeleton, as it does Echoes' Dark Samus (PortEchoesSuits::kDarkBodies).
 inline constexpr const char* kCharacters[] = {"Dark Samus",         "Zero Suit Samus", "Gandrayda",
                                               "Federation Trooper", "PED Trooper",     "Admiral Dane",
-                                              "Rundas",             "Ghor"};
+                                              "Rundas",             "Ghor",            "Space Pirate",
+                                              "Phazon Space Pirate", "Armored Space Pirate", "Shield Pirate"};
 inline constexpr int kCharacterCount = int(sizeof(kCharacters) / sizeof(kCharacters[0]));
 constexpr uint32_t CharacterId(int character, uint32_t cinf) {
   return PortModelVariant::Id(cinf, 0x50330000 + character * 2);
@@ -35,10 +37,33 @@ constexpr uint32_t CharacterSkinId(int character, uint32_t cinf) {
 }
 // The CINF of a body CMDL the import wrote: Prime's joints where that body has them.
 constexpr uint32_t SkeletonId(uint32_t cmdl) { return PortModelVariant::Id(cmdl, 0x503353); } // "P3S"
-// From the next time the mods load.
+// The suit of each PortEchoesSuits::kDarkBodies body: 0 Power, 1 Varia, 2 Gravity, 3 Phazon.
+inline constexpr int kSuitCount = 4;
+inline constexpr const char* kSuitNames[kSuitCount] = {"Power Suit", "Varia Suit", "Gravity Suit", "Phazon Suit"};
+inline constexpr int kBodySuits[] = {0, 1, 1, 2, 3, 3, 0, 1, 2, 3, 0, 1, 2, 3};
+// From the next time the mods load. A suit's own (settings prime3_character_power, _varia, _gravity
+// and _phazon) goes before the one for all; kEverySuits: none of its own.
+inline constexpr int kEverySuits = -1;
 void SetCharacter(int character);
 int Character();
-// The one the loaded mods serve.
-int CharacterServed();
+void SetSuitCharacter(int suit, int character);
+int SuitCharacter(int suit);
+// Whether the loaded mods serve what the settings ask for.
+bool CharactersApplied();
+
+// The Federation's arm weapon in place of the arm cannon, in first person (setting
+// prime3_federation_weapon, from the next beam selected) and in the hands of those who carry one. Each
+// beam's ANCS and its model go under a variant id, as Cannon's do; HandWeapon is the unskinned model
+// at GUN_LCTR, its barrel along +X as the game's own cinematic beams have it.
+constexpr uint32_t Weapon(uint32_t id) { return PortModelVariant::Id(id, 0x475746); } // "GWF"
+inline constexpr uint32_t kHandWeapon = PortModelVariant::Id(0x19AE626C, 0x475748);   // "GWH"
+void SetWeaponShown(bool shown);
+bool WeaponShown();
+// The model to draw at the hand for a beam's: kHandWeapon while it is shown, else that one.
+uint32_t HandWeapon(uint32_t beamCmdl);
+// Whether that body, a character's, has the weapon drawn on its arm.
+bool HoldsWeapon(uint32_t bodyCmdl);
+// Whether that body, a Space Pirate's, has a weapon of its own whose muzzle its GUN_LCTR is.
+bool OwnMuzzle(uint32_t bodyCmdl);
 
 } // namespace PortPrime3Suits

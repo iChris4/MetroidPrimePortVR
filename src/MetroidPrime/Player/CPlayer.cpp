@@ -4,6 +4,7 @@
 #include "port_debug.h"
 #include "port_disc.h"
 #include "port_dread_samus_mod.h"
+#include "port_prime3_suits_mod.h"
 #include "port_hints.h"
 #include "port_mouse.h"
 #include "port_pipeline_context.h"
@@ -451,7 +452,8 @@ CPlayer::CPlayer(TUniqueId uid, const CTransform4f& xf, const CAABox& aabb, CAss
 , xa30_samusExhaustedVoiceTimer(4.f) {
   PortDebug::ResetMouseAim();
   CModelData ballTransitionBeamModelData(
-      CStaticRes(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam), playerScale));
+      CStaticRes(PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam)),
+                 playerScale));
   x7f0_ballTransitionBeamModel = ballTransitionBeamModelData.IsNull()
                                      ? nullptr
                                      : rs_new CModelData(ballTransitionBeamModelData);
@@ -1181,8 +1183,9 @@ void CPlayer::Update(float dt, CStateManager& mgr) {
   CPlayerState::EBeamId newBeam = mgr.GetPlayerState()->GetCurrentBeam();
   if (x7ec_beam != newBeam) {
     x7ec_beam = newBeam;
-    CModelData modelData(CStaticRes(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam),
-                                    x7d0_animRes.GetScale()));
+    CModelData modelData(CStaticRes(
+        PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam)),
+        x7d0_animRes.GetScale()));
     x7f0_ballTransitionBeamModel = modelData.IsNull() ? nullptr : rs_new CModelData(modelData);
   }
 
@@ -3695,7 +3698,8 @@ bool CPlayer::CanRenderUnsorted(const CStateManager& mgr) const { return false; 
 bool CPlayer::HasTransitionBeamModel() const {
   // The Dread Samus body (port_dread_samus_mod.h) carries its own cannon: Prime's is not drawn on it.
   return !x7f0_ballTransitionBeamModel.null() && !x7f0_ballTransitionBeamModel->IsNull() &&
-         !PortDreadSamus::HasOwnCannon(PortDreadSamus::InGameBody(x7cc_transitionSuit));
+         (!PortDreadSamus::HasOwnCannon(PortDreadSamus::InGameBody(x7cc_transitionSuit)) ||
+          PortPrime3Suits::HoldsWeapon(PortDreadSamus::InGameBody(x7cc_transitionSuit)));
 }
 
 void CPlayer::LoadAnimationTokens() {

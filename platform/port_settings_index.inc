@@ -265,6 +265,7 @@
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Use the Prime 3 Suit models", "prime 3 corruption mp3 varia ped hazard suit samus mod enable disable"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Character", "prime 3 corruption mp3 play as dark samus zero suit gandrayda trooper dane admiral skin body"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Prime 3 arm cannon in first person", "prime 3 corruption mp3 arm cannon gun first person"},
+{"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Federation weapon instead of the cannon", "prime 3 corruption mp3 trooper gun pistol rifle arm weapon first person"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Shots and doors in the cannon's colours", "prime 3 corruption mp3 beam shot door shield colour color cannon"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Load Prime 3 or Trilogy disc image", "prime 3 corruption mp3 trilogy suit samus import"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Load Trilogy disc image", "trilogy wii radial wheel beam visor menu import"},
@@ -280,7 +281,7 @@
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Use the radial menus", "trilogy wii radial wheel beam visor menu mod enable disable"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Echoes arm cannon in first person", "echoes mp2 arm cannon gun first person viewmodel weapon missile launcher show hide toggle"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Shots and doors in the cannon's colours", "echoes mp2 beam shot door shield colour color cannon"},
-{"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Play as Dark Samus", "echoes mp2 dark samus phazon body model character skin play as"},
+{"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Play as", "echoes mp2 dark samus space pirate trooper commando phazon body model character skin play as"},
 {"Mods", "", "Built-in mods > Metroid Dread > Import", "Import##dread", "dread start import run samus suit models nsp xci"},
 #if !defined(__ANDROID__)
 {"Mods", "", "Importers", "Argument", "importer argument parameter file"},

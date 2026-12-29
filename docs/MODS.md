@@ -357,7 +357,12 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
 - **Character** (`prime3_character`, 0 for Samus) puts one of Corruption's people in place of every
   suit's body, in third person, cutscenes and the pause screen, from the next mod reload: 1 Dark
   Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane,
-  7 Rundas, 8 Ghor (out of his armour).
+  7 Rundas, 8 Ghor (out of his armour), 9 a Space Pirate, 10 a Phazon one, 11 an armoured one, 12 a
+  Shield Pirate. A suit can have its own (`prime3_character_power`, `prime3_character_varia`,
+  `prime3_character_gravity`, `prime3_character_phazon`; -1, the default, for the same).
+- "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default) shows the PED
+  Troopers' arm weapon in first person, and in third person on characters 2 to 6. It has one look, so
+  shots and doors keep the game's colours with it.
   Prime's cannon is not drawn on them. They and the suits keep their own proportions: each body comes
   with a skeleton of its own (a CINF, `SkeletonId`), which Prime's animations are carried over to. The first-person arms and the Morph Ball stay the suit's;
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
@@ -416,13 +421,16 @@ Power Suit stays Prime's.
   (the two guns share one skeleton). "Echoes arm cannon in first person"
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
-- "Play as Dark Samus" (`echoes_dark_samus`, 0 off, 1 on, 2 her last form, the see-through one
+- "Play as" (`echoes_dark_samus`, 0 Samus, 1 Dark Samus, 2 her last form, the see-through one
   of the final battle; console `darksamus 0|1|2`) puts Echoes'
   Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
   her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
   reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
   first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
   have no ball, and from before 9 no last form; import again.
+  From 3 on it is a Space Pirate, on a skeleton of its own: 3 Prime's, 4 to 7 its Power, Ice, Wave and
+  Plasma Troopers (all five from the Prime disc), 8 Echoes', 9 its Dark Pirate, 10 its Pirate
+  Commando. They need an import from version 10 on.
 
 ## Texture packs
 

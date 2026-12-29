@@ -86,6 +86,10 @@ bool Write(const Model& model, const std::function<uint32_t(uint64_t id)>& textu
 // clear, as RGB5A3. False when either is another format.
 bool Cutout(const std::vector<uint8_t>& color, const std::vector<uint8_t>& cutout, std::vector<uint8_t>& out);
 
+// The Space Pirates of the Prime disc and of Echoes, as bodies of the echoes-suits mod
+// (PortEchoesSuits::kForms, from 3 on), each on a skeleton of its own.
+bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error);
+
 struct Io {
   std::function<bool(uint32_t type, uint64_t id, std::vector<uint8_t>& out)> prime3;
   // The unmodded Prime disc.

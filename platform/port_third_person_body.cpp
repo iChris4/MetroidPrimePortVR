@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "port_dread_samus_mod.h"
+#include "port_prime3_suits_mod.h"
 #include "port_shell.h"
 #include "port_third_person.h"
 
@@ -443,6 +444,10 @@ void TurnSeg(CHierarchyPoseBuilder& pb, const CCharLayoutInfo& layout, CSegId se
 CVector3f BoreTip(const CTransform4f& gun, const CVector3f& charge, float scale) {
   if (PortDreadSamus::ReplacesWithDread(PortDreadSamus::CutsceneBody(s.loadedChar))) {
     return charge;
+  }
+  // A pirate's own weapon: GUN_LCTR is its muzzle already. A step along it, for the bore.
+  if (PortPrime3Suits::OwnMuzzle(PortDreadSamus::CutsceneBody(s.loadedChar))) {
+    return gun * CVector3f(0.05f * scale, 0.f, 0.f);
   }
   // Until the beam's model loads, as far out as Charge_LCTR.
   const float reach =
@@ -1480,7 +1485,7 @@ void PumpBeam(const CStateManager& mgr) {
     s.beam = beam;
     s.beamData.reset();
     s.beamModel.reset();
-    const CAssetId id = gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam));
+    const CAssetId id = PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam)));
     if (gpSimplePool->HasObject(SObjectTag('CMDL', id))) {
       s.beamModel.reset(new TToken<CModel>(gpSimplePool->GetObj(SObjectTag('CMDL', id))));
       s.beamModel->Lock();
@@ -1488,8 +1493,7 @@ void PumpBeam(const CStateManager& mgr) {
     }
   }
   if (s.beamModel && !s.beamData && s.beamModel->IsLoaded()) {
-    // The id is the one the token was made from.
-    const CAssetId id = gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(s.beam));
+    const CAssetId id = CToken(*s.beamModel).GetTag().GetId();
     s.beamData.reset(new CModelData(CStaticRes(id, CVector3f(kBodyScale, kBodyScale, kBodyScale))));
   }
 }
@@ -1846,7 +1850,9 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
   s.body->Touch(mgr, 0);
   s.body->Render(mgr, xf, lights, flags);
   // Prime's cannon at the hand locator, unless a mod's body carries its own.
-  const bool drawGun = s.beamData && !PortDreadSamus::HasOwnCannon(PortDreadSamus::CutsceneBody(s.loadedChar));
+  const uint32_t bodyId = PortDreadSamus::CutsceneBody(s.loadedChar);
+  const bool drawGun =
+      s.beamData && (!PortDreadSamus::HasOwnCannon(bodyId) || PortPrime3Suits::HoldsWeapon(bodyId));
   const CTransform4f gun = drawGun ? xf * s.body->GetScaledLocatorTransform("GUN_LCTR") : xf;
   if (drawGun) {
     s.beamData->Touch(mgr, 0);
