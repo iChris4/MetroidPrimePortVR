@@ -386,8 +386,7 @@
 - HUD style (Mods > Built-in mods > Metroid Prime Trilogy, persisted as `trilogy_hud`, off by
   default): with the `trilogy-hud` mod imported on a GameCube disc, 1 draws Trilogy's HUD in place
   of the GameCube one, from the next game loaded ([`MODS.md`](MODS.md)). `trilogy_hud_parts` (63, all)
-  has a bit for each part that is Trilogy's: 1 combat, 2 X-ray, 4 thermal and 8 scan visor, 16 Morph
-  Ball, 32 helmet and menus.
+  has a bit for each part (1 the Combat Visor's); the page keeps them together.
 - Radial beam and visor menus (Controls > Options, persisted as `radial_menus`,
   off by default; Metroid Prime Trilogy discs, or the `trilogy-hud` mod imported from one
   under F1 > Mods > Built-in mods): holding the Beam menu or

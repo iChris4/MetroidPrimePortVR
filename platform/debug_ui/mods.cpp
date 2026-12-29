@@ -572,32 +572,17 @@ void DrawTrilogyHudImport() {
       "text to the GameCube game, from your own Trilogy disc image. It is the trilogy-hud mod.");
   const PortTrilogyHud::State state = PortTrilogyHud::Status();
   const bool installed = PortTrilogyHud::Installed();
-  const int parts = sInput.trilogyHud ? sInput.trilogyHudParts : 0;
-  int hud = parts == 0 ? 0 : parts == 0x3f ? 1 : 2;
-  ImGui::BeginDisabled(!installed);
-  if (ImGui::Combo("HUD style", &hud, hud == 2 ? "GameCube\0Trilogy\0Mixed\0" : "GameCube\0Trilogy\0") && hud != 2) {
+  // One choice for all of it; the parts a setting file mixes go with the Combat Visor's.
+  int hud = TrilogyHudPart(PortTrilogyHud::kPart_Combat) ? 1 : 0;
+  if (installed && sInput.trilogyHud && sInput.trilogyHudParts != 0x3f) {
     SetTrilogyHud(hud == 1);
   }
-  ItemHelp("Which HUD the game draws, all of it. Below, each part on its own. The pause screen and the crosshair stay "
-           "the GameCube's.");
-  static constexpr struct {
-    const char* label;
-    int part;
-  } kParts[] = {
-      {"Combat Visor", PortTrilogyHud::kPart_Combat},   {"Scan Visor", PortTrilogyHud::kPart_Scan},
-      {"Thermal Visor", PortTrilogyHud::kPart_Thermal}, {"X-Ray Visor", PortTrilogyHud::kPart_XRay},
-      {"Morph Ball HUD", PortTrilogyHud::kPart_Ball},   {"Helmet and menus", PortTrilogyHud::kPart_Base},
-  };
-  ImGui::Indent();
-  for (const auto& [label, part] : kParts) {
-    int kind = parts >> part & 1;
-    if (ImGui::Combo(label, &kind, "GameCube\0Trilogy\0")) {
-      SetTrilogyHudPart(part, kind == 1);
-    }
-    ItemHelp(part == PortTrilogyHud::kPart_Base
-                 ? "The helmet, the radar and map corners and the beam and visor menus: from the next game loaded, or Apply."
-                 : "Changes as soon as the game goes on.");
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Combo("HUD style", &hud, "GameCube\0Trilogy\0")) {
+    SetTrilogyHud(hud == 1);
   }
+  ItemHelp("Which HUD the game draws. The visors' change as soon as the game goes on; the helmet and the beam and "
+           "visor menus, from the next game loaded or Apply. The pause screen and the crosshair stay the GameCube's.");
   // The helmet and menus are made with the game.
   if (installed && StateManager() != nullptr && PortTrilogyHud::Shown() != TrilogyHudPart(PortTrilogyHud::kPart_Base)) {
     if (ImGui::Button("Apply##trilogy-hud")) {
@@ -606,7 +591,6 @@ void DrawTrilogyHudImport() {
     ImGui::SameLine();
     ImGui::TextDisabled("The helmet and menus change when the game is loaded again.");
   }
-  ImGui::Unindent();
   ImGui::EndDisabled();
   if (installed && !PortTrilogyHud::Complete()) {
     ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
