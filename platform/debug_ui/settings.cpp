@@ -4,6 +4,7 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_prime3_suits_mod.h"
 #include "port_env.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -525,6 +526,8 @@ const SettingKey kSettingKeys[] = {
     {"echoes_first_person_cannon",
      [](const std::string& value) { PortEchoesSuits::SetFirstPersonCannonShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortEchoesSuits::FirstPersonCannonShown()); }, false, "0", "1"},
+    {"prime3_character", [](const std::string& value) { PortPrime3Suits::SetCharacter(std::atoi(value.c_str())); },
+     [](std::ostream& out) { out << PortPrime3Suits::Character(); }, false, "0", "1"},
     {"echoes_dark_samus", [](const std::string& value) { PortEchoesSuits::SetPlayAsDarkSamus(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortEchoesSuits::PlayAsDarkSamus()); }, false, "0", "1"},
     BoolKey< &sVsyncEnabled >("vsync"),

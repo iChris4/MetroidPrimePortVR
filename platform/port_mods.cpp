@@ -93,6 +93,10 @@ std::set<uint32_t> sDarkSamusBodies;
 std::set<uint32_t> sEchoesGuns;
 // Whether it serves Dark Samus in place of the suit bodies (PortEchoesSuits::DarkSamusServed).
 bool sDarkSamusServed = false;
+// The Prime 3 character it serves (PortPrime3Suits::CharacterServed), and the setting
+// prime3_character.
+int sCharacterServed = 0;
+int sCharacter = 0;
 bool sPlayAsDarkSamus = false;  // the setting echoes_dark_samus
 // thermal.lut: the thermal visor's heat gradient (port_thermal.h).
 std::string sThermalLut;
@@ -486,6 +490,11 @@ void PortEchoesSuits::SetFirstPersonCannonShown(bool shown) { sEchoesCannonShown
 void PortEchoesSuits::SetPlayAsDarkSamus(bool on) { PortMods::sPlayAsDarkSamus = on; }
 bool PortEchoesSuits::PlayAsDarkSamus() { return PortMods::sPlayAsDarkSamus; }
 bool PortEchoesSuits::DarkSamusServed() { return PortMods::sDarkSamusServed; }
+void PortPrime3Suits::SetCharacter(int character) {
+  PortMods::sCharacter = std::clamp(character, 0, kCharacterCount);
+}
+int PortPrime3Suits::Character() { return PortMods::sCharacter; }
+int PortPrime3Suits::CharacterServed() { return PortMods::sCharacterServed; }
 bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
 uint32_t PortEchoesSuits::GunAncs(uint32_t ancs) {
   return sEchoesCannonShown && PortMods::sEchoesGuns.count(ancs) != 0 ? Cannon(ancs) : ancs;
@@ -665,6 +674,7 @@ void Initialize() {
   sDarkSamusBodies.clear();
   sEchoesGuns.clear();
   sDarkSamusServed = false;
+  sCharacterServed = 0;
   {
     std::lock_guard<std::mutex> lock(sEffectIdsMutex);
     sEffectIdMapPath.clear();
@@ -1018,6 +1028,38 @@ void Initialize() {
     if (sDarkSamusServed) {
       PortLog::Write("mods: %s serves Dark Samus as %zu Samus body model(s) and %zu Morph Ball(s)\n",
                      PortEchoesSuits::kModName, served, balls);
+    }
+  }
+
+  // The same with one of Corruption's people (PortPrime3Suits::kCharacters), over Dark Samus too.
+  if (sCharacter > 0) {
+    size_t served = 0;
+    for (const auto& body : PortEchoesSuits::kDarkBodies) {
+      const auto cmdl = loose.find({0x434D444Cu, PortPrime3Suits::CharacterId(sCharacter - 1, body.cinf)});     // 'CMDL'
+      const auto cskr = loose.find({0x43534B52u, PortPrime3Suits::CharacterSkinId(sCharacter - 1, body.cinf)}); // 'CSKR'
+      if (cmdl == loose.end() || cskr == loose.end() || cmdl->second.mod != PortPrime3Suits::kModName) {
+        continue;
+      }
+      const LooseResource model = cmdl->second, skin = cskr->second;
+      for (const auto& [from, to] : {std::pair{&model, body.cmdl}, std::pair{&skin, body.cskr}}) {
+        if (to == 0) {
+          continue;
+        }
+        LooseResource resource = *from;
+        resource.id = to;
+        loose[{resource.type, to}] = std::move(resource);
+      }
+      // Its own feet, visor and hands: PortDreadSamus::Replaces, HasOwnCannon.
+      if (body.cmdl != 0) {
+        sEchoesBodies.insert(body.cmdl);
+        sDarkSamusBodies.insert(body.cmdl);
+        ++served;
+      }
+    }
+    if (served != 0) {
+      sCharacterServed = sCharacter;
+      PortLog::Write("mods: %s serves %s as %zu Samus body model(s)\n", PortPrime3Suits::kModName,
+                     PortPrime3Suits::kCharacters[sCharacter - 1], served);
     }
   }
 

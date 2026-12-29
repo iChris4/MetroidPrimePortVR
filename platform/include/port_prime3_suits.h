@@ -42,7 +42,8 @@ struct Material {
   uint64_t glow = 0;       // INCA
   uint64_t mask = 0;       // RFLV, how much it reflects
   uint64_t reflection = 0; // RFLD
-  int opacity = 255;       // OPAC; a TRAN pass counts as half
+  uint64_t cutout = 0;     // TRAN: how see-through it is, black for not at all
+  int opacity = 255;       // OPAC
 };
 
 // A model in plain arrays: each display list vertex by position, normal and UV.
@@ -68,15 +69,21 @@ struct Model {
 // `skin` empty: the model is unskinned.
 bool ParseModel(const std::vector<uint8_t>& cmdl, const std::vector<uint8_t>& skin, Model& out, std::string* error);
 
-// `model` on Prime's skeleton: vertices moved, weights renamed.
+// `model` on Prime's skeleton: vertices moved, weights renamed. `limbs` also turns the arms and legs
+// to Prime's, for models at rest with their arms lower.
 bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
-            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to, std::string* error);
+            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to, bool limbs,
+            std::string* error);
 // The places of a CINF's joints, in PortEchoesSuits::ParseCinf's order.
 bool ParseHeads(const std::vector<uint8_t>& cinf, std::vector<std::vector<float>>& out);
 
 // `model` as a Prime CMDL and, when it is skinned, its CSKR. `texture` gives each texture its Prime id.
 bool Write(const Model& model, const std::function<uint32_t(uint64_t id)>& texture, PortEchoesSuits::PrimeCmdl& cmdl,
            std::vector<uint8_t>& cskr, std::string* error);
+
+// A texture `color` (CMPR, as all of Samus's are) with the black of `cutout` solid and its white
+// clear, as RGB5A3. False when either is another format.
+bool Cutout(const std::vector<uint8_t>& color, const std::vector<uint8_t>& cutout, std::vector<uint8_t>& out);
 
 struct Io {
   std::function<bool(uint32_t type, uint64_t id, std::vector<uint8_t>& out)> prime3;
@@ -89,7 +96,7 @@ struct Io {
   std::function<void(size_t done, size_t total)> progress;
 };
 struct Result {
-  size_t bodies = 0, arms = 0, balls = 0, guns = 0, textures = 0;
+  size_t characters = 0, bodies = 0, arms = 0, balls = 0, guns = 0, textures = 0;
 };
 // Converts and writes everything. False on any failure or cancellation, with the reason; the caller
 // then discards what was written.

@@ -234,6 +234,7 @@ void RunPrime3(std::string imagePath, fs::path mods) {
   }
   const bool placed = MovePrime3IntoPlace(mods);
   std::string message = std::to_string(result.bodies + result.arms) + " suit models, " +
+                        std::to_string(result.characters) + " characters, " +
                         std::to_string(result.balls) + " Morph Balls and the arm cannon converted";
   message += placed ? "." : "; it is installed at the next start.";
   Finish(true, message);

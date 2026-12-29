@@ -1,11 +1,35 @@
 #pragma once
 
+#include "port_model_variant.h"
+
+#include <cstdint>
+
 // What the game and the mod loader need of the "prime3-suits" mod (port_prime3_suits.h).
 namespace PortPrime3Suits {
 
 inline constexpr const char* kModName = "prime3-suits";
 inline constexpr const char* kStampName = ".prime3-suits-version";
 // Bump when the output changes.
-inline constexpr int kVersion = 1;
+// 1: the suits, left arms, Morph Balls and arm cannon.
+// 2: the characters.
+inline constexpr int kVersion = 2;
+
+// Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
+// fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
+// every suit body of that skeleton, as it does Echoes' Dark Samus (PortEchoesSuits::kDarkBodies).
+inline constexpr const char* kCharacters[] = {"Dark Samus",         "Zero Suit Samus", "Gandrayda",
+                                              "Federation Trooper", "PED Trooper",     "Admiral Dane"};
+inline constexpr int kCharacterCount = int(sizeof(kCharacters) / sizeof(kCharacters[0]));
+constexpr uint32_t CharacterId(int character, uint32_t cinf) {
+  return PortModelVariant::Id(cinf, 0x50330000 + character * 2);
+}
+constexpr uint32_t CharacterSkinId(int character, uint32_t cinf) {
+  return PortModelVariant::Id(cinf, 0x50330001 + character * 2);
+}
+// From the next time the mods load.
+void SetCharacter(int character);
+int Character();
+// The one the loaded mods serve.
+int CharacterServed();
 
 } // namespace PortPrime3Suits

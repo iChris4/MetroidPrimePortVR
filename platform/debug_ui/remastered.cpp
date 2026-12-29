@@ -430,6 +430,30 @@ void DrawBuiltinMods() {
     ImGui::Indent();
     DrawBuiltinModToggle(PortPrime3Suits::kModName, "Use the Prime 3 Suit models",
                          ModImportStale(status, PortPrime3Suits::kModName));
+    int character = PortPrime3Suits::Character();
+    if (ImGui::BeginCombo("Character", character > 0 ? PortPrime3Suits::kCharacters[character - 1] : "Samus")) {
+      for (int i = 0; i <= PortPrime3Suits::kCharacterCount; ++i) {
+        if (ImGui::Selectable(i > 0 ? PortPrime3Suits::kCharacters[i - 1] : "Samus", i == character)) {
+          PortPrime3Suits::SetCharacter(i);
+          character = i;
+          MarkDirty();
+        }
+      }
+      ImGui::EndCombo();
+    }
+    ItemHelp("Who takes the place of every suit's body, in third person, cutscenes and the pause screen. The "
+             "first-person arms and the Morph Ball stay the suit's.");
+    const auto prime3 = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
+      return m.name == PortPrime3Suits::kModName;
+    });
+    if (prime3 != status.mods.end() && prime3->enabled && !ModImportStale(status, PortPrime3Suits::kModName) &&
+        character != PortPrime3Suits::CharacterServed()) {
+      ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Reload mods##prime3")) {
+        PortSaveState::RequestModReload();
+      }
+    }
     // One setting for both games' cannons: only one of the two mods serves one.
     bool cannon = PortEchoesSuits::FirstPersonCannonShown();
     if (ImGui::Checkbox("Prime 3 arm cannon in first person", &cannon)) {

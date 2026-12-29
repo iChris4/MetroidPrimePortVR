@@ -202,7 +202,7 @@ void TestModel() {
   prime.joints[0].name = "skeleton_root";
   prime.joints[0].head[0] = 3.f;
   prime.joints[0].head[2] = 1.f;
-  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 2.f}, {5.f, 5.f, 5.f}}, prime, &error));
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 2.f}, {5.f, 5.f, 5.f}}, prime, false, &error));
   REQUIRE(model.groups[0].size() == 1 && model.groups[0][0].joint == 9 && model.groups[1].size() == 1);
   REQUIRE(model.groups[1][0].weight == 1.f);
   REQUIRE(model.positions[0] == 3.f && model.positions[2] == 0.5f && model.positions[3] == 3.5f);
@@ -223,10 +223,58 @@ void TestModel() {
   REQUIRE(surface.size() == 96 && surface[68] == 1 && surface[70] == 1); // its first corner is vertex 1
 }
 
+void TestCutout() {
+  // 8x8, one colour (white), and a cutout white on its left blocks and black on its right ones.
+  const auto texture = [](uint32_t left, uint32_t right) {
+    Bytes out;
+    Put32(out, 10);
+    Put16(out, 8);
+    Put16(out, 8);
+    Put32(out, 1);
+    for (const uint32_t end : {left, right, left, right}) {
+      Put16(out, end);
+      Put16(out, end);
+      Put32(out, 0);
+    }
+    return out;
+  };
+  Bytes out;
+  REQUIRE(Cutout(texture(0xFFFF, 0xFFFF), texture(0xFFFF, 0), out));
+  REQUIRE(Get32(out, 0) == 5 && Get32(out, 4) == 0x00080008 && Get32(out, 8) == 1 && out.size() == 12 + 128);
+  REQUIRE(Get32(out, 12) == 0x0FFF0FFF && Get32(out, 12 + 32) == 0xFFFFFFFF); // clear, then solid
+  Bytes other = texture(0, 0);
+  other[3] = 1;
+  REQUIRE(!Cutout(other, texture(0, 0), out));
+}
+
+// An arm at rest straight down turns to Prime's, which points along x.
+void TestLimbs() {
+  const std::vector<PortEchoesSuits::EchoesJoint> joints = {{1, 0xFFFFFFFF, "L_shoulder"}, {2, 1, "L_elbow"}};
+  Model model;
+  model.positions = {0.f, 0.f, 0.5f};
+  model.normals = {1.f, 0.f, 0.f};
+  model.groups = {{{1, 1.f}}};
+  model.surfaces.resize(1);
+  model.surfaces[0].primitives.push_back({uint8_t(0x90), {{0, 0, 0, 0}}});
+  PortDread::PrimeSkeleton prime;
+  prime.joints.resize(2);
+  prime.joints[0].id = 7;
+  prime.joints[0].name = "L_shoulder";
+  prime.joints[1].id = 8;
+  prime.joints[1].name = "L_elbow";
+  prime.joints[1].head[0] = -1.f;
+  std::string error;
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 1.f}, {0.f, 0.f, 0.f}}, prime, true, &error));
+  REQUIRE(model.positions[0] == -0.5f && model.positions[2] == 0.f); // half way down is half way out
+  REQUIRE(model.normals[0] == 0.f && model.normals[2] == -1.f); // out along x is now down
+}
+
 } // namespace
 
 int main() {
   TestPak();
   TestModel();
+  TestCutout();
+  TestLimbs();
   return 0;
 }

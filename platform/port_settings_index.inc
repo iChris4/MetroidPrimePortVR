@@ -263,6 +263,7 @@
 {"Mods", "", "Built-in mods > Metroid Dread", "Use the Dread Suit models", "dread samus metroid suit models mod enable disable toggle on off"},
 {"Mods", "", "Built-in mods > Metroid Dread", "Dread arm cannon in first person", "dread samus arm cannon gun first person viewmodel weapon show hide toggle"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Use the Prime 3 Suit models", "prime 3 corruption mp3 varia ped hazard suit samus mod enable disable"},
+{"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Character", "prime 3 corruption mp3 play as dark samus zero suit gandrayda trooper dane admiral skin body"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Prime 3 arm cannon in first person", "prime 3 corruption mp3 arm cannon gun first person"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Load Prime 3 or Trilogy disc image", "prime 3 corruption mp3 trilogy suit samus import"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Load Trilogy disc image", "trilogy wii radial wheel beam visor menu import"},

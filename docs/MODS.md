@@ -354,6 +354,10 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
 - Corruption's Varia Suit is Prime's Varia, its PED Suit Gravity and its most corrupted PED Suit
   Phazon: in cutscenes, the Morph Ball transitions, the third-person camera and the pause screen,
   with their left arms and Morph Balls. The Power Suit and the right arms stay Prime's.
+- **Character** (`prime3_character`, 0 for Samus) puts one of Corruption's people in place of every
+  suit's body, in third person, cutscenes and the pause screen, from the next mod reload: 1 Dark
+  Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane.
+  Prime's cannon is not drawn on them. The first-person arms and the Morph Ball stay the suit's.
 - The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
 - The first-person arm cannon is Corruption's, a look per beam; "Prime 3 arm cannon in first person"
   (`echoes_first_person_cannon`, shared with the Echoes suits) switches it.
