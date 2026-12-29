@@ -345,6 +345,16 @@ camera.
 
 See [`docs/DREAD_SAMUS.md`](DREAD_SAMUS.md) for the import and its limits.
 
+### Metroid Prime Trilogy radial menus
+
+Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's radial beam and visor
+menus on a GameCube disc, from your own Trilogy image (USA `R3ME01` or PAL `R3MP01`). The port has
+the menus' code; the import copies the two frames they draw (`FRME_BeamSelect`, `FRME_VisorSelect`)
+and their models, textures and fonts into the mod `trilogy-radial-menus`. A resource whose id the
+GameCube disc has with other contents gets an id of its own, so the rest of the game is unchanged.
+Then bind Beam menu and Visor menu (Controls > Remap) and see "Radial beam and visor menus" in
+[`SETTINGS.md`](SETTINGS.md).
+
 ### Metroid Prime 2: Echoes suits
 
 Under F1 > Mods > Built-in mods > Metroid Prime 2: Echoes: the Varia, Dark and Light Suit bodies

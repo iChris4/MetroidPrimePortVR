@@ -454,6 +454,9 @@ extern std::string sDreadPick;
 // Which 6 of the same picker: the Metroid Prime 2: Echoes GameCube image for the Echoes suits import.
 inline constexpr int kEchoesPick = 6;
 extern std::string sEchoesPick;
+// Which 7 of the same picker: the Metroid Prime Trilogy image for the radial menus import.
+inline constexpr int kTrilogyPick = 7;
+extern std::string sTrilogyPick;
 std::string RemasteredPickFile(int which);
 void TakeRemasteredPickFiles();
 void OpenRemasteredDialog(int which);
@@ -499,6 +502,7 @@ void DrawImportKeys();
 void DrawRemasteredImport();
 void DrawDreadSamusImport();
 void DrawEchoesSuitsImport();
+void DrawTrilogyRadialImport();
 void DrawMods();
 // remastered.cpp: the Mods page's built-in mods (Remastered's models, Dread's Samus).
 void DrawBuiltinMods();

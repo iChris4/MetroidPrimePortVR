@@ -4,6 +4,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_trilogy_radial.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
 #include "port_pointer.h"
@@ -419,6 +420,15 @@ void DrawBuiltinMods() {
     }
     ImGui::SeparatorText("Import");
     DrawEchoesSuitsImport();
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime Trilogy")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime Trilogy")) {
+    ImGui::Indent();
+    DrawBuiltinModToggle(PortTrilogyRadial::kModName, "Use the radial menus", false);
+    DrawTrilogyRadialImport();
     ImGui::Unindent();
   }
 }

@@ -36,6 +36,7 @@
 #include "MetroidPrime/HUD/CHudDecoInterface.hpp"
 #include "MetroidPrime/HUD/CHudEnergyInterface.hpp"
 #include "MetroidPrime/HUD/CHudFreeLookInterface.hpp"
+#include "Kyoto/CResFactory.hpp"
 #include "MetroidPrime/HUD/CHudRadialSelect.hpp"
 #include "MetroidPrime/HUD/CHudHelmetInterface.hpp"
 #include "MetroidPrime/HUD/CHudMissileInterface.hpp"
@@ -62,6 +63,7 @@
 #include "port_debug.h"
 #include "port_disc.h"
 #include "port_radial.h"
+#include "port_trilogy_radial.h"
 #endif
 
 #include <float.h>
@@ -1665,7 +1667,7 @@ void CSamusHud::Update(float dt, const CStateManager& mgr, uint helmetVis, bool 
 #ifdef TARGET_PC
   // Trilogy: the radial menus update after the other HUD parts, visor then beam (fn_801C95A0).
   {
-    const bool radial = PortDisc::IsTrilogy(PortDisc::Current()) && PortDebug::RadialMenus();
+    const bool radial = PortDebug::RadialMenus() && PortRadial::HasFrames();
     if (radial) {
       for (int i = 0; i < 2; ++i) {
         if (xPortRadial[i].null()) {
@@ -2313,6 +2315,12 @@ void CSamusHud::SetMessage(const rstl::wstring& text, const CHUDMemoParms& info)
 }
 
 #ifdef TARGET_PC
+bool PortRadial::HasFrames() {
+  return PortDisc::IsTrilogy(PortDisc::Current()) ||
+         (gpResourceFactory->GetResourceTypeById(PortTrilogyRadial::kVisorFrame) == 'FRME' &&
+          gpResourceFactory->GetResourceTypeById(PortTrilogyRadial::kBeamFrame) == 'FRME');
+}
+
 float CSamusHud::PortRadialOpen() const {
   float open = 0.f;
   for (int i = 0; i < 2; ++i) {

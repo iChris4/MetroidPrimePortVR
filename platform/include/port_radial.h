@@ -17,7 +17,10 @@ bool Held(Kind kind);
 bool LatchActive();
 // The console's `radial`: hold menu `kind` (-1 releases) with the selection at x, y.
 void Force(int kind, float x, float y);
-// From CSamusHud each update: whether the menus exist (a Trilogy disc, the setting on)
+// Whether the menus' frames are there: a Trilogy disc, or the trilogy-radial-menus mod
+// (port_trilogy_radial.h). CSamusHud.cpp.
+bool HasFrames();
+// From CSamusHud each update: whether the menus exist (HasFrames, the setting on)
 // and whether each is open (drawn).
 void SetState(bool available, bool visorOpen, bool beamOpen);
 // fn_80075B58 per menu, from the game update: whether a held menu may latch (and stay latched).

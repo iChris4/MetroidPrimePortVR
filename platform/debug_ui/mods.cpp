@@ -7,6 +7,7 @@
 #include "port_debug.h"
 #include "port_pointer.h"
 #include "port_mods.h"
+#include "port_trilogy_radial.h"
 #include "port_importers.h"
 #include "port_remastered_import.h"
 #include "port_remastered_storage.h"
@@ -532,6 +533,66 @@ void DrawDreadSamusImport() {
       ImGui::TextWrapped("%s", line.c_str());
     }
     ImGui::TreePop();
+  }
+}
+
+// Trilogy's radial beam and visor menus for a GameCube disc (port_trilogy_radial.h).
+void DrawTrilogyRadialImport() {
+  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+    ImGui::TextWrapped("This Trilogy disc has the radial menus already: F1 > Controls > Options.");
+    return;
+  }
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+#if defined(__ANDROID__)
+    // A pick the previous process never saw (the game was killed behind the picker).
+    static bool sTookFile = false;
+    if (!sTookFile) {
+      sTookFile = true;
+      std::ifstream in(RemasteredPickFile(kTrilogyPick));
+      std::string uri;
+      if (std::getline(in, uri) && !uri.empty()) {
+        sTrilogyPick = uri;
+      }
+    }
+#endif
+    picked.swap(sTrilogyPick);
+  }
+  if (!picked.empty()) {
+#if defined(__ANDROID__)
+    std::remove(RemasteredPickFile(kTrilogyPick).c_str());
+#endif
+    if (PortTrilogyRadial::Start(picked)) {
+      SetRadialMenus(true);
+    }
+  }
+  ImGui::TextWrapped(
+      "Adds the Wii's radial beam and visor menus to the GameCube game, from your own Metroid Prime Trilogy disc "
+      "image: hold a key, point, let go. It is the trilogy-radial-menus mod.");
+  const PortTrilogyRadial::State state = PortTrilogyRadial::Status();
+  const bool installed = PortTrilogyRadial::Installed();
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Load Trilogy disc image")) {
+    OpenRemasteredDialog(kTrilogyPick);
+  }
+  if (installed) {
+    ImGui::SameLine();
+    if (ImGui::Button("Remove##trilogy-radial")) {
+      PortTrilogyRadial::Remove();
+    }
+    ImGui::SetItemTooltip("Deletes the imported menus. Reload mods or restart to be rid of them.");
+  }
+  ImGui::EndDisabled();
+  if (state.running) {
+    ImGui::TextDisabled("%s...", state.message.c_str());
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    if (state.ok) {
+      DrawModReloadMessage();
+    }
   }
 }
 
