@@ -233,7 +233,6 @@ bool Import(const std::string& path, std::string& message) {
   io.discHas = [&disc](uint32_t id) { return disc.HasId(id); };
   io.disc = [&disc](uint32_t type, uint32_t id, std::vector<uint8_t>& out) { return disc.Read(type, id, out); };
   io.write = [&staging](const std::string& name, const std::vector<uint8_t>& data) {
-    PortLog::Write("trilogy hud: %s, %zu bytes\n", name.c_str(), data.size());
     std::ofstream out(staging / name, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
     out.flush();
