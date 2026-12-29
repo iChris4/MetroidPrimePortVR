@@ -84,6 +84,8 @@ std::set<uint32_t> sDreadLowBalls;
 std::set<uint32_t> sDreadCannons;  // first-person cannon variants (PortDreadSamus::FirstPersonCannon)
 // The Dread-proportioned CINFs it serves (PortDreadSamus::Skeleton).
 std::set<uint32_t> sDreadSkeletons;
+// The Prime 3 bodies' own, by the body CMDL they are served under (PortPrime3Suits::SkeletonId).
+std::map<uint32_t, uint32_t> sBodySkeletons;
 // The CMDLs the echoes-suits or prime3-suits mod serves (PortDreadSamus::Replaces too: its bodies carry their boots
 // and visor, though not the suits' cannon).
 std::set<uint32_t> sEchoesBodies;
@@ -94,12 +96,12 @@ std::set<uint32_t> sEchoesGuns;
 // The game they are from (PortEchoesSuits::GunGame).
 int sGunGame = 0;
 // Whether it serves Dark Samus in place of the suit bodies (PortEchoesSuits::DarkSamusServed).
-bool sDarkSamusServed = false;
+int sDarkSamusServed = 0;
 // The Prime 3 character it serves (PortPrime3Suits::CharacterServed), and the setting
 // prime3_character.
 int sCharacterServed = 0;
 int sCharacter = 0;
-bool sPlayAsDarkSamus = false;  // the setting echoes_dark_samus
+int sDarkSamus = 0;  // the setting echoes_dark_samus
 // thermal.lut: the thermal visor's heat gradient (port_thermal.h).
 std::string sThermalLut;
 // envfx.bin: Remastered's EnvironmentFX textures (port_envfx_assets.h).
@@ -489,9 +491,9 @@ namespace {
 bool sEchoesCannonShown = true;
 }
 void PortEchoesSuits::SetFirstPersonCannonShown(bool shown) { sEchoesCannonShown = shown; }
-void PortEchoesSuits::SetPlayAsDarkSamus(bool on) { PortMods::sPlayAsDarkSamus = on; }
-bool PortEchoesSuits::PlayAsDarkSamus() { return PortMods::sPlayAsDarkSamus; }
-bool PortEchoesSuits::DarkSamusServed() { return PortMods::sDarkSamusServed; }
+void PortEchoesSuits::SetDarkSamus(int form) { PortMods::sDarkSamus = std::clamp(form, 0, 2); }
+int PortEchoesSuits::DarkSamus() { return PortMods::sDarkSamus; }
+int PortEchoesSuits::DarkSamusServed() { return PortMods::sDarkSamusServed; }
 void PortPrime3Suits::SetCharacter(int character) {
   PortMods::sCharacter = std::clamp(character, 0, kCharacterCount);
 }
@@ -507,6 +509,9 @@ int PortEchoesSuits::GunGame() {
 }
 
 uint32_t PortDreadSamus::Skeleton(uint32_t bodyCmdl) {
+  if (const auto own = PortMods::sBodySkeletons.find(bodyCmdl); own != PortMods::sBodySkeletons.end()) {
+    return own->second;
+  }
   const uint32_t cinf = DreadCinf(bodyCmdl);
   return cinf != 0 && ReplacesWithDread(bodyCmdl) && PortMods::sDreadSkeletons.count(cinf) != 0 ? cinf : 0;
 }
@@ -676,11 +681,12 @@ void Initialize() {
   sDreadCannons.clear();
   sDreadLowBalls.clear();
   sDreadSkeletons.clear();
+  sBodySkeletons.clear();
   sEchoesBodies.clear();
   sDarkSamusBodies.clear();
   sEchoesGuns.clear();
   sGunGame = 0;
-  sDarkSamusServed = false;
+  sDarkSamusServed = 0;
   sCharacterServed = 0;
   {
     std::lock_guard<std::mutex> lock(sEffectIdsMutex);
@@ -988,15 +994,15 @@ void Initialize() {
 
   // Dark Samus (PortEchoesSuits::kDarkBodies): the Echoes import's fit for each skeleton under
   // every suit body of it, over whichever mod served that body, when the setting is on.
-  if (sPlayAsDarkSamus) {
+  if (sDarkSamus != 0) {
     const auto echoes = [&](uint32_t type, uint32_t id) -> const LooseResource* {
       const auto it = loose.find({type, id});
       return it != loose.end() && it->second.mod == PortEchoesSuits::kModName ? &it->second : nullptr;
     };
     size_t served = 0;
     for (const auto& body : PortEchoesSuits::kDarkBodies) {
-      const LooseResource* cmdl = echoes(0x434D444Cu, PortEchoesSuits::DarkSamusId(body.cinf));      // 'CMDL'
-      const LooseResource* cskr = echoes(0x43534B52u, PortEchoesSuits::DarkSamusSkinId(body.cinf));  // 'CSKR'
+      const LooseResource* cmdl = echoes(0x434D444Cu, PortEchoesSuits::DarkSamusId(body.cinf, sDarkSamus));      // 'CMDL'
+      const LooseResource* cskr = echoes(0x43534B52u, PortEchoesSuits::DarkSamusSkinId(body.cinf, sDarkSamus));  // 'CSKR'
       if (cmdl == nullptr || cskr == nullptr) continue;
       for (const auto& [from, to] : {std::pair{cmdl, body.cmdl}, std::pair{cskr, body.cskr}}) {
         if (to == 0) continue;
@@ -1031,8 +1037,8 @@ void Initialize() {
       }
       ++balls;
     }
-    sDarkSamusServed = served != 0 || balls != 0;
-    if (sDarkSamusServed) {
+    sDarkSamusServed = served != 0 || balls != 0 ? sDarkSamus : 0;
+    if (sDarkSamusServed != 0) {
       PortLog::Write("mods: %s serves Dark Samus as %zu Samus body model(s) and %zu Morph Ball(s)\n",
                      PortEchoesSuits::kModName, served, balls);
     }
@@ -1060,6 +1066,10 @@ void Initialize() {
       if (body.cmdl != 0) {
         sEchoesBodies.insert(body.cmdl);
         sDarkSamusBodies.insert(body.cmdl);
+        const uint32_t cinf = PortPrime3Suits::SkeletonId(PortPrime3Suits::CharacterId(sCharacter - 1, body.cinf));
+        if (loose.count({0x43494E46u, cinf}) != 0) { // 'CINF'
+          sBodySkeletons[body.cmdl] = cinf;
+        }
         ++served;
       }
     }
@@ -1221,6 +1231,10 @@ void Initialize() {
       for (const auto& [key, resource] : loose) {
         if (key.first == 0x434D444C && resource.mod == suits && PortEchoesSuits::IsBody(key.second)) {
           sEchoesBodies.insert(key.second);
+          const uint32_t cinf = PortPrime3Suits::SkeletonId(key.second);
+          if (std::string_view(suits) == PortPrime3Suits::kModName && loose.count({0x43494E46u, cinf}) != 0) { // 'CINF'
+            sBodySkeletons.emplace(key.second, cinf); // a character's is already there
+          }
           char text[12];
           std::snprintf(text, sizeof(text), " %08X", key.second);
           ids += text;

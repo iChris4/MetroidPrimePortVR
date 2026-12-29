@@ -407,13 +407,13 @@ void DrawBuiltinMods() {
       MarkDirty();
     }
     ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's grey and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
-    bool dark = PortEchoesSuits::PlayAsDarkSamus();
-    if (ImGui::Checkbox("Play as Dark Samus", &dark)) {
-      PortEchoesSuits::SetPlayAsDarkSamus(dark);
+    int dark = PortEchoesSuits::DarkSamus();
+    if (ImGui::Combo("Play as Dark Samus", &dark, "No\0Yes\0Last form\0")) {
+      PortEchoesSuits::SetDarkSamus(dark);
       MarkDirty();
     }
     ItemHelp("Dark Samus's body in place of every suit's, in third person, cutscenes and the pause screen. "
-             "The first-person arm and the Morph Ball stay the suit's.");
+             "Last form is the see-through one of her final battle. The first-person arm stays the suit's.");
     // A stale import has no Dark Samus to serve: its own note asks for the re-import.
     const auto echoes = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
       return m.name == PortEchoesSuits::kModName;

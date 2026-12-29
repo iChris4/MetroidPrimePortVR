@@ -69,11 +69,12 @@ struct Model {
 // `skin` empty: the model is unskinned.
 bool ParseModel(const std::vector<uint8_t>& cmdl, const std::vector<uint8_t>& skin, Model& out, std::string* error);
 
-// `model` on Prime's skeleton: vertices moved, weights renamed. `limbs` also turns the arms and legs
-// to Prime's, for models at rest with their arms lower.
+// `model` on Prime's skeleton: vertices moved, weights renamed. With `own`, the body keeps its
+// proportions, its arms and legs only turned to Prime's, and `own` is Prime's skeleton with the joints
+// where the body has them: the one to pose it on (PortDreadSamus::Skeleton).
 bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
-            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to, bool limbs,
-            std::string* error);
+            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to,
+            PortDread::PrimeSkeleton* own, std::string* error);
 // The places of a CINF's joints, in PortEchoesSuits::ParseCinf's order.
 bool ParseHeads(const std::vector<uint8_t>& cinf, std::vector<std::vector<float>>& out);
 

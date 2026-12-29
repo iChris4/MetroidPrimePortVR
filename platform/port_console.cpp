@@ -3614,13 +3614,13 @@ void CmdEchoesCannon() {
 
 void CmdDarkSamus() {
   const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortEchoesSuits::SetPlayAsDarkSamus(value == "1");
+  if (value == "0" || value == "1" || value == "2") {
+    PortEchoesSuits::SetDarkSamus(value[0] - '0');
   } else if (!value.empty()) {
-    return Finish("usage: darksamus [0|1]");
+    return Finish("usage: darksamus [0|1|2]");
   }
-  Out("darksamus %d (served %d)", PortEchoesSuits::PlayAsDarkSamus() ? 1 : 0,
-      PortEchoesSuits::DarkSamusServed() ? 1 : 0);
+  Out("darksamus %d (served %d)", PortEchoesSuits::DarkSamus(),
+      PortEchoesSuits::DarkSamusServed());
   Finish();
 }
 
@@ -5259,7 +5259,7 @@ const CommandSpec kCommands[] = {
      "echoescannon [0|1]  the Echoes arm cannon in first person (echoes_first_person_cannon), from the "
      "next beam selected; prints it"},
     {"darksamus", CmdDarkSamus, nullptr,
-     "darksamus [0|1]     play as Echoes' Dark Samus (echoes_dark_samus), from the next mod reload; prints it "
+     "darksamus [0|1|2]   play as Echoes' Dark Samus, 2 her last form (echoes_dark_samus), from the next mod reload; prints it "
      "and whether this load serves her"},
     {"interp", CmdInterp, nullptr,
      "interp [actor|pose|particle|all <0|1>]   frame interpolation settings (F1 Video > Frame rate)"},

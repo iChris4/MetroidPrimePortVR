@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <iterator>
 #include <set>
 #include <tuple>
@@ -516,8 +517,8 @@ bool ParseHeads(const std::vector<uint8_t>& cinf, std::vector<std::vector<float>
 }
 
 bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
-            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to, bool limbs,
-            std::string* error) {
+            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to,
+            PortDread::PrimeSkeleton* own, std::string* error) {
   // Prime spells some of the fingers with a capital, and the shoulder pads' joints differently.
   std::map<std::string, size_t> byName;
   for (size_t i = 0; i < to.joints.size(); ++i) {
@@ -556,7 +557,6 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
     uint32_t joint = 0;
     float turn[9] = {1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f};
     float from[3] = {}, to[3] = {};
-    bool torso = false; // its height goes by trunkHeight
   };
   // How each joint turns: a limb's from the way to its next joint to Prime's, a hand with its arm.
   std::map<std::string, size_t> fromName;
@@ -573,7 +573,7 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
   for (const auto& limb : kLimbs) {
     const auto start = fromName.find(limb[0]), end = fromName.find(limb[1]);
     const int toStart = find(limb[0]), toEnd = find(limb[2]);
-    if (!limbs || start == fromName.end() || end == fromName.end() || toStart < 0 || toEnd < 0 ||
+    if (own == nullptr || start == fromName.end() || end == fromName.end() || toStart < 0 || toEnd < 0 ||
         turns.count(start->second) != 0) {
       continue;
     }
@@ -617,32 +617,69 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
       walk = parent->second;
     }
   }
-  // A person's trunk is longer than Samus', whose shoulders and head sat inside the chest: it is
-  // fitted between Prime's hips and shoulders, and what is above the shoulders keeps its own shape.
-  static constexpr const char* kTrunk[] = {"skeleton_root", "spine_1", "spine_2", "collar",
-                                           "l_collar",      "r_collar", "neck_1",  "head_1"};
-  float hips[2] = {}, shoulders[2] = {}; // the model's, Prime's
-  const auto spine = fromName.find("spine_2");
-  const int toSpine = find("spine_2");
-  bool trunk = false;
-  if (const auto root = fromName.find("skeleton_root"), shoulder = fromName.find("l_shoulder");
-      limbs && root != fromName.end() && shoulder != fromName.end() && spine != fromName.end() && toSpine >= 0 &&
-      find("skeleton_root") >= 0 && find("l_shoulder") >= 0) {
-    hips[0] = fromHeads[root->second][2];
-    hips[1] = to.joints[size_t(find("skeleton_root"))].head[2];
-    shoulders[0] = fromHeads[shoulder->second][2];
-    shoulders[1] = to.joints[size_t(find("l_shoulder"))].head[2];
-    trunk = shoulders[0] - hips[0] > 0.1f && shoulders[1] - hips[1] > 0.1f;
+  // On a skeleton of its own the body keeps its proportions: each joint lies as far from its parent
+  // as in the model, turned as the parent is.
+  std::vector<std::vector<float>> places(from.size());
+  if (own != nullptr) {
+    const std::function<const std::vector<float>&(size_t, size_t)> place = [&](size_t i, size_t depth) -> const std::vector<float>& {
+      std::vector<float>& at = places[i];
+      if (!at.empty()) {
+        return at;
+      }
+      const auto parent = index.find(from[i].parent);
+      if (parent == index.end() || depth > from.size()) {
+        return at = {scale * fromHeads[i][0], scale * fromHeads[i][1], scale * fromHeads[i][2]};
+      }
+      std::vector<float> out = place(parent->second, depth + 1);
+      const float* turn = turned[parent->second] >= 0 ? turns[size_t(turned[parent->second])].data() : nullptr;
+      for (size_t k = 0; k < 3; ++k) {
+        for (size_t n = 0; n < 3; ++n) {
+          const float way = scale * (fromHeads[i][n] - fromHeads[parent->second][n]);
+          out[k] += turn != nullptr ? turn[k * 3 + n] * way : k == n ? way : 0.f;
+        }
+      }
+      return at = out;
+    };
+    for (size_t i = 0; i < from.size(); ++i) {
+      place(i, 0);
+    }
+    // Prime's hips; the feet come down to the floor once the vertices are placed.
+    float shift[3] = {};
+    const auto root = fromName.find("skeleton_root");
+    if (const int toRoot = find("skeleton_root"); root != fromName.end() && toRoot >= 0) {
+      for (int k = 0; k < 3; ++k) {
+        shift[k] = to.joints[size_t(toRoot)].head[k] - places[root->second][size_t(k)];
+      }
+    }
+    for (auto& at : places) {
+      for (size_t k = 0; k < 3; ++k) {
+        at[k] += shift[k];
+      }
+    }
+    // Prime's skeleton with those places; the joints it has alone keep their way from their parent.
+    *own = to;
+    std::vector<bool> placed(to.joints.size(), false);
+    for (size_t i = 0; i < from.size(); ++i) {
+      if (const int joint = find(from[i].name); joint >= 0) {
+        std::copy_n(places[i].begin(), 3, own->joints[size_t(joint)].head);
+        placed[size_t(joint)] = true;
+      }
+    }
+    const std::function<void(size_t, size_t)> settle = [&](size_t i, size_t depth) {
+      const int parent = placed[i] ? -1 : to.IndexOfId(to.joints[i].parent);
+      if (parent >= 0 && depth <= to.joints.size()) {
+        settle(size_t(parent), depth + 1);
+        for (int k = 0; k < 3; ++k) {
+          own->joints[i].head[k] =
+              own->joints[size_t(parent)].head[k] + to.joints[i].head[k] - to.joints[size_t(parent)].head[k];
+        }
+      }
+      placed[i] = true;
+    };
+    for (size_t i = 0; i < to.joints.size(); ++i) {
+      settle(i, 0);
+    }
   }
-  const auto trunkHeight = [&](float z) {
-    if (z <= hips[0]) {
-      return hips[1] + scale * (z - hips[0]);
-    }
-    if (z >= shoulders[0]) {
-      return shoulders[1] + scale * (z - shoulders[0]);
-    }
-    return hips[1] + (z - hips[0]) * (shoulders[1] - hips[1]) / (shoulders[0] - hips[0]);
-  };
   std::map<uint32_t, Move> moves;
   for (size_t i = 0; i < from.size(); ++i) {
     size_t walk = i;
@@ -664,14 +701,9 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
       move.from[k] = fromHeads[walk][size_t(k)];
       move.to[k] = to.joints[size_t(joint)].head[k];
     }
-    const std::string name = Lower(to.joints[size_t(joint)].name);
-    move.torso = trunk && std::find(std::begin(kTrunk), std::end(kTrunk), name) != std::end(kTrunk);
-    if (move.torso && name != "skeleton_root" && name != "spine_1") {
-      // The chest, neck and head in one piece.
-      for (int k = 0; k < 2; ++k) {
-        move.from[k] = fromHeads[spine->second][size_t(k)];
-        move.to[k] = to.joints[size_t(toSpine)].head[k];
-      }
+    if (own != nullptr) {
+      std::copy_n(fromHeads[i].begin(), 3, move.from);
+      std::copy_n(places[i].begin(), 3, move.to);
     }
     if (turned[i] >= 0) {
       std::copy_n(turns[size_t(turned[i])].begin(), 9, move.turn);
@@ -698,10 +730,6 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
       }
       for (int k = 0; k < 3; ++k) {
         const Move& m = move->second;
-        if (k == 2 && m.torso) {
-          place[k] += weight.weight * trunkHeight(model.positions[p * 3 + 2]);
-          continue;
-        }
         for (int n = 0; n < 3; ++n) {
           place[k] += weight.weight * m.turn[k * 3 + n] * scale * (model.positions[p * 3 + size_t(n)] - m.from[n]);
         }
@@ -710,6 +738,18 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
     }
     for (size_t k = 0; k < 3; ++k) {
       model.positions[p * 3 + k] = place[k];
+    }
+  }
+  if (own != nullptr && fromName.count("l_ankle") != 0) {
+    float floor = 1e9f;
+    for (size_t p = 0; p < moved.size(); ++p) {
+      floor = moved[p] >= 0 ? std::min(floor, model.positions[p * 3 + 2]) : floor;
+    }
+    for (size_t p = 0; p < moved.size(); ++p) {
+      model.positions[p * 3 + 2] -= moved[p] >= 0 ? floor : 0.f;
+    }
+    for (auto& joint : own->joints) {
+      joint.head[2] -= floor;
     }
   }
   for (Surface& surface : model.surfaces) {
@@ -1062,14 +1102,14 @@ bool Import(const Io& io, Result& result, std::string& error) {
       io.log("prime3: " + line);
     }
   };
-  // A skinned model of the disc on a skeleton of Prime's, as Prime's files. A person's limbs are
-  // turned to Prime's, and its hair cut out; the suits only have a visor to see through.
+  // A skinned model of the disc on a skeleton of Prime's, as Prime's files, and the skeleton of its
+  // own that a whole body has. A person's hair is cut out; the suits only have a visor to see through.
   const auto convert = [&](const char* what, uint64_t cmdl, uint64_t cskr, uint64_t cinf, uint32_t toCinf,
-                           PortEchoesSuits::PrimeCmdl& outCmdl, Bytes& outCskr, bool person = false) {
+                           PortEchoesSuits::PrimeCmdl& outCmdl, Bytes& outCskr, Bytes* outCinf, bool person = false) {
     Bytes model, skin, bones, primeBones;
     std::vector<PortEchoesSuits::EchoesJoint> joints;
     std::vector<std::vector<float>> heads;
-    PortDread::PrimeSkeleton prime;
+    PortDread::PrimeSkeleton prime, own;
     Model parsed;
     std::string why;
     if (!read(kCMDL, cmdl, what, model) || !read(kCSKR, cskr, what, skin) || !read(kCINF, cinf, what, bones) ||
@@ -1078,7 +1118,10 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
     if (!PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) || !ParseHeads(bones, heads) ||
         !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
-        !ParseModel(model, skin, parsed, &why) || !Reskin(parsed, joints, heads, prime, person, &why)) {
+        !ParseModel(model, skin, parsed, &why) || 
+        !Reskin(parsed, joints, heads, prime, outCinf != nullptr ? &own : nullptr, &why) ||
+        (outCinf != nullptr &&
+         !PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), own, *outCinf, &why))) {
       error = std::string(what) + ": " + why;
       return false;
     }
@@ -1106,8 +1149,12 @@ bool Import(const Io& io, Result& result, std::string& error) {
 
   for (const Target& target : kTargets) {
     PortEchoesSuits::PrimeCmdl cmdl;
-    Bytes cskr;
-    if (!step() || !convert(target.what, target.cmdl, target.cskr, target.cinf, target.toCinf, cmdl, cskr)) {
+    Bytes cskr, cinf;
+    if (!step() || !convert(target.what, target.cmdl, target.cskr, target.cinf, target.toCinf, cmdl, cskr,
+                            target.arm ? nullptr : &cinf)) {
+      return false;
+    }
+    if (!target.arm && !write(SkeletonId(target.toCmdl), "CINF", cinf)) {
       return false;
     }
     const Bytes model = PortEchoesSuits::WriteCmdl(cmdl);
@@ -1116,7 +1163,8 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
     // The same bodies under a second id, as the other suit imports write them.
     for (const auto& copy : PortEchoesSuits::kCopies) {
-      if ((copy.from == target.toCmdl && !write(copy.to, "CMDL", model)) ||
+      if ((copy.from == target.toCmdl &&
+           (!write(copy.to, "CMDL", model) || !write(SkeletonId(copy.to), "CINF", cinf))) ||
           (copy.from == target.toCskr && !write(copy.to, "CSKR", cskr))) {
         return false;
       }
@@ -1131,16 +1179,17 @@ bool Import(const Io& io, Result& result, std::string& error) {
     for (const uint32_t skeleton : kSkeletons) {
       const uint32_t modelId = CharacterId(person, skeleton), skinId = CharacterSkinId(person, skeleton);
       PortEchoesSuits::PrimeCmdl cmdl;
-      Bytes cskr;
+      Bytes cskr, cinf;
       if (!convert(kCharacters[person], kPeople[person].cmdl, kPeople[person].cskr, kPeople[person].cinf, skeleton, cmdl,
-                   cskr, true)) {
+                   cskr, &cinf, true)) {
         return false;
       }
-      if (io.retailId(modelId) || io.retailId(skinId)) {
+      if (io.retailId(modelId) || io.retailId(skinId) || io.retailId(SkeletonId(modelId))) {
         error = std::string(kCharacters[person]) + ": an output id is a Prime resource.";
         return false;
       }
-      if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(skinId, "CSKR", cskr)) {
+      if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(skinId, "CSKR", cskr) ||
+          !write(SkeletonId(modelId), "CINF", cinf)) {
         return false;
       }
     }
@@ -1222,7 +1271,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
     const auto& hologram = PortEchoesSuits::kGuns[1];
     PortEchoesSuits::PrimeCmdl cmdl;
     Bytes cskr, holoCmdl, holoCskr;
-    if (!convert("arm cannon", kGun, kGunSkin, kGunCinf3, PortEchoesSuits::kGunCinf, cmdl, cskr) ||
+    if (!convert("arm cannon", kGun, kGunSkin, kGunCinf3, PortEchoesSuits::kGunCinf, cmdl, cskr, nullptr) ||
         !retail(kCMDL, hologram.cmdl, holoCmdl) || !retail(kCSKR, hologram.cskr, holoCskr)) {
       return false;
     }

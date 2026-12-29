@@ -202,7 +202,7 @@ void TestModel() {
   prime.joints[0].name = "skeleton_root";
   prime.joints[0].head[0] = 3.f;
   prime.joints[0].head[2] = 1.f;
-  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 2.f}, {5.f, 5.f, 5.f}}, prime, false, &error));
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 2.f}, {5.f, 5.f, 5.f}}, prime, nullptr, &error));
   REQUIRE(model.groups[0].size() == 1 && model.groups[0][0].joint == 9 && model.groups[1].size() == 1);
   REQUIRE(model.groups[1][0].weight == 1.f);
   REQUIRE(model.positions[0] == 3.f && model.positions[2] == 0.5f && model.positions[3] == 3.5f);
@@ -263,8 +263,9 @@ void TestEyes() {
   prime.joints[1].id = 8;
   prime.joints[1].name = "L_eye";
   prime.joints[1].head[1] = 9.f;
+  PortDread::PrimeSkeleton own;
   std::string error;
-  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 0.f}, {0.f, 1.f, 2.f}}, prime, true, &error));
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 0.f}, {0.f, 1.f, 2.f}}, prime, &own, &error));
   REQUIRE(model.positions[1] == 1.f && model.positions[2] == 2.f && model.groups[0][0].joint == 7);
 }
 
@@ -284,10 +285,12 @@ void TestLimbs() {
   prime.joints[1].id = 8;
   prime.joints[1].name = "L_elbow";
   prime.joints[1].head[0] = -1.f;
+  PortDread::PrimeSkeleton own;
   std::string error;
-  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 1.f}, {0.f, 0.f, 0.f}}, prime, true, &error));
-  REQUIRE(model.positions[0] == -0.5f && model.positions[2] == 0.f); // half way down is half way out
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 1.f}, {0.f, 0.f, 0.f}}, prime, &own, &error));
+  REQUIRE(model.positions[0] == -0.5f && model.positions[2] == 1.f); // half way down is half way out
   REQUIRE(model.normals[0] == 0.f && model.normals[2] == -1.f); // out along x is now down
+  REQUIRE(own.joints[0].head[2] == 1.f && own.joints[1].head[0] == -1.f); // the elbow turns with it
 }
 
 } // namespace

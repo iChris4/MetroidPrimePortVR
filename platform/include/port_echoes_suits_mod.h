@@ -21,7 +21,8 @@ inline constexpr const char* kStampName = ".echoes-suits-version";
 // 6: Dark Samus, one body per skeleton under DarkSamusId/DarkSamusSkinId (kDarkBodies).
 // 7: the Varia and Light balls also as the Varia and Phazon Spider Balls.
 // 8: Dark Samus's Morph Ball (kDarkBall).
-inline constexpr int kVersion = 8;
+// 9: her last form, the see-through one.
+inline constexpr int kVersion = 9;
 
 // The first-person arm cannon (CGunWeapon::LoadGunModels: characters 0 and 1 of each beam's ANCS).
 // Echoes' gun and hologram have Prime's ids and are skinned on its own CINF 46ED31E0, the same 50
@@ -71,12 +72,17 @@ inline bool IsBody(uint32_t id) {
 
 // Dark Samus (Echoes' ANCS 2B513FD9, character Dark_Samus), converted once per Prime skeleton and
 // written as CMDL DarkSamusId(cinf) and CSKR DarkSamusSkinId(cinf) (an id holds one type only).
-// While the setting echoes_dark_samus (SetPlayAsDarkSamus) is on, the loader serves that pair under
+// While the setting echoes_dark_samus (SetDarkSamus) is a form, the loader serves that pair under
 // every body of the skeleton below, the Power Suit's included; the Fusion suits keep theirs. Takes effect when the mods next load.
 inline constexpr int kDarkSamusKey = 0x44534D;  // "DSM"
 inline constexpr int kDarkSamusSkinKey = 0x44534B;  // "DSK"
-constexpr uint32_t DarkSamusId(uint32_t cinf) { return PortModelVariant::Id(cinf, kDarkSamusKey); }
-constexpr uint32_t DarkSamusSkinId(uint32_t cinf) { return PortModelVariant::Id(cinf, kDarkSamusSkinKey); }
+// `form` 1 is the armoured one, 2 her last (ANCS 765330FA's Dark_Samus_Form_2).
+constexpr uint32_t DarkSamusId(uint32_t cinf, int form = 1) {
+  return PortModelVariant::Id(cinf, kDarkSamusKey + (form == 2 ? 0x1000000 : 0));
+}
+constexpr uint32_t DarkSamusSkinId(uint32_t cinf, int form = 1) {
+  return PortModelVariant::Id(cinf, kDarkSamusSkinKey + (form == 2 ? 0x1000000 : 0));
+}
 struct DarkBody {
   uint32_t cinf;
   uint32_t cmdl, cskr;  // 0: none
@@ -99,10 +105,10 @@ inline constexpr int kDarkBallKey = 0x445342;      // "DSB"
 inline constexpr int kDarkBallSkinKey = 0x445343;  // "DSC"
 constexpr uint32_t DarkBallId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallKey); }
 constexpr uint32_t DarkBallSkinId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallSkinKey); }
-void SetPlayAsDarkSamus(bool on);
-bool PlayAsDarkSamus();
-// Whether the loaded mods serve Dark Samus: the setting was on when they last loaded, and the
-// import has her.
-bool DarkSamusServed();
+// 0 off, else her form.
+void SetDarkSamus(int form);
+int DarkSamus();
+// The form the loaded mods serve: the setting when they last loaded, if the import has her.
+int DarkSamusServed();
 
 }  // namespace PortEchoesSuits

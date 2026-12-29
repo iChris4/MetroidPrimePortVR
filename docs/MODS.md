@@ -358,7 +358,8 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
   suit's body, in third person, cutscenes and the pause screen, from the next mod reload: 1 Dark
   Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane,
   7 Rundas, 8 Ghor (out of his armour).
-  Prime's cannon is not drawn on them. The first-person arms and the Morph Ball stay the suit's;
+  Prime's cannon is not drawn on them. They and the suits keep their own proportions: each body comes
+  with a skeleton of its own (a CINF, `SkeletonId`), which Prime's animations are carried over to. The first-person arms and the Morph Ball stay the suit's;
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
   off).
 - The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
@@ -415,12 +416,13 @@ Power Suit stays Prime's.
   (the two guns share one skeleton). "Echoes arm cannon in first person"
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
-- "Play as Dark Samus" (`echoes_dark_samus`, off by default; console `darksamus 0|1`) puts Echoes'
+- "Play as Dark Samus" (`echoes_dark_samus`, 0 off, 1 on, 2 her last form, the see-through one
+  of the final battle; console `darksamus 0|1|2`) puts Echoes'
   Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
   her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
   reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
   first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
-  have no ball; import again.
+  have no ball, and from before 9 no last form; import again.
 
 ## Texture packs
 
