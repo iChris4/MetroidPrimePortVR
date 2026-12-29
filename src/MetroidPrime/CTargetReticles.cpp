@@ -54,6 +54,8 @@
 #include "port_disc.h"
 #include "port_radial.h"
 #include "port_tri_reticle.h"
+#include "port_trilogy_hud.h"
+#include "Kyoto/CResFactory.hpp"
 #include "MetroidPrime/CControlMapper.hpp"
 #include "MetroidPrime/Enemies/CAi.hpp"
 #include "Kyoto/CTimeProvider.hpp"
@@ -84,6 +86,8 @@ CTransform4f PortReticleCameraXf(const CStateManager& mgr) {
 } // namespace
 static CVector3f PortTriPointerDir(const CTransform4f& camXf, const CStateManager& mgr,
                                   bool presented);
+// CalculateClampedScale is asked for Trilogy's scan brackets.
+static bool sPortTriScanDraw = false;
 #else
 #define PortReticleCameraXf(mgr) (mgr).GetCameraManager()->GetCurrentCameraTransform(mgr)
 #endif
@@ -226,6 +230,18 @@ CCompoundTargetReticle::CCompoundTargetReticle(const CStateManager& mgr)
     x3e0_scanRing = gpSimplePool->GetObj(skTriScanRingAssetName);
     x3ec_scanBracket = gpSimplePool->GetObj(skTriScanBracketAssetName);
     x3f8_scanProgress = gpSimplePool->GetObj(skTriScanProgressAssetName);
+  } else {
+    // The trilogy-hud mod's, for the scan visor alone.
+    TCachedToken< CModel >* const tokens[] = {&x3e0_scanRing, &x3ec_scanBracket, &x3f8_scanProgress};
+    xPortTriScan = true;
+    for (const PortTrilogyHud::Root& root : PortTrilogyHud::kScanRoots) {
+      xPortTriScan = xPortTriScan &&
+                     gpResourceFactory->GetResourceTypeById(root.id) == static_cast< FourCC >(root.type);
+    }
+    for (int i = 0; xPortTriScan && i < 3; ++i) {
+      const PortTrilogyHud::Root& root = PortTrilogyHud::kScanRoots[i];
+      *tokens[i] = gpSimplePool->GetObj(SObjectTag(root.type, root.id));
+    }
   }
 #endif
 }
@@ -295,12 +311,15 @@ void CCompoundTargetReticle::Update(float dt, const CStateManager& mgr) {
     PortTriUpdateScanPointer(mgr);
     PortTriUpdateScan(dt, mgr);
     PortTriUpdateCombat(dt, mgr); // fn_80235DB0: next-target then locked, before retained groups.
+  } else if (PortTriScanOnly()) {
+    PortTriUpdateScanPointer(mgr);
+    PortTriUpdateScan(dt, mgr);
   }
 #endif
   UpdateCurrLockOnGroup(dt, mgr);
   UpdateNextLockOnGroup(dt, mgr);
 #ifdef TARGET_PC
-  if (xPortTri) {
+  if (xPortTri || PortTriScanOnly()) {
     PortTriUpdateScanBounds(mgr);
   }
 #endif
@@ -771,6 +790,11 @@ void CCompoundTargetReticle::Draw(const CStateManager& mgr, bool hideLockon) con
       DrawCurrLockOnGroup(rot, mgr);
       DrawNextLockOnGroup(rot, mgr);
       DrawOrbitZoneGroup(rot, mgr);
+#ifdef TARGET_PC
+      if (PortTriScanOnly()) {
+        PortTriDrawScan(rot, mgr);
+      }
+#endif
       }
     }
 
@@ -1344,7 +1368,7 @@ void CCompoundTargetReticle::DrawNextLockOnGroup(const CMatrix3f& rot,
   // Trilogy's next-target group (fn_80237EC4) draws no scan lines: its reticle code has no line
   // primitives and no 20.5 arm length. Its scan reticle is the ring and brackets
   // (PortTriDrawScan).
-  if (xPortTri) {
+  if (xPortTri || PortTriScanOnly()) {
     scanRet = false;
   }
 #endif
@@ -1895,7 +1919,7 @@ float CCompoundTargetReticle::CalculateClampedScale(CVector3f pos, float scale, 
   // framebuffer width in 4:3 and anamorphic 16:9 alike, so a clamp is a share of the screen
   // width. The port's viewport widens with the aspect (854 at 16:9), which shrank Trilogy's
   // scan brackets by a quarter.
-  pixelScale *= PortDisc::IsTrilogy(PortDisc::Current())
+  pixelScale *= PortDisc::IsTrilogy(PortDisc::Current()) || sPortTriScanDraw
                     ? 640.f
                     : static_cast< float >(CGraphics::GetViewport().mWidth);
 #else
@@ -2014,6 +2038,10 @@ void CCompoundTargetReticle::PortTriUpdateScanPointer(const CStateManager& mgr) 
   }
   xPortTriPointerPos = start + dir * dist;
   xPortTriPointerTarget = hitId; // fn_80015D0C: pointer target used by fn_80236A98.
+}
+
+bool CCompoundTargetReticle::PortTriScanOnly() const {
+  return !xPortTri && xPortTriScan && PortTrilogyHud::ScanVisor();
 }
 
 // @ fn_8023BB0C
@@ -2595,8 +2623,10 @@ void CCompoundTargetReticle::PortTriDrawScan(const CMatrix3f& rot, const CStateM
   const float it = 1.f - t;
   const CVector3f centre = x41c_scanCentre * it + x410_scanPrevCentre * t;
   const CVector3f size = x434_scanSize * it + x428_scanPrevSize * t;
+  sPortTriScanDraw = true;
   const float s = CalculateClampedScale(centre, 1.f, 120.f /* lbl_805C6CC8 */,
                                         120.f /* lbl_805C6CC8 */, mgr);
+  sPortTriScanDraw = false;
   const float hx = 0.5f * rstl::max_val(0.f, 0.85f /* lbl_805C6CDC */ * size.GetX());
   const float hz = 0.5f * rstl::max_val(0.f, 0.85f /* lbl_805C6CDC */ * size.GetZ());
   const CVector3f halfExt(hx, 0.f, -hz);

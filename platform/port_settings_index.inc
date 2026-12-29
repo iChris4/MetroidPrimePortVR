@@ -275,6 +275,7 @@
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Thermal Visor", "trilogy wii gamecube classic hud visor thermal"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "X-Ray Visor", "trilogy wii gamecube classic hud visor xray"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Morph Ball HUD", "trilogy wii gamecube classic hud ball"},
+{"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Main menu videos", "trilogy wii gamecube title intro movie front end"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Use the radial menus", "trilogy wii radial wheel beam visor menu mod enable disable"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Echoes arm cannon in first person", "echoes mp2 arm cannon gun first person viewmodel weapon missile launcher show hide toggle"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Play as Dark Samus", "echoes mp2 dark samus phazon body model character skin play as"},

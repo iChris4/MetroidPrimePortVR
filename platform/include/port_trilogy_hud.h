@@ -37,6 +37,29 @@ inline constexpr Root kRoots[] = {
     {"FRME_BallHud", FourCC("FRME"), FourCC("PRH6"), true},     {"FRME_ScanHudFlat", FourCC("FRME"), FourCC("PRH7"), true},
     {"STRG_Hud", FourCC("STRG"), FourCC("PRHS")},
 };
+// The scan visor's ring and brackets round what it points at. Apart from the HUD's: an import made
+// before them lacks them.
+inline constexpr Root kScanRoots[] = {
+    {"CMDL_ScanReticleRing", FourCC("CMDL"), FourCC("PRR0")},
+    {"CMDL_ScanReticleBracket", FourCC("CMDL"), FourCC("PRR1")},
+    {"CMDL_ScanReticleProgress", FourCC("CMDL"), FourCC("PRR2")},
+};
+// Trilogy's main menu movies, each under the GameCube one's name in a mod of their own.
+inline constexpr const char* kMenuModName = "trilogy-menu";
+struct Movie {
+  const char* name;    // the GameCube's, in Video/
+  const char* trilogy; // in fe/Video/mp1/
+};
+inline constexpr Movie kMovies[] = {
+    {"00_first_start.thp", "Mp1_wii_Titles_To_Logo.thp"},
+    {"01_startloop.thp", "Mp1_wii_Logo_Loop.thp"},
+    {"02_start_fileselect_A.thp", "Mp1_wii_Logo_To_Main.thp"},
+    {"03_fileselectloop.thp", "Mp1_wii_Main_Menu_Loop.thp"},
+    {"04_fileselect_playgame_A.thp", "Mp1_wii_Main_To_Game.thp"},
+    {"06_fileselect_GBA.thp", "Mp1_wii_Main_Menu_Loop.thp"},
+    {"07_GBAloop.thp", "Mp1_wii_Main_Menu_Loop.thp"},
+    {"08_GBA_fileselect.thp", "Mp1_wii_Main_Menu_Loop.thp"},
+};
 // The root of that name; null when there is none.
 const Root* FindRoot(const char* name);
 
@@ -49,6 +72,11 @@ enum Part { kPart_Combat, kPart_XRay, kPart_Thermal, kPart_Scan, kPart_Ball, kPa
 bool Shown();
 // The same of the visor's frame, when it was last loaded.
 bool VisorShown();
+// Whether the scan visor is Trilogy's: its lens in place of the dark surround, and no window until
+// something is scanned.
+bool ScanVisor();
+// Whether the movie at that path is one of the loaded trilogy-menu mod's: 640x448, to be shown 16:9.
+bool IsMenuMovie(const char* path);
 
 // A PAK's named resources ("FRME_BeamSelect" -> type and id). False when the header is cut short.
 struct Named {
@@ -89,9 +117,11 @@ struct State {
 // imported before (PortPalLanguages). False when a run is already going.
 bool Start(const std::string& path);
 State Status();
-// Whether the import is in the mods folder.
+// Whether the import is in the mods folder, and whether it has all this build's does.
 bool Installed();
-// Deletes the mod folder; a loaded one is served until the next reload.
+bool Complete();
+bool MenuInstalled();
+// Deletes the mod folders; a loaded one is served until the next reload.
 bool Remove();
 
 } // namespace PortTrilogyHud
