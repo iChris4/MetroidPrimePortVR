@@ -159,9 +159,11 @@ class Wiring(WiringCase):
         self.assertLess(text.index("DrawBuiltinMods();"), text.index('ImGui::SeparatorText("Other mods");'))
         # The built-in mods are never listed again under Other mods.
         other = text[text.index('ImGui::SeparatorText("Other mods");'):]
-        self.assertIn("mod.name == PortRemastered::kImportModName", other)
-        self.assertIn("mod.name == PortDreadSamus::kModName", other)
-        self.assertIn('ImGui::TextDisabled("No other mods.");', other)
+        own = text[text.index("DrawCharacterMenu();"):text.index('ImGui::SeparatorText("Other mods");')]
+        self.assertIn("mod.name == PortRemastered::kImportModName", own)
+        self.assertIn("mod.name == PortDreadSamus::kModName", own)
+        self.assertIn("PortCharacters::LoadsByChoice(mod.name)", own)
+        self.assertIn("if (own(mod)) {", other)
 
     def test_each_built_in_mod_has_a_section_with_its_switch_and_import(self):
         text, _body, prime, dread = builtin_bodies()

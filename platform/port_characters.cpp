@@ -1,10 +1,12 @@
 #include "port_characters_mod.h"
 
+#include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_hunters_mod.h"
 #include "port_other_m_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
+#include "port_remastered_import.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,12 +22,13 @@ struct Choice {
   int loaded[kSuits] = {};
 };
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
+int sAutomatic[kSuits] = {kSamusPrime, kSamusPrime, kSamusPrime, kSamusPrime};
 bool sCloak = true;
 std::set<uint32_t> sCloaked;
 
 bool Known(int character) {
   const int game = Game(character);
-  return character == kSamus || (character > 0 && game >= 1 && game < kGameCount && Number(character) <= Count(game));
+  return (character >= 0 && character < kSamusCount) || (character > 0 && game >= 1 && game < kGameCount && Number(character) <= Count(game));
 }
 } // namespace
 
@@ -41,8 +44,11 @@ int Count(int game) {
 }
 
 const char* Name(int character) {
-  if (character == kSamus || !Known(character)) {
-    return "Samus";
+  if (IsSamus(character) || !Known(character)) {
+    static constexpr const char* kSamusNames[] = {
+        "Samus (automatic)", "Samus (Prime 1)", "Samus (Prime 2: Echoes)", "Samus (Prime 3: Corruption)",
+        "Samus (Hunters)",   "Samus (Other M)", "Samus (Dread)",           "Samus (Prime Remastered)"};
+    return Known(character) ? kSamusNames[character] : kSamusNames[0];
   }
   const int number = Number(character);
   if (number == 0) {
@@ -55,6 +61,60 @@ const char* Name(int character) {
          : Game(character) == 3 ? PortPrime3Suits::kCharacters[number - 1]
          : Game(character) == 4 ? PortHunters::kNames[number - 1]
                                 : PortOtherM::kNames[number - 1];
+}
+
+const char* SamusMod(int samus) {
+  switch (samus) {
+  case kSamusEchoes: return PortEchoesSuits::kModName;
+  case kSamusPrime3: return PortPrime3Suits::kModName;
+  case kSamusHunters: return PortHunters::kModName;
+  case kSamusOtherM: return PortOtherM::kModName;
+  case kSamusDread: return PortDreadSamus::kModName;
+  case kSamusRemastered: return PortRemastered::kImportModName;
+  default: return "";
+  }
+}
+bool LoadsByChoice(const std::string& mod) {
+  for (int game = 1; game < kGameCount; ++game) {
+    if (mod == kGames[game].mod) {
+      return true;
+    }
+  }
+  return false;
+}
+void SetAutomatic(int suit, int samus) { sAutomatic[suit] = samus; }
+int Automatic(int suit) { return sAutomatic[suit]; }
+
+int SameArm(int part, int character) {
+  struct Same {
+    int first, last, as;
+    int part; // kPartCount for both arms
+  };
+  // Those that differ in colour at most: the Troopers' of Prime, its Flying and Aqua Pirates', Echoes'
+  // pirates' with their dark ones', Corruption's with the armoured ones'. The Federation's weapon is one.
+  static constexpr Same kSame[] = {
+      {102, 105, 102, kPartCount}, {107, 108, 107, kPartCount}, {203, 204, 203, kPartCount},
+      {205, 206, 205, kPartCount}, {311, 311, 309, kPartCount}, {312, 312, 310, kPartCount},
+      {303, 306, 304, kGun},       {304, 305, 304, kLeftArm},   {506, 506, 504, kGun},
+      {505, 506, 505, kLeftArm}};
+  for (const Same& same : kSame) {
+    if (character >= same.first && character <= same.last && (same.part == kPartCount || same.part == part)) {
+      return same.as;
+    }
+  }
+  return character;
+}
+const char* ArmName(int part, int character) {
+  switch (character) {
+  case 102: return "Troopers";
+  case 107: return "Flying and Aqua Pirates";
+  case 203: return "Space Pirate and Dark Pirate";
+  case 205: return "Pirate Commandos";
+  case 304: return part == kGun ? "Federation arm weapon" : "Federation Troopers";
+  case 504: return part == kGun ? "Adam and the heavy soldier" : Name(character);
+  case 505: return part == kGun ? Name(character) : "Federation soldiers";
+  default: return Name(character);
+  }
 }
 
 void Set(Part part, int suit, int character) {
@@ -75,6 +135,12 @@ int Wanted(Part part, int suit) {
   if (character == kOwn) {
     return Wanted(kBody, suit);
   }
+  if (character == kSamusHunters) {
+    return 403;
+  }
+  if (character == kSamusOtherM) {
+    return suit == 0 ? 501 : 502;
+  }
   if (character > 0 && Number(character) == 0) {
     const int game = Game(character);
     return character + (game == 1   ? PortPrimePirates::kSuitForms[suit]
@@ -84,6 +150,16 @@ int Wanted(Part part, int suit) {
                                     : PortOtherM::kSuitForms[suit]);
   }
   return character;
+}
+bool Wants(int character) {
+  for (int part = 0; part < kPartCount; ++part) {
+    for (int suit = 0; suit < kSuits; ++suit) {
+      if (Wanted(Part(part), suit) == character) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 void Load() {
   for (int part = 0; part < kPartCount; ++part) {

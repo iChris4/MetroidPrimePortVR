@@ -14,6 +14,7 @@
 #include "port_remastered_storage.h"
 #include "port_disc.h"
 #include "port_disc_verify.h"
+#include "port_characters_mod.h"
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_remastered_text.h"
@@ -898,7 +899,9 @@ void DrawMods() {
   {
     const std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
     for (const PortMods::ModInfo& mod : status.mods) {
-      const bool on = std::find(disabled.begin(), disabled.end(), mod.name) == disabled.end();
+      const bool on = std::find(disabled.begin(), disabled.end(), mod.name) == disabled.end() ||
+                      PortCharacters::LoadsByChoice(mod.name) ||
+                      (mod.name == PortDreadSamus::kModName && PortCharacters::Wants(PortCharacters::kSamusDread));
       const bool wanted = ModsEnabled() && on;
       restartRequired = restartRequired || (wanted && mod.pendingRestart);
       changed = changed || (wanted != mod.enabled && !(wanted && mod.pendingRestart));
@@ -943,15 +946,22 @@ void DrawMods() {
 
   DrawBuiltinMods();
 
+  DrawCharacterMenu();
+
   // The mods folder's other mods: the port's own are the sections above.
-  ImGui::SeparatorText("Other mods");
+  const auto own = [](const PortMods::ModInfo& mod) {
+    return mod.name == PortRemastered::kImportModName || mod.name == PortDreadSamus::kModName ||
+           mod.name.rfind("trilogy-", 0) == 0 || PortCharacters::LoadsByChoice(mod.name);
+  };
+  const bool others = !std::all_of(status.mods.begin(), status.mods.end(), own);
+  if (others) {
+    ImGui::SeparatorText("Other mods");
+  }
   std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
-  bool listed = false;
   for (const PortMods::ModInfo& mod : status.mods) {
-    if (mod.name == PortRemastered::kImportModName || mod.name == PortDreadSamus::kModName) {
+    if (own(mod)) {
       continue;
     }
-    listed = true;
     const auto found = std::find(disabled.begin(), disabled.end(), mod.name);
     bool on = found == disabled.end();
     ImGui::BeginDisabled(!sModsEnabled);
@@ -980,9 +990,6 @@ void DrawMods() {
       ImGui::SameLine();
       ImGui::TextColored(ThemeWarnColor(), "re-import needed");
     }
-  }
-  if (!listed) {
-    ImGui::TextDisabled("No other mods.");
   }
   if (PortMods::NativeTextureCount() > 0) {
     ImGui::TextDisabled("Native textures: %zu, %zu in use", PortMods::NativeTextureCount(), PortMods::NativeTexturesBound());

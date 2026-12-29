@@ -35,9 +35,15 @@ enum Gun {
 // Writes the left arm (PortArms::LeftId and the like) and the gun of `body`, whose CMDL id is `bodyId`.
 bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::string* error);
 
-// The sidearm by itself, in the closed right hand of `body` from its GUN_LCTR, its barrel along +X, as
-// CMDL `id`.
-bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error);
+// `part`, unskinned and in place, as part of `body` on its right forearm; `muzzle` is where the body's
+// GUN_LCTR goes. Its CINF is to be written from `own` afterwards.
+bool Attach(Body& body, PortEchoesSuits::PrimeCmdl part, const float (&muzzle)[3], std::string* error);
+// The sidearm in the closed right hand of `body`, likewise.
+bool AttachPistol(const Io& io, Body& body, std::string* error);
+// Leaves out what `body` has past `from` metres of its right elbow, inside what it wears there.
+bool Trim(Body& body, float from, std::string* error);
+// What `other` has on its right forearm and `body`, the same in shape, does not: its weapon.
+bool Graft(Body& body, const Body& other, std::string* error);
 
 // `model`, with float normals, and its skin the other way round: left for right, each joint in `others`
 // for the one given.

@@ -20,7 +20,6 @@
 #ifdef TARGET_PC
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
-#include "port_prime3_suits_mod.h"
 #include "port_characters_mod.h"
 #endif
 #include "rstl/math.hpp"
@@ -75,14 +74,7 @@ static bool PortDreadDoll(int suit) {
 }
 // Whether that body has its own cannon too (Dread, Dark Samus), so the beam model is not drawn.
 static bool PortDollHasCannon(int suit) {
-  const uint body = PortDreadSamus::DollBody(suit);
-  return PortDreadSamus::HasOwnCannon(body) && !PortPrime3Suits::HoldsWeapon(body);
-}
-// The beam's model, or the weapon the character holds in its place.
-static SObjectTag PortDollBeam(const char* name, int suit) {
-  const SObjectTag* tag = gpResourceFactory->GetResourceIdByName(name);
-  return SObjectTag(tag->GetType(),
-                    PortPrime3Suits::HandWeapon(tag->GetId(), PortDreadSamus::DollBody(suit)));
+  return PortDreadSamus::HasOwnCannon(PortDreadSamus::DollBody(suit));
 }
 #endif
 
@@ -134,7 +126,7 @@ CSamusDoll::CSamusDoll(const CDependencyGroup& suitDgrp, const CDependencyGroup&
 #endif
 , x1ec_itemScreenSamus(gpSimplePool->GetObj("ANCS_ItemScreenSamus"))
 #ifdef TARGET_PC
-, x1f4_invBeam(gpSimplePool->GetObj(PortDollBeam(skBeamModels[beam], suit)))
+, x1f4_invBeam(gpSimplePool->GetObj(skBeamModels[beam]))
 #else
 , x1f4_invBeam(gpSimplePool->GetObj(skBeamModels[beam]))
 #endif

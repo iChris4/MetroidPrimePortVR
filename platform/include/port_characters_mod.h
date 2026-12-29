@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 // Who is played, and with whose arms: one list of the characters of every game's import, chosen for
 // all the suits or for each, for the game, the menu and the mod loader (port_mods.cpp).
@@ -9,7 +10,31 @@ namespace PortCharacters {
 // A character is 100 times its game (kGames) plus its number there: PortPrimePirates::kForms,
 // PortEchoesSuits::kForms, PortPrime3Suits::kCharacters, PortHunters::kNames and PortOtherM::kNames. 0 is Samus, and a game's own hundred a
 // pirate, a hunter or a character of that game for each suit.
-inline constexpr int kSamus = 0;
+// Samus' own suits, by the game they are of: her bodies, Morph Balls, left arms and arm cannon.
+enum ESamus {
+  kSamus = 0, // whichever of the imported suits loads last, as mods do
+  kSamusPrime = 1,
+  kSamusEchoes = 2,
+  kSamusPrime3 = 3,
+  kSamusHunters = 4, // one of PortHunters' characters
+  kSamusOtherM = 5,  // two of PortOtherM's, the Varia Suit from the Varia on
+  kSamusDread = 6,
+  kSamusRemastered = 7,
+};
+inline constexpr int kSamusCount = 8;
+constexpr bool IsSamus(int character) { return character < 100; }
+// The mod those suits are from, empty for none.
+const char* SamusMod(int samus);
+// Whether a mod of the port's own only has characters to pick, so that it loads whenever it is there
+// and what is picked decides what shows: mods_disabled only keeps its suits out of kSamus.
+bool LoadsByChoice(const std::string& mod);
+// What kSamus came to for a suit when the mods last loaded.
+void SetAutomatic(int suit, int samus);
+int Automatic(int suit);
+// Characters whose arm is the same as another's are one in the lists of arms: that other, or itself.
+int SameArm(int part, int character);
+const char* ArmName(int part, int character);
+
 inline constexpr struct {
   const char* name;
   const char* mod;
@@ -38,6 +63,7 @@ void Set(Part part, int suit, int character);
 int Get(Part part, int suit);
 // What they come to for a suit: a character, or 0.
 int Wanted(Part part, int suit);
+bool Wants(int character); // for any part of any suit
 void Load();
 int Loaded(Part part, int suit); // as the mods last loaded
 bool Applied();

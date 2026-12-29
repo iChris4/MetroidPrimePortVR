@@ -1486,8 +1486,7 @@ void PumpBeam(const CStateManager& mgr) {
     s.beam = beam;
     s.beamData.reset();
     s.beamModel.reset();
-    const CAssetId id = PortPrime3Suits::HandWeapon(
-        gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam)), PortDreadSamus::CutsceneBody(s.loadedChar));
+    const CAssetId id = gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam));
     if (gpSimplePool->HasObject(SObjectTag('CMDL', id))) {
       s.beamModel.reset(new TToken<CModel>(gpSimplePool->GetObj(SObjectTag('CMDL', id))));
       s.beamModel->Lock();
@@ -1861,8 +1860,7 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
                              : flags);
   // Prime's cannon at the hand locator, unless a mod's body carries its own.
   const uint32_t bodyId = PortDreadSamus::CutsceneBody(s.loadedChar);
-  const bool drawGun =
-      s.beamData && (!PortDreadSamus::HasOwnCannon(bodyId) || PortPrime3Suits::HoldsWeapon(bodyId));
+  const bool drawGun = s.beamData && !PortDreadSamus::HasOwnCannon(bodyId);
   const CTransform4f gun = drawGun ? xf * s.body->GetScaledLocatorTransform("GUN_LCTR") : xf;
   if (drawGun) {
     s.beamData->Touch(mgr, 0);

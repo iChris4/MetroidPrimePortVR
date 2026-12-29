@@ -22,7 +22,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 10: the weapon with its materials.
 // 11: the characters' arms, the sidearm and the weapon's lights by beam.
 // 12: the characters' weapons straight before the eyes, Zero Suit Samus' hand on a grip.
-inline constexpr int kVersion = 12;
+// 13: left hands where Prime's is, the weapons part of the bodies.
+inline constexpr int kVersion = 13;
 
 // Corruption's people to play as, by number (PortCharacters; 0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
@@ -47,20 +48,10 @@ inline constexpr int kBodySuits[] = {0, 1, 1, 2, 3, 3, 0, 1, 2, 3, 0, 1, 2, 3};
 // A pirate for each suit, from the weakest to the strongest.
 inline constexpr int kSuitPirates[kSuitCount] = {9, 10, 12, 11};
 
-// The Federation's arm weapon in place of the arm cannon, in first person (setting
-// prime3_federation_weapon, from the next beam selected) and in the hands of those who carry one. Each
-// beam's ANCS and its model go under a variant id, as Cannon's do; HandWeapon is the unskinned model
-// at GUN_LCTR, its barrel along +X as the game's own cinematic beams have it.
+// The Federation's arm weapon as a first-person gun, for those who wear one (PortCharacters): each
+// beam's ANCS and its model go under a variant id, as Cannon's do.
 constexpr uint32_t Weapon(uint32_t id) { return PortModelVariant::Id(id, 0x475746); } // "GWF"
-inline constexpr uint32_t kHandWeapon = PortModelVariant::Id(0x19AE626C, 0x475748);   // "GWH"
-void SetWeaponShown(bool shown);
-bool WeaponShown();
-// The model to draw at the hand of a body for a beam's: kHandWeapon or the sidearm (PortArms::kPistol)
-// where the body holds one, else that one.
-uint32_t HandWeapon(uint32_t beamCmdl, uint32_t bodyCmdl);
-// Whether that body, a character's, has the weapon drawn on its arm.
-bool HoldsWeapon(uint32_t bodyCmdl);
-// Whether that body, a Space Pirate's, has a weapon of its own whose muzzle its GUN_LCTR is.
+// Whether that body's GUN_LCTR is the muzzle of a weapon of its own: a Space Pirate's, or what others hold.
 bool OwnMuzzle(uint32_t bodyCmdl);
 
 } // namespace PortPrime3Suits

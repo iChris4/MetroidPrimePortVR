@@ -2,6 +2,9 @@
 // renderer/disc/settings and generated resources are stubbed; no game data needed.
 #include "port_mods.h"
 #include "port_ball_looks.h"
+#include "port_characters_mod.h"
+#include "port_echoes_suits_mod.h"
+#include "port_prime3_suits_mod.h"
 #include "port_suit_colours.h"
 #include "port_debug.h"
 #include "port_disc.h"
@@ -178,6 +181,52 @@ int main() {
   scan();
   Check(!PortMods::CurrentStatus().mods[0].enabled && !PortMods::CurrentStatus().mods[0].pendingRestart &&
         PortMods::NativeTextureCount() == 0 && overlays == 0, "global mods-off not preserved");
+  modsOn = true;
+
+  // Samus' suits by game: every import's are there, and what is picked decides.
+  fs::remove_all(root / "dread-samus");
+  const uint32_t body = PortEchoesSuits::kDarkBodies[0].cmdl;
+  const int suit = PortPrime3Suits::kBodySuits[0];
+  const uint32_t gun = PortEchoesSuits::Cannon(PortEchoesSuits::kGuns[0].cmdl);
+  for (const char* const name : {"dread-samus", "echoes-suits", "prime3-suits"}) {
+    fs::create_directories(root / name);
+    for (const uint32_t id : {body, gun}) {
+      if (id == gun && std::string(name) == "dread-samus") {
+        continue;
+      }
+      char file[16];
+      std::snprintf(file, sizeof(file), "%08X.CMDL", id);
+      std::ofstream(root / name / file) << "fixture";
+    }
+  }
+  const auto from = [&](uint32_t id) {
+    return fs::path(PortMods::ResourceProvider(0x434d444c, id)).filename().string();
+  };
+  using namespace PortCharacters;
+  PortMods::Initialize();
+  Check(from(body) == "dread-samus" && Automatic(suit) == kSamusDread, "Dread's suit is not over the other imports'");
+  disabled = "dread-samus,prime3-suits";
+  PortMods::Initialize();
+  Check(from(body) == "echoes-suits" && from(gun) == "echoes-suits", "a suit switched off is still automatic");
+  Set(kBody, kEverySuit, kSamusPrime3);
+  PortMods::Initialize();
+  Check(from(body) == "prime3-suits" && from(gun) == "prime3-suits", "Prime 3's Samus was not served");
+  Set(kGun, kEverySuit, kSamusEchoes);
+  PortMods::Initialize();
+  Check(from(body) == "prime3-suits" && from(gun) == "echoes-suits", "one game's Samus with another's cannon");
+  Set(kBody, kEverySuit, kSamusDread);
+  PortMods::Initialize();
+  Check(from(body) == "dread-samus", "Dread's Samus was not served while its mod is off");
+  Set(kBody, kEverySuit, kSamusPrime);
+  Set(kGun, kEverySuit, kOwn);
+  PortMods::Initialize();
+  Check(from(body).empty() && from(gun).empty(), "Prime's own Samus was replaced");
+  Set(kBody, kEverySuit, kSamusHunters);
+  Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
+  Set(kBody, kEverySuit, kSamusOtherM);
+  Check(Wanted(kBody, 0) == 501 && Wanted(kBody, 1) == 502, "Other M's Samus");
+  Check(SameArm(kGun, 105) == 102 && SameArm(kGun, 306) == 304 && SameArm(kLeftArm, 303) == 303 &&
+        SameArm(kLeftArm, 504) == 504 && SameArm(kGun, 312) == 310, "arms that are the same");
   fs::remove_all(root); // only this test's fixture
   return 0;
 }

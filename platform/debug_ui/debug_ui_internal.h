@@ -516,6 +516,7 @@ void DrawPrime3SuitsImport();
 void DrawMods();
 // remastered.cpp: the Mods page's built-in mods (Remastered's models, Dread's Samus).
 void DrawBuiltinMods();
+void DrawCharacterMenu();
 
 // game_sections.cpp
 void DrawCutscenesSection();

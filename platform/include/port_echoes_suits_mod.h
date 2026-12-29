@@ -27,7 +27,8 @@ inline constexpr const char* kStampName = ".echoes-suits-version";
 // 12: the Dark Pirate Commando.
 // 13: the arms of Dark Samus and the pirates.
 // 14: the characters' weapons straight before the eyes.
-inline constexpr int kVersion = 14;
+// 15: left hands where Prime's is.
+inline constexpr int kVersion = 15;
 
 // The first-person arm cannon (CGunWeapon::LoadGunModels: characters 0 and 1 of each beam's ANCS).
 // Echoes' gun and hologram have Prime's ids and are skinned on its own CINF 46ED31E0, the same 50
@@ -53,7 +54,7 @@ inline constexpr uint32_t kBeamAncs[] = {0x41B63D84, 0xC1135EA3, 0x02B4357C, 0x6
 inline constexpr int kCannonKey = 0x4D5032;  // "MP2"
 inline uint32_t Cannon(uint32_t id) { return PortModelVariant::Id(id, kCannonKey); }
 // The ANCS CGunWeapon::LoadGunModels loads for a beam's ANCS: Cannon(ancs) while the mod serves it
-// and the setting echoes_first_person_cannon (SetFirstPersonCannonShown) is on, else ancs.
+// and it is the arm cannon picked (PortCharacters::kGun), else ancs.
 uint32_t GunAncs(uint32_t ancs, int suit);
 // Whether the body served there lets its inside show (Dark Samus' last form): it has no depth of its own
 // drawn first then.
@@ -61,8 +62,6 @@ bool SeeThrough(uint32_t bodyCmdl);
 // Whose arm cannon first person shows that way: 0 Prime's (or Dread's, which covers it), 1 Echoes',
 // 2 Corruption's.
 int GunGame();
-void SetFirstPersonCannonShown(bool shown);
-bool FirstPersonCannonShown();
 
 // The Prime body CMDLs the mod writes (PortEchoesSuits::kTargets and kCopies): cutscene Varia,
 // Gravity, Phazon, the Tallon Phazon copy, in-game Varia, Gravity, Phazon, then the doll's Varia,

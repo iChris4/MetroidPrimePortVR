@@ -12,7 +12,6 @@ constexpr uint32_t LeftId(uint32_t body) { return PortModelVariant::Id(body, 0x4
 constexpr uint32_t LeftSkinId(uint32_t body) { return PortModelVariant::Id(body, 0x41524B); } // "ARK"
 // One of Prime's gun resources (a beam's ANCS, PortEchoesSuits::kGuns' model and skin).
 constexpr uint32_t GunId(uint32_t id, uint32_t body) { return PortModelVariant::Id(id, int(body)); }
-inline constexpr uint32_t kPistol = PortModelVariant::Id(0x19AE626C, 0x50534C); // "PSL", in the hand
 
 // Prime's left arms by suit in PortPrime3Suits::kSuitNames' order.
 inline constexpr struct {

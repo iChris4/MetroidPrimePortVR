@@ -3602,17 +3602,6 @@ void CmdDreadCannon() {
   Finish();
 }
 
-void CmdEchoesCannon() {
-  const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortEchoesSuits::SetFirstPersonCannonShown(value == "1");
-  } else if (!value.empty()) {
-    return Finish("usage: echoescannon [0|1]");
-  }
-  Out(PortEchoesSuits::FirstPersonCannonShown() ? "echoescannon 1" : "echoescannon 0");
-  Finish();
-}
-
 void CmdCharacter() {
   using namespace PortCharacters;
   static constexpr const char* kParts[] = {"body", "left", "gun"};
@@ -5277,9 +5266,6 @@ const CommandSpec kCommands[] = {
     {"visorfx", CmdHelmetVisorFx, nullptr, ""},
     {"dreadcannon", CmdDreadCannon, nullptr,
      "dreadcannon [0|1]   the Dread arm cannon in first person (dread_first_person_cannon); prints it"},
-    {"echoescannon", CmdEchoesCannon, nullptr,
-     "echoescannon [0|1]  the Echoes arm cannon in first person (echoes_first_person_cannon), from the "
-     "next beam selected; prints it"},
     {"character", CmdCharacter, nullptr,
      "character [body|left|gun] [suit] [n]  who is played and with whose arms: 100 Prime's, 200 Echoes', 300 "
      "Corruption's plus the character's number, 0 Samus, -1 as every suit, -2 the body's own; from the next mod reload"},

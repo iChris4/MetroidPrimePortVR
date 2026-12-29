@@ -11,7 +11,8 @@ namespace PortOtherM {
 inline constexpr const char* kModName = "other-m";
 inline constexpr const char* kStampName = ".other-m-version";
 // Bump when the output changes.
-inline constexpr int kVersion = 1;
+// 2: left hands where Prime's is.
+inline constexpr int kVersion = 2;
 
 // By number, from 1 (PortCharacters).
 inline constexpr const char* kNames[] = {"Samus, Power Suit (Other M)", "Samus, Varia Suit (Other M)",

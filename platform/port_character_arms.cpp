@@ -118,10 +118,23 @@ Bytes JoinSet(const Set& set) {
 }
 uint32_t VertexFlags(const Bytes& material) { return U32(material, 8 + size_t(U32(material, 4)) * 4); }
 
+// Where the corners of a triangle are, each as a display list has it.
+std::array<std::array<float, 3>, 3> Places(const PrimeCmdl& model, const std::array<Bytes, 3>& corners) {
+  std::array<std::array<float, 3>, 3> out;
+  for (size_t c = 0; c < 3; ++c) {
+    for (size_t k = 0; k < 3; ++k) {
+      out[c][k] = F32(model.arrays[0], size_t(U16(corners[c], 0)) * 12 + k * 4);
+    }
+  }
+  return out;
+}
+
 // The triangles of `in` that lie on `keep`'s joints, each vertex with its weights on those alone; the
 // vertices in runs of equal weights, as a Prime skin counts them.
+// `leave`: a triangle of them, by its corners' positions, to leave out.
+using Leave = std::function<bool(const std::array<std::array<float, 3>, 3>& corners)>;
 bool Cut(const Body& body, const std::set<uint32_t>& keep, PrimeCmdl& out, std::vector<Weights>& weights,
-         std::string* error) {
+         std::string* error, const Leave& leave = nullptr) {
   const PrimeCmdl& in = body.cmdl;
   Set set;
   if (in.materialSets.empty() || in.arrays.size() < 4 || (U32(in.header, 8) & 0x2) != 0 ||
@@ -201,6 +214,9 @@ bool Cut(const Body& body, const std::set<uint32_t>& keep, PrimeCmdl& out, std::
           if (position >= skin.size() || skin[position].empty()) {
             return;
           }
+        }
+        if (leave && leave(Places(in, t.corners))) {
+          return;
         }
         for (const Bytes& v : t.corners) {
           vertices.emplace(std::make_tuple(skin[U16(v, 0)], U16(v, 0), U16(v, 2)), 0);
@@ -346,12 +362,65 @@ bool WriteLeft(const Io& io, uint32_t bodyId, const Body& body, std::string* err
   }
   const float* const from = body.own.joints[size_t(elbow)].head;
   const float* const to = arm.joints[size_t(toElbow)].head;
+  // The hand where Prime's is, whatever the length and slant of the forearm: from the elbow to the wrist
+  // or, for an arm that has none, to where it ends.
+  const int wrist = FindJoint(body.own, "l_wrist"), toWrist = FindJoint(arm, "l_wrist");
+  const std::set<uint32_t> hand = Below(body.own, "l_wrist");
+  const bool hasHand = wrist >= 0 && std::any_of(weights.begin(), weights.end(), [&](const Weights& held) {
+    return std::any_of(held.begin(), held.end(), [&](const auto& w) { return hand.count(w.first) != 0; });
+  });
+  float reach[3] = {-1.f, 0.f, 0.f}, wanted = 0.f;
+  if (hasHand) {
+    for (int k = 0; k < 3; ++k) {
+      reach[k] = body.own.joints[size_t(wrist)].head[k] - from[k];
+    }
+    wanted = toWrist >= 0 ? arm.joints[size_t(toWrist)].head[1] - to[1] : 0.287f;
+  } else {
+    float end = 1e9f, count = 0.f;
+    for (size_t i = 0; i < weights.size(); ++i) {
+      end = std::min(end, F32(model.arrays[0], i * 12));
+    }
+    reach[0] = 0.f;
+    for (size_t i = 0; i < weights.size(); ++i) {
+      if (F32(model.arrays[0], i * 12) < end + 0.05f) {
+        for (size_t k = 0; k < 3; ++k) {
+          reach[k] += F32(model.arrays[0], i * 12 + k * 4) - from[k];
+        }
+        count += 1.f;
+      }
+    }
+    for (float& v : reach) {
+      v /= std::max(count, 1.f);
+    }
+    wanted = 0.45f; // Prime's fingertips
+  }
+  const float far = std::sqrt(reach[0] * reach[0] + reach[1] * reach[1] + reach[2] * reach[2]);
+  if (far < 0.05f) {
+    return Fail(error, "no left forearm");
+  }
+  const float size = std::clamp(wanted / far, 0.45f, 1.6f);
   // A body's arm lies along -X with its thumb forward; Prime's points along +Y, its thumb up.
-  const auto lay = [](float* v) {
-    const float in[3] = {v[0], v[1], v[2]};
-    v[0] = -in[2];
-    v[1] = -in[0];
-    v[2] = in[1];
+  const auto plain = [](const float* v, float* laid) {
+    laid[0] = -v[2];
+    laid[1] = -v[0];
+    laid[2] = v[1];
+  };
+  float along[3];
+  plain(reach, along);
+  for (float& v : along) {
+    v /= far;
+  }
+  // Then the shortest turn from the forearm's way to +Y.
+  const auto lay = [&](float* v) {
+    float in[3];
+    plain(v, in);
+    const float axis_[3] = {-along[2], 0.f, along[0]};
+    const float cross[3] = {axis_[1] * in[2] - axis_[2] * in[1], axis_[2] * in[0] - axis_[0] * in[2],
+                            axis_[0] * in[1] - axis_[1] * in[0]};
+    const float dot = (axis_[0] * in[0] + axis_[2] * in[2]) / std::max(1.f + along[1], 0.05f);
+    for (int k = 0; k < 3; ++k) {
+      v[k] = in[k] * along[1] + cross[k] + axis_[k] * dot;
+    }
   };
   const auto place = [&](const float* p, float* out) {
     for (int k = 0; k < 3; ++k) {
@@ -359,7 +428,7 @@ bool WriteLeft(const Io& io, uint32_t bodyId, const Body& body, std::string* err
     }
     lay(out);
     for (int k = 0; k < 3; ++k) {
-      out[k] += to[k];
+      out[k] = out[k] * size + to[k];
     }
   };
   // The upper arm turned to Prime's, which comes from behind and above.
@@ -889,6 +958,133 @@ bool BeamSets(const Io& io, PrimeCmdl& gun, bool blue, std::string* error) {
   return true;
 }
 
+bool Attach(Body& body, PrimeCmdl part, const float (&muzzle)[3], std::string* error) {
+  const int elbow = FindJoint(body.own, "r_elbow"), gun = FindJoint(body.own, "gun_lctr");
+  if (elbow < 0 || gun < 0 || body.cmdl.materialSets.empty() || part.materialSets.empty()) {
+    return Fail(error, "no right arm");
+  }
+  body.cmdl.materialSets.resize(1);
+  part.materialSets.resize(1);
+  Set32(part.header, 8, U32(part.header, 8) | (U32(body.cmdl.header, 8) & 0x1));
+  if (!PortEchoesSuits::MergeCmdl(body.cmdl, part, error)) {
+    return false;
+  }
+  // Its vertices, and what is left of the arrays' padding, on the forearm: eight whole entries of 12 bytes
+  // to each 32 of padding.
+  const size_t count = (std::max(body.cmdl.arrays[0].size(), body.cmdl.arrays[1].size()) / 12 + 7) & ~size_t(7);
+  body.cmdl.arrays[0].resize(count * 12, 0);
+  body.cmdl.arrays[1].resize(count * 12, 0);
+  const uint32_t groups = U32(body.cskr, 0);
+  size_t at = 4, covered = 0;
+  for (uint32_t g = 0; g < groups; ++g) {
+    at += 4 + size_t(U32(body.cskr, at)) * 8;
+    covered += U32(body.cskr, at);
+    at += 4;
+  }
+  if (at > body.cskr.size() || covered > count) {
+    return Fail(error, "body skin not understood");
+  }
+  body.cskr.resize(at);
+  Set32(body.cskr, 0, groups + 1);
+  for (const uint32_t value : {1u, body.own.joints[size_t(elbow)].id, Bits(1.f), uint32_t(count - covered), 0xFFFFFFFFu,
+                               uint32_t(count), 0xFFFFFFFFu, uint32_t(count)}) {
+    Put32(body.cskr, value);
+  }
+  std::copy_n(muzzle, 3, body.own.joints[size_t(gun)].head);
+  return true;
+}
+
+bool Trim(Body& body, float from, std::string* error) {
+  Set set;
+  const int elbow = FindJoint(body.own, "r_elbow");
+  if (elbow < 0 || body.cmdl.materialSets.empty() || !SplitSet(body.cmdl.materialSets[0], set)) {
+    return Fail(error, "body layout not understood");
+  }
+  const float edge = body.own.joints[size_t(elbow)].head[0] + from;
+  const auto beyond = [&](const Bytes& corner) { return F32(body.cmdl.arrays[0], size_t(U16(corner, 0)) * 12) > edge; };
+  for (Bytes& surface : body.cmdl.surfaces) {
+    const uint32_t material = U32(surface, 12), length = U32(surface, 16) & 0x7FFFFFFF;
+    if (material >= set.materials.size() || length > surface.size()) {
+      return Fail(error, "surface not understood");
+    }
+    size_t size = 0;
+    for (int a = 0; a < 11; ++a) {
+      size += (VertexFlags(set.materials[material]) >> (2 * a) & 3) != 0 ? 2 : 0;
+    }
+    std::vector<Bytes> kept;
+    for (size_t p = surface.size() - length; p + 3 <= surface.size() && surface[p] != 0;) {
+      const uint32_t op = surface[p] & 0xF8, count = U16(surface, p + 1);
+      p += 3;
+      if (size == 0 || p + size_t(count) * size > surface.size() || (op != 0x90 && op != 0x98 && op != 0xA0)) {
+        return Fail(error, "primitive not known");
+      }
+      for (uint32_t i = 0; i + 2 < count; i += op == 0x90 ? 3 : 1) {
+        const uint32_t corners[3] = {op == 0xA0 ? 0 : op == 0x98 && i % 2 != 0 ? i + 1 : i,
+                                     op == 0xA0 ? i + 1 : op == 0x98 && i % 2 != 0 ? i : i + 1, i + 2};
+        Bytes made[3];
+        bool gone = true;
+        for (int c = 0; c < 3; ++c) {
+          const auto start = surface.begin() + std::ptrdiff_t(p + size_t(corners[c]) * size);
+          made[c].assign(start, start + std::ptrdiff_t(size));
+          gone = gone && beyond(made[c]);
+        }
+        if (!gone) {
+          kept.insert(kept.end(), made, made + 3);
+        }
+      }
+      p += size_t(count) * size;
+    }
+    Bytes list;
+    for (size_t start = 0; start < kept.size(); start += 60000) {
+      const size_t count = std::min<size_t>(kept.size() - start, 60000);
+      list.push_back(0x90);
+      Put16(list, uint32_t(count));
+      for (size_t i = start; i < start + count; ++i) {
+        list.insert(list.end(), kept[i].begin(), kept[i].end());
+      }
+    }
+    list.push_back(0);
+    Pad32(list);
+    surface.resize(surface.size() - length);
+    Set32(surface, 16, 0x80000000u | uint32_t(list.size()));
+    surface.insert(surface.end(), list.begin(), list.end());
+  }
+  return true;
+}
+
+bool Graft(Body& body, const Body& other, std::string* error) {
+  // What `body` has already: a corner is the same within a centimetre.
+  const auto key = [](float v, int step) { return int(std::floor(v * 100.f)) + step; };
+  std::map<std::array<int, 3>, std::vector<std::array<float, 3>>> cells;
+  for (size_t at = 0; at + 12 <= body.cmdl.arrays[0].size(); at += 12) {
+    const std::array<float, 3> p = {F32(body.cmdl.arrays[0], at), F32(body.cmdl.arrays[0], at + 4), F32(body.cmdl.arrays[0], at + 8)};
+    cells[{key(p[0], 0), key(p[1], 0), key(p[2], 0)}].push_back(p);
+  }
+  const auto known = [&](const std::array<float, 3>& p) {
+    for (int step = 0; step < 27; ++step) {
+      const auto cell = cells.find({key(p[0], step % 3 - 1), key(p[1], step / 3 % 3 - 1), key(p[2], step / 9 - 1)});
+      for (const auto& q : cell != cells.end() ? cell->second : std::vector<std::array<float, 3>>()) {
+        if (std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.01f) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  PrimeCmdl part;
+  std::vector<Weights> weights;
+  const int gun = FindJoint(other.own, "gun_lctr");
+  return gun >= 0 &&
+         Cut(other, Below(other.own, "r_elbow"), part, weights, error,
+             [&](const auto& corners) { return known(corners[0]) && known(corners[1]) && known(corners[2]); }) &&
+         [&] {
+           Move(part, weights.size(), [](size_t, float*, float*) {});
+           const float muzzle[3] = {other.own.joints[size_t(gun)].head[0], other.own.joints[size_t(gun)].head[1],
+                                    other.own.joints[size_t(gun)].head[2]};
+           return Attach(body, std::move(part), muzzle, error);
+         }();
+}
+
 bool Mirror(PrimeCmdl& model, std::vector<uint8_t>& cskr, const std::map<uint32_t, uint32_t>& others, std::string* error) {
   Set set;
   if (model.materialSets.empty() || !SplitSet(model.materialSets[0], set) || (U32(model.header, 8) & 0x2) != 0) {
@@ -994,14 +1190,12 @@ bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::st
          (gun == kGun_None || WriteGun(io, bodyId, body, gun, error));
 }
 
-bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error) {
+bool AttachPistol(const Io& io, Body& body, std::string* error) {
   PrimeCmdl model, arm;
   std::vector<Weights> weights;
-  const int gun = FindJoint(body.own, "gun_lctr");
-  if (gun < 0 || !Cut(body, Below(body.own, "r_elbow"), arm, weights, error)) {
-    return Fail(error, "no right arm");
+  if (!Cut(body, Below(body.own, "r_elbow"), arm, weights, error)) {
+    return false;
   }
-  const float* const from = body.own.joints[size_t(gun)].head;
   float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
   Move(arm, weights.size(), [](size_t, float*, float*) {});
   const float end = F32(arm.header, 24);
@@ -1012,10 +1206,9 @@ bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error
     }
   }
   // PistolModel's axes: the barrel along +Y.
-  const float hand[3] = {-((low[1] + high[1]) / 2.f - from[1]), (low[0] + high[0]) / 2.f - from[0],
-                         (low[2] + high[2]) / 2.f - from[2]};
-  return MakePistol(io, hand, true, model, error) &&
-         (io.write(Hex8(id) + ".CMDL", PortEchoesSuits::WriteCmdl(model)) || Fail(error, "could not write the sidearm"));
+  const float hand[3] = {-(low[1] + high[1]) / 2.f, (low[0] + high[0]) / 2.f, (low[2] + high[2]) / 2.f};
+  const float muzzle[3] = {hand[1] + kPistolMuzzle[1], -hand[0], hand[2] + kPistolMuzzle[2]};
+  return MakePistol(io, hand, true, model, error) && Attach(body, std::move(model), muzzle, error);
 }
 
 } // namespace PortCharacterArms

@@ -15,7 +15,8 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 3: their arms, and the Shadow Pirate.
 // 4: the Flying and Aqua Pirates.
 // 5: their weapons straight before the eyes, the Flying and Aqua Pirates' on the right.
-inline constexpr int kVersion = 5;
+// 6: left hands where Prime's is, the Shadow Pirate armed, the Flying Pirates' feet the right way round.
+inline constexpr int kVersion = 6;
 
 // By number (PortCharacters).
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",

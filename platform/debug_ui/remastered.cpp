@@ -343,20 +343,21 @@ void DrawRemasteredParts() {
 // import is not there greyed out.
 void DrawCharacterCombo(const char* label, PortCharacters::Part part, int suit, const PortMods::Status& status) {
   using namespace PortCharacters;
-  const auto name = [](int character) {
-    if (character > 0 && Number(character) == 0) {
+  const auto name = [part](int character) {
+    if (character >= 100 && Number(character) == 0) {
       return std::string(Name(character)) + " (" + kGames[Game(character)].name + ")";
     }
     return std::string(character == kSame  ? "Same as every suit"
                        : character == kOwn ? "The character's own"
-                                           : Name(character));
+                       : part == kBody     ? Name(character)
+                                           : ArmName(part, SameArm(part, character)));
   };
   const int now = Get(part, suit);
   if (!ImGui::BeginCombo(label, name(now).c_str(), ImGuiComboFlags_HeightLarge)) {
     return;
   }
   const auto pick = [&](int character, bool there) {
-    if (ImGui::Selectable((name(character) + "##" + std::to_string(character)).c_str(), character == now,
+    if (ImGui::Selectable((name(character) + "##" + std::to_string(character)).c_str(), character == now || (part != kBody && character == SameArm(part, now)),
                           there ? 0 : ImGuiSelectableFlags_Disabled)) {
       Set(part, suit, character);
       MarkDirty();
@@ -368,32 +369,60 @@ void DrawCharacterCombo(const char* label, PortCharacters::Part part, int suit, 
   if (part != kBody) {
     pick(kOwn, true);
   }
-  pick(kSamus, true);
+  const auto there = [&](const char* modName) {
+    return !ModImportStale(status, modName) &&
+           std::any_of(status.mods.begin(), status.mods.end(), [&](const PortMods::ModInfo& m) {
+             // Dread's loads once something of it is picked.
+             return m.name == modName && (m.enabled || m.name == PortDreadSamus::kModName);
+           });
+  };
+  ImGui::SeparatorText("Samus");
+  for (int samus = kSamus; samus < kSamusCount; ++samus) {
+    pick(samus, *SamusMod(samus) == '\0' || there(SamusMod(samus)));
+  }
   for (int game = 1; game < kGameCount; ++game) {
-    const auto mod = std::find_if(status.mods.begin(), status.mods.end(),
-                                  [&](const PortMods::ModInfo& m) { return m.name == kGames[game].mod; });
-    const bool there = mod != status.mods.end() && mod->enabled && !ModImportStale(status, kGames[game].mod);
-    ImGui::SeparatorText(there ? kGames[game].name : (std::string(kGames[game].name) + " (not imported or off)").c_str());
+    const bool imported = there(kGames[game].mod);
+    ImGui::SeparatorText(imported ? kGames[game].name : (std::string(kGames[game].name) + " (not imported)").c_str());
     for (int number = suit == kEverySuit ? 0 : 1; number <= Count(game); ++number) {
-      pick(game * 100 + number, there);
+      const int character = game * 100 + number;
+      // Hunters' and Other M's Samus are in her group, and arms that are the same are listed once.
+      const bool samus = character == 403 || character == 501 || character == 502;
+      if (!samus && (part == kBody || SameArm(part, character) == character)) {
+        pick(character, imported);
+      }
     }
   }
   ImGui::EndCombo();
 }
 
+// Whether a mod of characters is there: it always loads, and the character menu picks from it.
+void DrawImported(const PortMods::Status& status, const char* modName) {
+  if (std::none_of(status.mods.begin(), status.mods.end(),
+                   [&](const PortMods::ModInfo& m) { return m.name == modName; })) {
+    ImGui::TextDisabled("Not imported yet.");
+  } else if (ModImportStale(status, modName)) {
+    ImGui::TextColored(ThemeWarnColor(), "Imported by an older version: re-import.");
+  } else {
+    ImGui::TextDisabled("Imported: pick from it in Select a character.");
+  }
+}
+
 // Who is played, and whose arms the first person has: every game's characters in one list.
 void DrawCharacters(const PortMods::Status& status) {
   using namespace PortCharacters;
-  ImGui::TextWrapped("Any character with any other's arms, from the games imported below.");
+  ImGui::TextWrapped("Whose suits Samus wears, or who is played in her place, with any other's arms, from the games "
+                     "imported above.");
   DrawCharacterCombo("Character", kBody, kEverySuit, status);
   ItemHelp("The body in place of every suit's, in third person, cutscenes and the pause screen. The Morph Ball stays "
-           "the suit's, but Dark Samus rolls as hers once the Echoes suits are imported.");
+           "the suit's, but Dark Samus rolls as hers once the Echoes suits are imported. Samus of a game wears its "
+           "suits and rolls in its balls; where that game has no such suit, Prime's. Automatic takes the suits "
+           "imported and on, Dread's over Corruption's over Echoes' over Remastered's.");
   DrawCharacterCombo("Left arm", kLeftArm, kEverySuit, status);
   ItemHelp("In first person, for the scan and the grapple.");
   DrawCharacterCombo("Weapon arm", kGun, kEverySuit, status);
-  ItemHelp("The first-person gun: a pirate's forearm with the weapon it carries, the Federation's weapon for the "
-           "troopers, Gandrayda and Dane, a sidearm for Zero Suit Samus. Its lights take the beam's colour. Samus is "
-           "the arm cannon.");
+  ItemHelp("The first-person gun: Samus' arm cannon as each game has it, a pirate's forearm with the weapon it "
+           "carries, the Federation's weapon for the troopers, Gandrayda and Dane, a sidearm for Zero Suit Samus. Its "
+           "lights take the beam's colour.");
   if (ImGui::TreeNode("A mix for each suit")) {
     for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
       ImGui::PushID(suit);
@@ -405,6 +434,14 @@ void DrawCharacters(const PortMods::Status& status) {
     }
     ImGui::TreePop();
   }
+  bool beamColours = PortBeamColours::CannonColours();
+  if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
+    PortBeamColours::SetCannonColours(beamColours);
+    MarkDirty();
+  }
+  ItemHelp("With Echoes' cannon Ice is purple, Wave grey and Plasma gold; with Corruption's a deeper blue, green and "
+           "orange; and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > "
+           "Beam colours comes first.");
   bool cloak = Cloak();
   if (ImGui::Checkbox("The Shadow Pirate cloaks now and then", &cloak)) {
     SetCloak(cloak);
@@ -424,8 +461,7 @@ void DrawCharacters(const PortMods::Status& status) {
 // The disc's own Space Pirates (port_prime_pirates_mod.h) and their import.
 void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
-  DrawBuiltinModToggle(PortPrimePirates::kModName, "Use the Space Pirates",
-                       ModImportStale(status, PortPrimePirates::kModName));
+  DrawImported(status, PortPrimePirates::kModName);
   ImGui::SeparatorText("Import");
   ImGui::TextWrapped("Makes them from the disc you are playing; no other is needed. It is the prime-pirates mod.");
   const PortRemastered::ImportState state = PortRemastered::ImportStatus();
@@ -486,7 +522,7 @@ void DrawImageImport(const char* button, int pick, std::string& picks, bool (*st
 // Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) and their import.
 void DrawHunters(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
-  DrawBuiltinModToggle(PortHunters::kModName, "Use the hunters", ModImportStale(status, PortHunters::kModName));
+  DrawImported(status, PortHunters::kModName);
   bool smooth = PortHunters::Smooth();
   if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
     PortHunters::SetSmooth(smooth);
@@ -511,7 +547,7 @@ void DrawHunters(const PortMods::Status& status) {
 // Metroid: Other M's characters (port_other_m_mod.h) and their import.
 void DrawOtherM(const PortMods::Status& status) {
   static bool sStarted = false;
-  DrawBuiltinModToggle(PortOtherM::kModName, "Use the Other M characters", ModImportStale(status, PortOtherM::kModName));
+  DrawImported(status, PortOtherM::kModName);
   ImGui::SeparatorText("Import");
   ImGui::TextWrapped("Samus in her Power, Varia and Zero Suits, Adam, two Federation soldiers, Melissa Bergman and the "
                      "Cyborg Zebesian from your own Metroid: Other M disc image, each with the weapon it carries, to "
@@ -527,14 +563,6 @@ void DrawBuiltinMods() {
   // One prod.keys serves both imports, so the page has one row for it, above both sections and
   // inside neither: it stays visible whichever of them is open, and neither section owns it.
   DrawImportKeys();
-  if (StartSection("Mods", "Select a character")) {
-    ImGui::SetNextItemOpen(true);
-  }
-  if (ImGui::CollapsingHeader("Select a character", ImGuiTreeNodeFlags_DefaultOpen)) {
-    ImGui::Indent();
-    DrawCharacters(status);
-    ImGui::Unindent();
-  }
   if (StartSection("Mods", "Metroid Prime")) {
     ImGui::SetNextItemOpen(true);
   }
@@ -548,21 +576,7 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes")) {
     ImGui::Indent();
-    DrawBuiltinModToggle(PortEchoesSuits::kModName, "Use the Echoes Suit models",
-                         ModImportStale(status, PortEchoesSuits::kModName));
-    bool cannon = PortEchoesSuits::FirstPersonCannonShown();
-    if (ImGui::Checkbox("Echoes arm cannon in first person", &cannon)) {
-      PortEchoesSuits::SetFirstPersonCannonShown(cannon);
-      MarkDirty();
-    }
-    ItemHelp("Off keeps Prime's own arm cannon in first person; the Echoes Suit bodies stay. Applies the next "
-             "time a beam is selected.");
-    bool beamColours = PortBeamColours::CannonColours();
-    if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
-      PortBeamColours::SetCannonColours(beamColours);
-      MarkDirty();
-    }
-    ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's grey and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
+    DrawImported(status, PortEchoesSuits::kModName);
     ImGui::SeparatorText("Import");
     DrawEchoesSuitsImport();
     ImGui::Unindent();
@@ -572,29 +586,7 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption")) {
     ImGui::Indent();
-    DrawBuiltinModToggle(PortPrime3Suits::kModName, "Use the Prime 3 Suit models",
-                         ModImportStale(status, PortPrime3Suits::kModName));
-    // One setting for both games' cannons: only one of the two mods serves one.
-    bool cannon = PortEchoesSuits::FirstPersonCannonShown();
-    if (ImGui::Checkbox("Prime 3 arm cannon in first person", &cannon)) {
-      PortEchoesSuits::SetFirstPersonCannonShown(cannon);
-      MarkDirty();
-    }
-    ItemHelp("Off keeps Prime's own arm cannon in first person; the suits stay. Applies the next time a beam is "
-             "selected.");
-    bool weapon = PortPrime3Suits::WeaponShown();
-    if (ImGui::Checkbox("Federation weapon instead of the cannon", &weapon)) {
-      PortPrime3Suits::SetWeaponShown(weapon);
-      MarkDirty();
-    }
-    ItemHelp("The PED Troopers' arm weapon in first person, and in third person on Zero Suit Samus, Gandrayda, the "
-             "troopers and Dane. Applies the next time a beam is selected.");
-    bool beamColours = PortBeamColours::CannonColours();
-    if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
-      PortBeamColours::SetCannonColours(beamColours);
-      MarkDirty();
-    }
-    ItemHelp("Ice is a deeper blue, Wave green and Plasma orange, and so are the Wave and Plasma doors, in the rooms and on the map. Ice doors stay white, apart from the blue ones any beam opens. A colour picked in Video > Display > Beam colours comes first.");
+    DrawImported(status, PortPrime3Suits::kModName);
     ImGui::SeparatorText("Import");
     DrawPrime3SuitsImport();
     ImGui::Unindent();
@@ -668,6 +660,15 @@ void DrawBuiltinMods() {
     DrawTrilogyHudImport();
     ImGui::Unindent();
   }
+}
+
+// Under the imports it picks from.
+void DrawCharacterMenu() {
+  if (StartSection("Mods", "Select a character")) {
+    ImGui::SetScrollHereY(0.f);
+  }
+  ImGui::SeparatorText("Select a character");
+  DrawCharacters(PortMods::CurrentStatus());
 }
 
 // The Remastered pass tests and inspectors, for the Debug page.

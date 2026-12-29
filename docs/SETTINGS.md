@@ -1192,7 +1192,7 @@
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
   (`MODS.md`); "Select a character"'s Character, Left arm and Weapon arm (`character`,
-  `character_left_arm`, `character_gun_arm`; 0 Samus, 100 Prime's, 200 Echoes', 300 Corruption's, 400
+  `character_left_arm`, `character_gun_arm`; 0 to 7 Samus by game, 100 Prime's, 200 Echoes', 300 Corruption's, 400
   Hunters' and 500 Other M's plus the
   character's number, -2 for an arm of the character's own; `MODS.md`), with one of its own for each suit
   (`character_power`, `character_varia`, `character_gravity`, `character_phazon`, `character_left_arm_power`,
@@ -1203,12 +1203,11 @@
   replace are only read: `prime_pirate`, `prime_pirate_power`, `prime_pirate_varia`, `prime_pirate_gravity`,
   `prime_pirate_phazon`, `echoes_dark_samus`, `echoes_dark_samus_power`, `echoes_dark_samus_varia`,
   `echoes_dark_samus_gravity`, `echoes_dark_samus_phazon`, `prime3_character`, `prime3_character_power`,
-  `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`, `character_arms`; the Metroid Dread section's "Dread arm cannon in first person"
+  `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`, `character_arms`, `echoes_first_person_cannon`,
+  `prime3_federation_weapon`; the Metroid Dread section's "Dread arm cannon in first person"
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
-  `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
-  first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
-  cannon from the next beam selected, `MODS.md`); "Shots and doors in the cannon's colours"
-  (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); the Prime 3 import's "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default); the Remastered import's "What to import" (`remastered_skip`: the
+  `DREAD_SAMUS.md`); "Shots and doors in the cannon's colours"
+  (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); the Remastered import's "What to import" (`remastered_skip`: the
   parts left out, comma-separated from `geometry`, `effects`, `hud`, `text`,
   `movies` and `gallery`; `MODS.md`); its "Parts to use" (`remastered_hide`:
   the installed parts the mods load without, comma-separated from `geometry`,

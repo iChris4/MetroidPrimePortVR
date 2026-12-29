@@ -533,14 +533,14 @@ const SettingKey kSettingKeys[] = {
     {"dread_first_person_cannon",
      [](const std::string& value) { PortDreadSamus::SetFirstPersonCannonShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortDreadSamus::FirstPersonCannonShown()); }, false, "0", "1"},
-    {"echoes_first_person_cannon",
-     [](const std::string& value) { PortEchoesSuits::SetFirstPersonCannonShown(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortEchoesSuits::FirstPersonCannonShown()); }, false, "0", "1"},
+    {"echoes_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
     {"cannon_beam_colours", [](const std::string& value) { PortBeamColours::SetCannonColours(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortBeamColours::CannonColours()); }, false, "0", "1"},
-    {"prime3_federation_weapon",
-     [](const std::string& value) { PortPrime3Suits::SetWeaponShown(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortPrime3Suits::WeaponShown()); }, false, "0", "1"},
+    {"prime3_federation_weapon", [](const std::string& value) {
+       if (ParseBool(value)) {
+         PortCharacters::Set(PortCharacters::kGun, PortCharacters::kEverySuit, 304);
+       }
+     }, nullptr, false, nullptr, nullptr},
     {"character_arms", [](const std::string& value) {
        for (const PortCharacters::Part arm : {PortCharacters::kLeftArm, PortCharacters::kGun}) {
          PortCharacters::Set(arm, PortCharacters::kEverySuit, ParseBool(value) ? PortCharacters::kOwn : PortCharacters::kSamus);

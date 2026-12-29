@@ -12,7 +12,8 @@ namespace PortHunters {
 inline constexpr const char* kModName = "hunters";
 inline constexpr const char* kStampName = ".hunters-version";
 // Bump when the output changes.
-inline constexpr int kVersion = 1;
+// 2: left hands where Prime's is.
+inline constexpr int kVersion = 2;
 
 // By number, from 1 (PortCharacters).
 inline constexpr const char* kNames[] = {"Kanden", "Noxus", "Samus (Hunters)", "Spire", "Sylux", "Trace", "Weavel"};

@@ -1126,6 +1126,31 @@ void LayWeapon(Model& model, bool hand) {
 } // namespace
 
 namespace {
+// `model` moved by `by`, its box too; the end of it along X.
+float Shift(PortEchoesSuits::PrimeCmdl& model, const float (&by)[3]) {
+  const auto add = [](Bytes& out, size_t at, float by_) {
+    Reader r{out.data(), out.size()};
+    const float value = r.F32(at) + by_;
+    uint32_t bits;
+    std::memcpy(&bits, &value, 4);
+    Set32(out, at, bits);
+    return value;
+  };
+  float end = 0.f;
+  for (size_t k = 0; k < 3; ++k) {
+    for (size_t at = k * 4; at + 4 <= model.arrays[0].size() / 12 * 12; at += 12) {
+      add(model.arrays[0], at, by[k]);
+    }
+    add(model.header, 12 + k * 4, by[k]);
+    const float high = add(model.header, 24 + k * 4, by[k]);
+    end = k == 0 ? high : end;
+    for (Bytes& surface : model.surfaces) {
+      add(surface, k * 4, by[k]);
+    }
+  }
+  return end;
+}
+
 // Zero Suit Samus' right hand closed on a grip, before Prime's skeleton takes its joints away: the arm
 // lies along +X with its palm down, so the fingers curl down and back, and the forearm turns until the
 // thumb is up.
@@ -1371,6 +1396,26 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
     return false;
   };
+  // The Federation's arm weapon as they wear it: a sleeve with the forearm in it.
+  PortEchoesSuits::PrimeCmdl worn;
+  {
+    Bytes data, none;
+    Model parsed;
+    std::string why;
+    if (!read(kCMDL, kWeapon, "Federation weapon", data)) {
+      return false;
+    }
+    if (!ParseModel(data, {}, parsed, &why)) {
+      error = "Federation weapon: " + why;
+      return false;
+    }
+    LayWeapon(parsed, true);
+    parsed.sets.resize(1);
+    if (!Write(parsed, texture, worn, none, &why)) {
+      error = "Federation weapon: " + why;
+      return false;
+    }
+  }
   for (int person = 0; person < kCharacterCount; ++person) {
     if (!step()) {
       return false;
@@ -1387,26 +1432,50 @@ bool Import(const Io& io, Result& result, std::string& error) {
         error = std::string(kCharacters[person]) + ": an output id is a Prime resource.";
         return false;
       }
-      if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(skinId, "CSKR", cskr) ||
-          !write(SkeletonId(modelId), "CINF", cinf)) {
+      PortCharacterArms::Body body{std::move(cmdl), std::move(cskr), {}};
+      std::string why;
+      if (!PortDread::ParseCinf(cinf.data(), cinf.size(), body.own, &why)) {
+        error = std::string(kCharacters[person]) + ": " + why;
         return false;
-      }
-      if (skeleton != kSkeletons[0]) {
-        continue;
       }
       // Its arms in first person: the pistol for Zero Suit Samus, the Federation's weapon for those
       // who carry it, and what the others have in their own.
-      PortCharacterArms::Body body{std::move(cmdl), std::move(cskr), {}};
-      std::string why;
+      const bool wears = person >= 2 && person <= 5;
       const auto gun = person == 1 ? PortCharacterArms::kGun_Pistol
-                       : person >= 2 && person <= 5 ? PortCharacterArms::kGun_None : PortCharacterArms::kGun_Own;
-      if (!PortDread::ParseCinf(cinf.data(), cinf.size(), body.own, &why) ||
-          !PortCharacterArms::WriteArms(arms, modelId, body, gun, &why)) {
+                       : wears     ? PortCharacterArms::kGun_None
+                                   : PortCharacterArms::kGun_Own;
+      if (skeleton == kSkeletons[0] && !PortCharacterArms::WriteArms(arms, modelId, body, gun, &why)) {
         error = std::string(kCharacters[person]) + ", arms: " + why;
         return false;
       }
-      if (person == 1 && !PortCharacterArms::WritePistol(arms, PortArms::kPistol, body, &why)) {
-        error = "Sidearm: " + why;
+      // The same weapon is part of the body, for every way it is drawn in.
+      bool made = true;
+      if (person == 1) {
+        made = PortCharacterArms::AttachPistol(arms, body, &why);
+      } else if (wears) {
+        const int locator = body.own.Find("GUN_LCTR"), elbow = body.own.Find("R_elbow");
+        made = locator >= 0 && elbow >= 0;
+        if (made) {
+          const float* const at = body.own.joints[size_t(locator)].head;
+          const float place[3] = {at[0], at[1], at[2]};
+          PortEchoesSuits::PrimeCmdl sleeve = worn;
+          const float end = Shift(sleeve, place);
+          const float muzzle[3] = {end, place[1], place[2]};
+          made = PortCharacterArms::Trim(body, place[0] - body.own.joints[size_t(elbow)].head[0] + 0.03f, &why) &&
+                 PortCharacterArms::Attach(body, std::move(sleeve), muzzle, &why);
+        }
+      }
+      if (made && (person == 1 || wears)) {
+        Bytes primeBones;
+        made = retail(kCINF, skeleton, primeBones) &&
+               PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), body.own, cinf, &why);
+      }
+      if (!made) {
+        error = std::string(kCharacters[person]) + ", weapon: " + why;
+        return false;
+      }
+      if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(body.cmdl)) || !write(skinId, "CSKR", body.cskr) ||
+          !write(SkeletonId(modelId), "CINF", cinf)) {
         return false;
       }
     }
@@ -1534,16 +1603,13 @@ bool Import(const Io& io, Result& result, std::string& error) {
     if (!read(kCMDL, kWeapon, "Federation weapon", data) || !retail(kCSKR, PortEchoesSuits::kGuns[0].cskr, retailSkin)) {
       return false;
     }
-    PortEchoesSuits::PrimeCmdl cmdl, hand;
+    PortEchoesSuits::PrimeCmdl cmdl;
     uint32_t joint = 0;
     bool made = ParseModel(data, {}, parsed, &why);
     if (made) {
-      Model held = parsed;
       LayWeapon(parsed, false);
       parsed.sets.resize(1);
-      LayWeapon(held, true);
-      held.sets.resize(1);
-      made = Write(parsed, texture, cmdl, none, &why) && Write(held, texture, hand, none, &why) &&
+      made = Write(parsed, texture, cmdl, none, &why) &&
              PortEchoesSuits::MainJoint(retailSkin, joint, &why) &&
              PortCharacterArms::BeamSets(arms, cmdl, true, &why) &&
              PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why);
@@ -1553,8 +1619,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
       return false;
     }
     const auto& gun = PortEchoesSuits::kGuns[0];
-    if (!write(Weapon(gun.cmdl), "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(Weapon(gun.cskr), "CSKR", cskr) ||
-        !write(kHandWeapon, "CMDL", PortEchoesSuits::WriteCmdl(hand))) {
+    if (!write(Weapon(gun.cmdl), "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(Weapon(gun.cskr), "CSKR", cskr)) {
       return false;
     }
     for (const uint32_t id : PortEchoesSuits::kBeamAncs) {
@@ -1760,6 +1825,8 @@ bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<Port
 bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converted, std::string& error) {
   std::set<uint32_t> written; // textures, by their own ids
   std::map<uint32_t, Bytes> pictures;
+  std::map<uint32_t, PortCharacterArms::Body> armed; // the Space Pirate on each skeleton
+  constexpr int kShadow = 6;                         // of PortPrimePirates::kForms
   PortCharacterArms::Io arms;
   arms.retail = io.retail;
   arms.write = io.write;
@@ -1805,6 +1872,9 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
           std::string other = joints[i].name;
           if (other.rfind("L_", 0) == 0 || other.rfind("R_", 0) == 0) {
             other[0] = other[0] == 'L' ? 'R' : 'L';
+            if (const size_t toe = other.rfind("toe"); toe != std::string::npos && toe > 2) { // L_rtoe, R_ltoe
+              other[toe - 1] = other[toe - 1] == 'l' ? 'r' : 'l';
+            }
           }
           size_t from = i;
           for (size_t j = 0; j < joints.size(); ++j) {
@@ -1862,8 +1932,19 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       PortDread::PrimeSkeleton prime, own;
       if (!io.retail(kCINF, skeleton, primeBones) ||
           !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
-          !Refit(body, weights, joints, heads, prime, own, &why) ||
-          !PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), own, cinf, &why)) {
+          !Refit(body, weights, joints, heads, prime, own, &why)) {
+        error = what + ": " + why;
+        return false;
+      }
+      PortCharacterArms::Body whole{std::move(body), std::move(weights), std::move(own)};
+      // The Space Pirate's, for the one of the same shape that has no weapon.
+      if (!echoes && i == 0) {
+        armed[skeleton] = whole;
+      } else if (!echoes && form == kShadow && !PortCharacterArms::Graft(whole, armed[skeleton], &why)) {
+        error = what + ", weapon: " + why;
+        return false;
+      }
+      if (!PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), whole.own, cinf, &why)) {
         error = what + ": " + why;
         return false;
       }
@@ -1875,14 +1956,13 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         error = what + ": an output id is a Prime resource.";
         return false;
       }
-      if (!io.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(body)) ||
-          !io.write(Hex8(skinId) + ".CSKR", weights) || !io.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) {
+      if (!io.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(whole.cmdl)) ||
+          !io.write(Hex8(skinId) + ".CSKR", whole.cskr) || !io.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) {
         error = "Could not write " + what + ".";
         return false;
       }
       if (skeleton == kSkeletons[0] &&
-          !PortCharacterArms::WriteArms(arms, modelId, {std::move(body), std::move(weights), std::move(own)},
-                                        PortCharacterArms::kGun_Own, &why)) {
+          !PortCharacterArms::WriteArms(arms, modelId, whole, PortCharacterArms::kGun_Own, &why)) {
         error = what + ", arms: " + why;
         return false;
       }
