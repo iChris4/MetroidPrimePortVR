@@ -20,6 +20,7 @@
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
 #include "port_room_effects.h"
@@ -108,6 +109,9 @@ std::set<uint32_t> sWeapons;
 std::set<uint32_t> sWeaponBodies;
 std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
 bool sHandWeapon = false;
+// The setting prime_pirate, and the one served (PortPrimePirates).
+int sPirate = 0;
+int sPirateServed = 0;
 int sDarkSamus = 0;  // the setting echoes_dark_samus
 // thermal.lut: the thermal visor's heat gradient (port_thermal.h).
 std::string sThermalLut;
@@ -533,6 +537,9 @@ bool PortPrime3Suits::HoldsWeapon(uint32_t bodyCmdl) {
   return sWeaponShown && PortMods::sHandWeapon && PortMods::sWeaponBodies.count(bodyCmdl) != 0;
 }
 bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
+void PortPrimePirates::SetForm(int form) { PortMods::sPirate = std::clamp(form, 0, kFormCount - 1); }
+int PortPrimePirates::Form() { return PortMods::sPirate; }
+int PortPrimePirates::FormServed() { return PortMods::sPirateServed; }
 bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
 uint32_t PortEchoesSuits::GunAncs(uint32_t ancs) {
   if (sWeaponShown && PortMods::sWeapons.count(ancs) != 0) {
@@ -732,6 +739,7 @@ void Initialize() {
   sWeaponBodies.clear();
   sMuzzleBodies.clear();
   sHandWeapon = false;
+  sPirateServed = 0;
   {
     std::lock_guard<std::mutex> lock(sEffectIdsMutex);
     sEffectIdMapPath.clear();
@@ -797,6 +805,13 @@ void Initialize() {
         if (ImportStampStale(prime3Stamp.is_open() ? port::ReadAllText(prime3Stamp) : std::string(),
                              PortPrime3Suits::kVersion)) {
           Message(info.name + " was imported by an older version; import the Prime 3 suits again");
+        }
+      }
+      if (info.name == PortPrimePirates::kModName) {
+        std::ifstream piratesStamp(modDir / PortPrimePirates::kStampName);
+        if (ImportStampStale(piratesStamp.is_open() ? port::ReadAllText(piratesStamp) : std::string(),
+                             PortPrimePirates::kVersion)) {
+          Message(info.name + " was imported by an older version; import the Space Pirates again");
         }
       }
       if (info.importStale && sStatus.staleImport.empty()) {
@@ -1202,6 +1217,42 @@ void Initialize() {
       };
       PortLog::Write("mods: %s serves %zu character bodies (Power %s, Varia %s, Gravity %s, Phazon %s)\n",
                      PortPrime3Suits::kModName, served, name(0), name(1), name(2), name(3));
+    }
+  }
+
+  // The disc's own Space Pirates (PortPrimePirates), over the other games' people.
+  if (sPirate != 0) {
+    size_t served = 0;
+    for (const auto& body : PortEchoesSuits::kDarkBodies) {
+      const uint32_t modelId = PortPrimePirates::BodyId(body.cinf, sPirate);
+      const uint32_t cinf = PortPrime3Suits::SkeletonId(modelId);
+      const auto cmdl = loose.find({0x434D444Cu, modelId});                                      // 'CMDL'
+      const auto cskr = loose.find({0x43534B52u, PortPrimePirates::SkinId(body.cinf, sPirate)}); // 'CSKR'
+      if (cmdl == loose.end() || cskr == loose.end() || cmdl->second.mod != PortPrimePirates::kModName ||
+          loose.count({0x43494E46u, cinf}) == 0) { // 'CINF'
+        continue;
+      }
+      const LooseResource model = cmdl->second, skin = cskr->second;
+      for (const auto& [from, to] : {std::pair{&model, body.cmdl}, std::pair{&skin, body.cskr}}) {
+        if (to != 0) {
+          LooseResource resource = *from;
+          resource.id = to;
+          loose[{resource.type, to}] = std::move(resource);
+        }
+      }
+      if (body.cmdl != 0) {
+        sEchoesBodies.insert(body.cmdl);
+        sDarkSamusBodies.insert(body.cmdl);
+        sBodySkeletons[body.cmdl] = cinf;
+        sWeaponBodies.erase(body.cmdl);
+        sMuzzleBodies.insert(body.cmdl);
+        ++served;
+      }
+    }
+    if (served != 0) {
+      sPirateServed = sPirate;
+      PortLog::Write("mods: %s serves a %s as %zu Samus body model(s)\n", PortPrimePirates::kModName,
+                     PortPrimePirates::kForms[sPirate], served);
     }
   }
 

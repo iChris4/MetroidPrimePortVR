@@ -6,6 +6,7 @@
 
 #include "port_env.h"
 #include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
 #include "port_debug.h"
 #include "port_graphics_backend.h"
 #include "port_gyro_motion.h"
@@ -953,6 +954,14 @@ bool StartPrime3SuitsImport(const std::string& image) {
     return false;
   }
   WatchModImport(PortPrime3Suits::kModName);
+  return true;
+}
+
+bool StartPrimePiratesImport() {
+  if (!PortRemastered::StartPrimePiratesImport()) {
+    return false;
+  }
+  WatchModImport(PortPrimePirates::kModName);
   return true;
 }
 

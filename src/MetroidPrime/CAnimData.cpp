@@ -772,8 +772,13 @@ void CAnimData::RecalcPoseBuilder(const CCharAnimTime* time) const {
   CQuaternion corr[256];
   if (retarget) {
     // The Prime 3 bodies' limbs already rest as Prime's do, and their trunk keeps its own stance.
+    // (CQuaternion's constructor leaves it unset.)
     if (PortDreadSamus::ReplacesWithDread(xc_charInfo.GetModelId())) {
       PortRestCorrections(animLayout, poseLayout, corr);
+    } else {
+      for (CQuaternion& none : corr) {
+        none = CQuaternion::NoRotation();
+      }
     }
     corr[3] = CQuaternion::NoRotation();
   }

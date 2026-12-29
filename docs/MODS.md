@@ -328,6 +328,14 @@ otherwise.
 | `MP_REMASTERED_TEXTURE_FORMAT` | by GPU | `bc` or `astc` forces the texture format (for testing). |
 | `MP_FFMPEG` | — | The ffmpeg program to decode the movies with. |
 
+### Metroid Prime Space Pirates
+
+Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
+the disc being played, as the mod `prime-pirates`. **Play as a pirate** (`prime_pirate`, 0 for Samus)
+puts one in place of every suit's body from the next mod reload, over the other games' characters: 1
+the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers. Each has a skeleton of its own and
+fires from the weapon it carries.
+
 ### Metroid Dread Samus models
 
 The other model import, under F1 > Mods > Built-in mods > Metroid Dread: Samus's Power, Varia,
@@ -418,15 +426,14 @@ Power Suit stays Prime's.
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
 - "Play as" (`echoes_dark_samus`, 0 Samus, 1 Dark Samus, 2 her last form, the see-through one
-  of the final battle; console `darksamus 0|1|2`) puts Echoes'
+  of the final battle; console `darksamus 0-5`) puts Echoes'
   Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
   her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
   reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
   first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
   have no ball, and from before 9 no last form; import again.
-  From 3 on it is a Space Pirate, on a skeleton of its own: 3 Prime's, 4 to 7 its Power, Ice, Wave and
-  Plasma Troopers (all five from the Prime disc), 8 Echoes', 9 its Dark Pirate, 10 its Pirate
-  Commando. They need an import from version 10 on.
+  From 3 on it is one of Echoes' Space Pirates, on a skeleton of its own: 3 the common one, 4 the Dark
+  Pirate, 5 the Pirate Commando. They need an import from version 11 on.
 
 ## Texture packs
 

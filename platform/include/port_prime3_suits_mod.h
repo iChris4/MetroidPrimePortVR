@@ -19,7 +19,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 7: the arm cannon's blue look on Ice and its red one on Plasma.
 // 8: every body keeps its own proportions, on a skeleton of its own (SkeletonId).
 // 9: Space Pirates, and the Federation's arm weapon.
-inline constexpr int kVersion = 9;
+// 10: the weapon with its materials.
+inline constexpr int kVersion = 10;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under

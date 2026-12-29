@@ -6,6 +6,7 @@
 #include "port_beam_colours.h"
 #include "port_env.h"
 #include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
 #include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -334,6 +335,54 @@ void DrawRemasteredParts() {
   }
   ImGui::TreePop();
 }
+
+// The disc's own Space Pirates to play as (port_prime_pirates_mod.h), with their import.
+void DrawPrimePirates(const PortMods::Status& status) {
+  static bool sStarted = false; // the shared state is this import's
+  DrawBuiltinModToggle(PortPrimePirates::kModName, "Use the Space Pirates",
+                       ModImportStale(status, PortPrimePirates::kModName));
+  int form = PortPrimePirates::Form();
+  if (ImGui::Combo("Play as a pirate", &form, PortPrimePirates::kForms, PortPrimePirates::kFormCount)) {
+    PortPrimePirates::SetForm(form);
+    MarkDirty();
+  }
+  ItemHelp("A Space Pirate of this game in place of every suit's body, in third person, cutscenes and the pause "
+           "screen, over the characters of the other games. The first-person arm and the Morph Ball stay the suit's.");
+  const auto mod = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
+    return m.name == PortPrimePirates::kModName;
+  });
+  if (mod != status.mods.end() && mod->enabled && !ModImportStale(status, PortPrimePirates::kModName) &&
+      form != PortPrimePirates::FormServed()) {
+    ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Reload mods##pirates")) {
+      PortSaveState::RequestModReload();
+    }
+  }
+  ImGui::SeparatorText("Import");
+  ImGui::TextWrapped("Makes them from the disc you are playing; no other is needed. It is the prime-pirates mod.");
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Import the Space Pirates")) {
+    sStarted = StartPrimePiratesImport() || !state.running;
+  }
+  ImGui::EndDisabled();
+  if (!sStarted) {
+    return;
+  }
+  if (state.finished && state.ok) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)));
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    DrawModReloadMessage();
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeBadColor());
+    ImGui::TextWrapped("The import did not finish: %s", state.message.c_str());
+    ImGui::PopStyleColor();
+  } else {
+    ImGui::TextDisabled("%s", state.message.c_str());
+  }
+}
 } // namespace
 
 // The port's own mods, each with its import: Prime Remastered's models, Dread's Samus and Echoes' suits.
@@ -343,6 +392,14 @@ void DrawBuiltinMods() {
   // One prod.keys serves both imports, so the page has one row for it, above both sections and
   // inside neither: it stays visible whichever of them is open, and neither section owns it.
   DrawImportKeys();
+  if (StartSection("Mods", "Metroid Prime")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime")) {
+    ImGui::Indent();
+    DrawPrimePirates(status);
+    ImGui::Unindent();
+  }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.
   if (StartSection("Mods", "Prime Remastered")) {
     ImGui::SetNextItemOpen(true);
@@ -413,8 +470,8 @@ void DrawBuiltinMods() {
       MarkDirty();
     }
     ItemHelp("A body in place of every suit's, in third person, cutscenes and the pause screen: Dark Samus, with "
-             "her Morph Ball (last form is the see-through one of her final battle), or a Space Pirate of either "
-             "game. The first-person arm stays the suit's.");
+             "her Morph Ball (last form is the see-through one of her final battle), or one of Echoes' Space "
+             "Pirates. The first-person arm stays the suit's.");
     // A stale import has no Dark Samus to serve: its own note asks for the re-import.
     const auto echoes = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
       return m.name == PortEchoesSuits::kModName;

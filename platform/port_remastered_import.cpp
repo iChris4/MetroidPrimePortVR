@@ -4629,7 +4629,8 @@ bool ApplyPendingImport() {
     return false;
   }
   // All run: | does not stop at the first that moved.
-  const bool samus = ApplyPendingDreadImport() | ApplyPendingEchoesImport() | ApplyPendingPrime3Import();
+  const bool samus = ApplyPendingDreadImport() | ApplyPendingEchoesImport() | ApplyPendingPrime3Import() |
+                     ApplyPendingPiratesImport();
   if (staging.empty()) {
     return samus;
   }

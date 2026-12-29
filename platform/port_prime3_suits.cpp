@@ -5,6 +5,7 @@
 #include "port_bytes.h"
 #include "port_dread_samus.h"
 #include "port_model_variant.h"
+#include "port_prime_pirates_mod.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1397,7 +1398,9 @@ bool Import(const Io& io, Result& result, std::string& error) {
     if (made) {
       Model held = parsed;
       LayWeapon(parsed, false);
-      parsed.sets.assign(std::size(PortEchoesSuits::kBeamAncs), parsed.sets.front());
+      // A copy first: assign's value must not be the vector's own.
+      const std::vector<Material> look = parsed.sets.front();
+      parsed.sets.assign(std::size(PortEchoesSuits::kBeamAncs), look);
       LayWeapon(held, true);
       held.sets.resize(1);
       made = Write(parsed, texture, cmdl, none, &why) && Write(held, texture, hand, none, &why) &&
@@ -1465,17 +1468,19 @@ bool Import(const Io& io, Result& result, std::string& error) {
 }
 
 namespace {
-// By form from PortEchoesSuits::kFirstPirate on; they share a skeleton.
 struct Pirate {
-  bool echoes;
   uint32_t cmdl, cskr;
 };
-constexpr Pirate kPirates[] = {
-    {false, 0x7B3904EB, 0x1016AB3D}, {false, 0xF8691B86, 0x9346B450}, {false, 0x45E6DE5B, 0x2EC9718D},
-    {false, 0x5EB5ADFA, 0x359A022C}, {false, 0x202AC74C, 0x4B05689A}, {true, 0x7B3904EB, 0x1016AB3D},
-    {true, 0xE7DAD275, 0x8CF57DA3},  {true, 0xAC8BD901, 0xC7A476D7},
+// By form, from PortPrimePirates' 1 and PortEchoesSuits::kFirstPirate on; they share a skeleton.
+constexpr Pirate kPrimePirates[] = {
+    {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
+    {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A},
 };
-static_assert(std::size(kPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kFormCount));
+static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kFormCount));
+constexpr Pirate kEchoesPirates[] = {
+    {0x7B3904EB, 0x1016AB3D}, {0xE7DAD275, 0x8CF57DA3}, {0xAC8BD901, 0xC7A476D7},
+};
+static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_t(PortEchoesSuits::kFormCount));
 constexpr uint32_t kPirateCinf = 0x0C9669BC;
 
 // A Prime CMDL in its parts.
@@ -1603,15 +1608,13 @@ bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<Port
   }
   return true;
 }
-} // namespace
-
-bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
+bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converted, std::string& error) {
   std::set<uint32_t> written; // textures, by their own ids
-  for (size_t i = 0; i < std::size(kPirates); ++i) {
-    const Pirate& pirate = kPirates[i];
-    const int form = PortEchoesSuits::kFirstPirate + int(i);
-    const std::string what = PortEchoesSuits::kForms[form];
-    const auto& read = pirate.echoes ? io.echoes : io.retail;
+  for (size_t i = 0; i < (echoes ? std::size(kEchoesPirates) : std::size(kPrimePirates)); ++i) {
+    const Pirate& pirate = echoes ? kEchoesPirates[i] : kPrimePirates[i];
+    const int form = (echoes ? PortEchoesSuits::kFirstPirate : 1) + int(i);
+    const std::string what = echoes ? PortEchoesSuits::kForms[form] : PortPrimePirates::kForms[form];
+    const auto& read = echoes ? io.echoes : io.retail;
     if (io.cancelled && io.cancelled()) {
       error = "Cancelled.";
       return false;
@@ -1626,8 +1629,8 @@ bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string
     std::vector<uint32_t> ignored;
     std::vector<PortEchoesSuits::EchoesJoint> joints;
     std::vector<std::vector<float>> heads;
-    bool good = pirate.echoes ? PortEchoesSuits::ConvertCmdl(data, model, ignored, &why) : SplitCmdl(data, model, &why);
-    if (good && pirate.echoes) {
+    bool good = echoes ? PortEchoesSuits::ConvertCmdl(data, model, ignored, &why) : SplitCmdl(data, model, &why);
+    if (good && echoes) {
       good = PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) && ParseHeads(bones, heads);
     } else if (good) {
       PortDread::PrimeSkeleton skeleton;
@@ -1650,7 +1653,7 @@ bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string
       }
       for (uint32_t t = 0; t < count; ++t) {
         const uint32_t id = Reader{set.data(), set.size()}.U32(4 + size_t(t) * 4);
-        const uint32_t own = PortModelVariant::Id(id, pirate.echoes ? 0x504952 : 0x504931); // "PIR", "PI1"
+        const uint32_t own = PortModelVariant::Id(id, echoes ? 0x504952 : 0x504931); // "PIR", "PI1"
         Set32(set, 4 + size_t(t) * 4, own);
         if (!written.insert(own).second) {
           continue;
@@ -1677,8 +1680,10 @@ bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string
         error = what + ": " + why;
         return false;
       }
-      const uint32_t modelId = PortEchoesSuits::DarkSamusId(skeleton, form);
-      const uint32_t skinId = PortEchoesSuits::DarkSamusSkinId(skeleton, form);
+      const uint32_t modelId =
+          echoes ? PortEchoesSuits::DarkSamusId(skeleton, form) : PortPrimePirates::BodyId(skeleton, form);
+      const uint32_t skinId =
+          echoes ? PortEchoesSuits::DarkSamusSkinId(skeleton, form) : PortPrimePirates::SkinId(skeleton, form);
       if (io.retailId(modelId) || io.retailId(skinId) || io.retailId(SkeletonId(modelId))) {
         error = what + ": an output id is a Prime resource.";
         return false;
@@ -1691,10 +1696,18 @@ bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string
     }
     ++converted;
     if (io.log) {
-      io.log("echoes: " + what + ", " + std::to_string(model.surfaces.size()) + " surfaces");
+      io.log((echoes ? "echoes: " : "pirates: ") + what + ", " + std::to_string(model.surfaces.size()) + " surfaces");
     }
   }
   return true;
+}
+} // namespace
+
+bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
+  return ConvertPirates(io, true, converted, error);
+}
+bool ImportPrimePirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
+  return ConvertPirates(io, false, converted, error);
 }
 
 } // namespace PortPrime3Suits

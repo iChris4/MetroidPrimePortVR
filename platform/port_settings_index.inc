@@ -275,6 +275,8 @@
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Use the radial menus", "trilogy wii radial wheel beam visor menu mod enable disable"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Echoes arm cannon in first person", "echoes mp2 arm cannon gun first person viewmodel weapon missile launcher show hide toggle"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Shots and doors in the cannon's colours", "echoes mp2 beam shot door shield colour color cannon"},
+{"Mods", "", "Built-in mods > Metroid Prime", "Play as a pirate", "space pirate power ice wave plasma trooper prime 1 character body"},
+{"Mods", "", "Built-in mods > Metroid Prime", "Import the Space Pirates", "space pirate trooper prime 1 import disc"},
 {"Mods", "", "Built-in mods > Metroid Prime 2: Echoes", "Play as", "echoes mp2 dark samus space pirate trooper commando phazon body model character skin play as"},
 {"Mods", "", "Built-in mods > Metroid Dread > Import", "Import##dread", "dread start import run samus suit models nsp xci"},
 #if !defined(__ANDROID__)

@@ -141,6 +141,8 @@ bool ApplyPendingDreadImport();
 bool ApplyPendingEchoesImport();
 // The same for the Prime 3 suits import, into <mods>/prime3-suits (port_prime3_suits_import.cpp).
 bool ApplyPendingPrime3Import();
+// The same for the disc's Space Pirates, into <mods>/prime-pirates (port_prime_pirates_import.cpp).
+bool ApplyPendingPiratesImport();
 void SetMessage(const std::string& message);
 void SetStepProgress(size_t done, size_t total);
 void AddLine(const std::string& line);

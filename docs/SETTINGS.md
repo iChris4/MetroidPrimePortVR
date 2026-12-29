@@ -1191,13 +1191,14 @@
 - Settings other pages keep, described with them: F1 > Mods' "Load mods"
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
-  (`MODS.md`); the Metroid Dread section's "Dread arm cannon in first person"
+  (`MODS.md`); the Metroid Prime section's "Play as a pirate"
+  (`prime_pirate`, 0 for Samus; `MODS.md`); the Metroid Dread section's "Dread arm cannon in first person"
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
   `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
   first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
   cannon from the next beam selected, `MODS.md`); "Shots and doors in the cannon's colours"
   (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); its "Play as"
-  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 10 Space Pirates; from the next mod reload, `MODS.md`), and the Prime 3 import's
+  (`echoes_dark_samus`, 0 Samus, 1 her, 2 her last form, 3 to 5 Echoes' Space Pirates; from the next mod reload, `MODS.md`), and the Prime 3 import's
   Character (`prime3_character`, 0 for Samus, likewise) with one of its own for each suit
   (`prime3_character_power`, `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`; -1 for the same)
   and its "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default); the Remastered import's "What to import" (`remastered_skip`: the
