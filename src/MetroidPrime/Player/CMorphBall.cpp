@@ -2131,7 +2131,7 @@ void CMorphBall::Render(const CStateManager& mgr, const CActorLights* lights) co
   }
 #ifdef TARGET_PC
   // Port: a hunter's alternate form that does not roll stands facing the way it goes.
-  if (const int hunter = PortHunters::BallOf(x0_player.x7cc_transitionSuit, x4_loadedModelId >= 4); hunter != 0 && !PortHunters::Rolls(hunter)) {
+  if (const int hunter = PortHunters::BallOf(x0_player.x7cc_transitionSuit); hunter != 0 && !PortHunters::Rolls(hunter)) {
     const CVector3f way(x0_player.x500_lookDir.GetX(), x0_player.x500_lookDir.GetY(), 0.f);
     const CVector3f place = ballToWorld.GetTranslation();
     ballToWorld = way.CanBeNormalized() ? CTransform4f::LookAt(place, place + way.AsNormalized()) : CTransform4f::Translate(place);
@@ -3016,7 +3016,7 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
 #endif
     x58_ballModel->SetScale(CVector3f(scale, scale, scale));
 #ifdef TARGET_PC
-    xPortAltForm.Load(PortHunters::BallOf(modelIdx, spiderBall), scale);
+    xPortAltForm.Load(PortHunters::BallOf(modelIdx), scale);
 #endif
   }
 }

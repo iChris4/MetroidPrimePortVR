@@ -268,7 +268,7 @@
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "HUD style", "trilogy wii gamecube classic hud helmet visor"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Main menu videos", "trilogy wii gamecube title intro movie front end"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Use the radial menus", "trilogy wii radial wheel beam visor menu mod enable disable"},
-{"Mods", "", "Select a character", "Shots and doors in the cannon's colours", "echoes corruption mp2 mp3 beam shot door shield colour color cannon"},
+{"Mods", "", "Select a character", "Shots and doors", "normal prime 2 3 echoes corruption mp2 mp3 beam shot door shield colour color cannon"},
 {"Mods", "", "Select a character", "Character", "play as samus dread remastered retail prime dark samus zero suit gandrayda trooper dane admiral space pirate commando body skin model prime 1 2 3 echoes corruption hunters kanden noxus spire sylux trace weavel other m adam soldier melissa mix"},
 {"Mods", "", "Select a character", "Left arm", "character arm first person hands scan grapple mix"},
 {"Mods", "", "Select a character", "Weapon arm", "character gun arm first person echoes prime 3 arm cannon viewmodel trooper rifle weapon pistol pirate federation cannon mix"},

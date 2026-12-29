@@ -1206,8 +1206,8 @@
   `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`, `character_arms`, `echoes_first_person_cannon`,
   `prime3_federation_weapon`; the Metroid Dread section's "Dread arm cannon in first person"
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
-  `DREAD_SAMUS.md`); "Shots and doors in the cannon's colours"
-  (`cannon_beam_colours`, on by default, for both imports' cannons, `MODS.md`); the Remastered import's "What to import" (`remastered_skip`: the
+  `DREAD_SAMUS.md`); "Shots and doors"
+  (`shot_door_colours`: 0 normal, the default, 1 Prime 2's, 2 Prime 3's, `MODS.md`; `cannon_beam_colours` is only read); the Remastered import's "What to import" (`remastered_skip`: the
   parts left out, comma-separated from `geometry`, `effects`, `hud`, `text`,
   `movies` and `gallery`; `MODS.md`); its "Parts to use" (`remastered_hide`:
   the installed parts the mods load without, comma-separated from `geometry`,

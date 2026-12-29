@@ -534,8 +534,9 @@ const SettingKey kSettingKeys[] = {
      [](const std::string& value) { PortDreadSamus::SetFirstPersonCannonShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortDreadSamus::FirstPersonCannonShown()); }, false, "0", "1"},
     {"echoes_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
-    {"cannon_beam_colours", [](const std::string& value) { PortBeamColours::SetCannonColours(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortBeamColours::CannonColours()); }, false, "0", "1"},
+    {"shot_door_colours", [](const std::string& value) { PortBeamColours::SetGameColours(std::atoi(value.c_str())); },
+     [](std::ostream& out) { out << PortBeamColours::GameColours(); }, false, "1", "0"},
+    {"cannon_beam_colours", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now shot_door_colours
     {"prime3_federation_weapon", [](const std::string& value) {
        if (ParseBool(value)) {
          PortCharacters::Set(PortCharacters::kGun, PortCharacters::kEverySuit, 304);

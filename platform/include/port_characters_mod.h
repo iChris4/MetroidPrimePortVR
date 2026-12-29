@@ -12,7 +12,7 @@ namespace PortCharacters {
 // pirate, a hunter or a character of that game for each suit.
 // Samus' own suits, by the game they are of: her bodies, Morph Balls, left arms and arm cannon.
 enum ESamus {
-  kSamus = 0, // whichever of the imported suits loads last, as mods do
+  kSamus = 0, // the game's, as Dread's or Remastered's mod has them when it is on
   kSamusPrime = 1,
   kSamusEchoes = 2,
   kSamusPrime3 = 3,
@@ -26,11 +26,8 @@ constexpr bool IsSamus(int character) { return character < 100; }
 // The mod those suits are from, empty for none.
 const char* SamusMod(int samus);
 // Whether a mod of the port's own only has characters to pick, so that it loads whenever it is there
-// and what is picked decides what shows: mods_disabled only keeps its suits out of kSamus.
+// (mods_disabled or not) and shows only what is picked.
 bool LoadsByChoice(const std::string& mod);
-// What kSamus came to for a suit when the mods last loaded.
-void SetAutomatic(int suit, int samus);
-int Automatic(int suit);
 // Characters whose arm is the same as another's are one in the lists of arms: that other, or itself.
 int SameArm(int part, int character);
 const char* ArmName(int part, int character);

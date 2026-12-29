@@ -2,6 +2,7 @@
 
 #include "port_gun_moves.h"
 
+#include "port_log.h"
 #include "port_mods.h"
 #include "port_utf8_path.h"
 
@@ -19,8 +20,13 @@ void PortGunMoves::Load(uint32_t cmdl) {
     std::ifstream in(PortUtf8::FromUtf8(folder) / FileName(cmdl), std::ios::binary);
     data.assign(std::istreambuf_iterator<char>(in), {});
   }
-  Parse(data);
+  if (!Parse(data) && !data.empty()) {
+    PortLog::Write("mods: the moves of the gun %08X are not understood\n", cmdl);
+  }
   m_cmdl = cmdl;
+  if (m_parts != 0) {
+    PortLog::Write("mods: the gun %08X moves, %zu parts\n", cmdl, m_parts);
+  }
 }
 
 void PortGunMoves::Apply(CSkinnedModel& model) {
@@ -50,6 +56,10 @@ void PortGunMoves::Apply(CSkinnedModel& model) {
     m_normals[m_buffer] = m_restNormals;
     Move(m_points[m_buffer], m_normals[m_buffer]);
     m_changed = false;
+    if (m_clip >= 5 && !m_told) {
+      m_told = true;
+      PortLog::Write("mods: the gun %08X opens for a missile\n", m_cmdl);
+    }
   }
   model.PortSetShape(m_points[m_buffer].data(), m_normals[m_buffer].data());
 }

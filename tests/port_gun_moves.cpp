@@ -55,6 +55,19 @@ int main() {
   moves.Play(8, false); // a missile reloaded
   moves.Update(1.f);
   Check(std::fabs(height() - 2.f) < 1e-4f, "reloading moved it");
+  moves.Play(5, false); // closing: it never opened for a missile
+  moves.Update(0.f);
+  Check(std::fabs(height() - 2.f) < 1e-4f, "closed without being open");
+  moves.Play(7, false); // a missile, and another while it is open
+  moves.Update(1.f);
+  moves.Play(7, false);
+  moves.Update(0.f);
+  Check(std::fabs(height() - 2.f) < 1e-4f, "closed between two missiles");
+  moves.PlayCombo();
+  moves.Update(1.f);
+  Check(std::fabs(height() - 2.f) < 1e-4f, "not open for a combo");
+  moves.Update(1.1f); // closes by itself
+  moves.Update(1.f);
   moves.Play(0, true);
   moves.Update(0.04f);
   Check(std::fabs(height() - 1.f) < 1e-3f, "no way between the poses");

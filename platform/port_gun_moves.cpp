@@ -9,8 +9,10 @@
 namespace {
 constexpr float kRest[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
 // Prime's own are quicker than these at the missiles.
-constexpr float kRates[PortGunMoves::kClips] = {1.f, 1.f, 1.f, 1.f, 2.2f, 2.2f, 1.4f};
+constexpr float kRates[PortGunMoves::kClips] = {1.f, 1.f, 1.f, 1.f, 2.2f, 2.2f, 2.2f};
 constexpr float kBlend = 0.08f; // seconds from one clip to the next
+constexpr float kCombo = 2.f;   // that a combo keeps it open
+constexpr int kFromMissile = 5, kToMissile = 6, kMissile = 7; // NWeaponTypes::EGunAnimType
 } // namespace
 
 bool PortGunMoves::Parse(const std::vector<uint8_t>& data) {
@@ -59,7 +61,15 @@ void PortGunMoves::Play(int type, bool loop) {
   if (m_parts == 0) {
     return;
   }
-  if (type == kClips + 1) { // reloading a missile: open as it is
+  if (type == kMissile + 1) { // reloading a missile: open as it is
+    return;
+  }
+  const bool open = m_clip >= kToMissile - 1;
+  if (type == kFromMissile && !open) { // it never opened
+    return;
+  }
+  m_close = 0.f;
+  if (type == kMissile && open) { // one more: it stays open
     return;
   }
   const int clip = type >= 1 && type <= kClips ? type - 1 : -1;
@@ -74,6 +84,11 @@ void PortGunMoves::Play(int type, bool loop) {
   m_clip = clip;
   m_loop = loop;
   m_frame = 0.f;
+}
+
+void PortGunMoves::PlayCombo() {
+  Play(kMissile, false);
+  m_close = kCombo;
 }
 
 void PortGunMoves::Sample(std::vector<float>& out) const {
@@ -95,6 +110,9 @@ void PortGunMoves::Sample(std::vector<float>& out) const {
 void PortGunMoves::Update(float dt) {
   if (m_parts == 0) {
     return;
+  }
+  if (m_close > 0.f && (m_close -= dt) <= 0.f) {
+    Play(kFromMissile, false);
   }
   m_blend = std::min(m_blend + dt / kBlend, 1.f);
   if (m_clip >= 0) {

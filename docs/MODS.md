@@ -338,8 +338,9 @@ from the imports of all the games in one list. Each choice is for every suit, an
 - **Samus** has an entry for each game: her suits, Morph Balls, left arms and arm cannon as Prime (1), Echoes (2),
   Corruption (3), Hunters (4), Other M (5), Dread (6) or Prime Remastered (7) has them. Every import can be there
   at once; what is picked is what shows, and a suit that game lacks is Prime's own (Echoes and Corruption have no
-  Power Suit here). With the Spider Ball, Hunters', Other M's and Echoes' Varia and Light Morph Balls give way to
-  Prime's own Spider Ball, which shows it; Corruption's, Dread's and Echoes' Dark one stay. Automatic (0) is whichever of the suits switched on (`mods_disabled`) loads last. The mods
+  Power Suit here). She rolls in that game's Morph Balls with the Spider Ball too; Hunters has one, Other M two. The
+  other characters roll in Prime's, but Dark Samus and the hunters. Normal (0, the default) is the game as it is,
+  with Dread's or Remastered's suits if that mod is on. The mods
   `prime-pirates`, `echoes-suits`, `prime3-suits`, `hunters` and `other-m` load whenever they are there, since
   nothing of theirs shows unless picked, and `dread-samus` does too once it is. Echoes' and Corruption's arm
   cannons cannot both be in use in one mix: the first suit that asks for one decides.
@@ -430,9 +431,10 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
   off).
 - The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
-- With either game's cannon, the shots take its colours and so do the doors each beam opens, in the
-  rooms and on the map (`cannon_beam_colours`, on by default). Blue doors stay blue, and so do white
-  Ice doors with Corruption's cannon, whose Ice is blue. A picked beam colour comes first.
+- **Shots and doors**, in Select a character, gives the shots Echoes' or Corruption's colours, and so the
+  doors each beam opens, in the rooms and on the map, whatever the cannon (`shot_door_colours`: 0 normal,
+  1 Prime 2, 2 Prime 3). Blue doors stay blue, and so do white Ice doors with Corruption's, whose Ice is
+  blue. A picked beam colour comes first.
 - The first-person arm cannon is Corruption's, a look per beam; **Weapon arm** picks another.
 - From a terminal: `--import-prime3-suits <disc image>` (the Prime disc from `MP_DISC`).
 

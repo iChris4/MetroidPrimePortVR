@@ -3,7 +3,6 @@
 #include "port_beam_colours.h"
 
 #include "port_debug.h"
-#include "port_echoes_suits_mod.h"
 
 #include <dolphin/gx/GXExtra.h>
 
@@ -137,7 +136,7 @@ void TurnBright(uint32_t reference, uint32_t picked, float rows[3][3]) {
 struct Look {
   uint32_t shot, door; // 0 = the game's
 };
-// By cannon and beam (Power, Ice, Wave, Plasma, Phazon), from each cannon's own glow textures. Echoes'
+// By game (Prime 2, Prime 3) and beam (Power, Ice, Wave, Plasma, Phazon), from each cannon's own glow textures. Echoes'
 // Ice is its Dark Beam, Wave its Annihilator, Plasma its Light Beam; Corruption's blue, green and red
 // looks go to Ice, Wave and Plasma. A door as blue as the ones any beam opens would pass for one.
 constexpr Look kLooks[2][kBeamCount] = {
@@ -157,11 +156,10 @@ constexpr Door kDoors[] = {
     {0xBBBA1EC7, 0xDEAF0118, 0xFC095F6C, 0xFF502C, 3},  // the vertical one is port_custom_res.h's
 };
 
-bool sCannonColours = true;
+int sGame = kPrime;
 
-uint32_t CannonLook(int beam, uint32_t Look::*part) {
-  const int game = sCannonColours ? PortEchoesSuits::GunGame() : 0;
-  return game != 0 && beam >= 0 && beam < kBeamCount ? kLooks[game - 1][beam].*part : 0;
+uint32_t GameLook(int beam, uint32_t Look::*part) {
+  return sGame != kPrime && beam >= 0 && beam < kBeamCount ? kLooks[sGame - 1][beam].*part : 0;
 }
 
 bool DoorMatrix(int beam, float rows[3][3]) {
@@ -187,11 +185,11 @@ bool DoorMatrix(int beam, float rows[3][3]) {
 
 }  // namespace
 
-void SetCannonColours(bool enabled) { sCannonColours = enabled; }
-bool CannonColours() { return sCannonColours; }
+void SetGameColours(int game) { sGame = game > kPrime && game < kGameCount ? game : kPrime; }
+int GameColours() { return sGame; }
 
 std::optional<uint32_t> DoorColour(int beam) {
-  const uint32_t colour = PortDebug::OriginalExperience() ? 0 : CannonLook(beam, &Look::door);
+  const uint32_t colour = PortDebug::OriginalExperience() ? 0 : GameLook(beam, &Look::door);
   return colour != 0 ? std::optional<uint32_t>(colour) : std::nullopt;
 }
 
@@ -227,7 +225,7 @@ bool Matrix(int beam, float rows[3][3]) {
     return DoorMatrix(beam - kDoor, rows);
   }
   if (beam >= 0 && beam < kBeamCount && !sPicks[beam] && !PortDebug::OriginalExperience()) {
-    if (const uint32_t shot = CannonLook(beam, &Look::shot); shot != 0) {
+    if (const uint32_t shot = GameLook(beam, &Look::shot); shot != 0) {
       TurnBright(kBeams[beam].reference, shot, rows);
       return true;
     }

@@ -413,10 +413,10 @@ void DrawCharacters(const PortMods::Status& status) {
   ImGui::TextWrapped("Whose suits Samus wears, or who is played in her place, with any other's arms, from the games "
                      "imported above.");
   DrawCharacterCombo("Character", kBody, kEverySuit, status);
-  ItemHelp("The body in place of every suit's, in third person, cutscenes and the pause screen. The Morph Ball stays "
-           "the suit's, but Dark Samus rolls as hers once the Echoes suits are imported. Samus of a game wears its "
-           "suits and rolls in its balls; where that game has no such suit, Prime's. Automatic takes the suits "
-           "imported and on, Dread's over Corruption's over Echoes' over Remastered's.");
+  ItemHelp("The body in place of every suit's, in third person, cutscenes and the pause screen. The Morph Ball is "
+           "Prime's, but Dark Samus rolls as hers once the Echoes suits are imported. Samus of a game wears its "
+           "suits and always rolls in its balls; where that game has no such suit, Prime's. Normal is the game as "
+           "it is, with Dread's or Remastered's suits if that mod is on.");
   DrawCharacterCombo("Left arm", kLeftArm, kEverySuit, status);
   ItemHelp("In first person, for the scan and the grapple.");
   DrawCharacterCombo("Weapon arm", kGun, kEverySuit, status);
@@ -434,14 +434,14 @@ void DrawCharacters(const PortMods::Status& status) {
     }
     ImGui::TreePop();
   }
-  bool beamColours = PortBeamColours::CannonColours();
-  if (ImGui::Checkbox("Shots and doors in the cannon's colours", &beamColours)) {
-    PortBeamColours::SetCannonColours(beamColours);
+  int colours = PortBeamColours::GameColours();
+  if (ImGui::Combo("Shots and doors", &colours, "Normal\0Prime 2\0Prime 3\0")) {
+    PortBeamColours::SetGameColours(colours);
     MarkDirty();
   }
-  ItemHelp("With Echoes' cannon Ice is purple, Wave grey and Plasma gold; with Corruption's a deeper blue, green and "
-           "orange; and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > "
-           "Beam colours comes first.");
+  ItemHelp("The colours of the beams and of the doors they open, in the rooms and on the map, whatever the cannon. "
+           "Prime 2: Ice is purple, Wave grey and Plasma gold. Prime 3: a deeper blue, green and orange. A colour "
+           "picked in Video > Display > Beam colours comes first.");
   bool cloak = Cloak();
   if (ImGui::Checkbox("The Shadow Pirate cloaks now and then", &cloak)) {
     SetCloak(cloak);

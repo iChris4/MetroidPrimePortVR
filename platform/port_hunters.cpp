@@ -1090,7 +1090,7 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
       }
     }
     if (!open(archive, file, source, sets[0].empty() ? nullptr : &sets[0][0]) ||
-        !ToModel(source, pictures, "body", false, textures, ball, error)) {
+        !ToModel(source, pictures, "body", true, textures, ball, error)) {
       return false;
     }
     float low[3], high[3], down[3] = {};
@@ -1113,7 +1113,7 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
         Model moment;
         PortEchoesSuits::PrimeCmdl cmdl;
         Bytes none;
-        if (!open(archive, file, source, &sets[set][frame]) || !ToModel(source, pictures, "body", false, textures, moment, error)) {
+        if (!open(archive, file, source, &sets[set][frame]) || !ToModel(source, pictures, "body", true, textures, moment, error)) {
           return false;
         }
         lower(moment);

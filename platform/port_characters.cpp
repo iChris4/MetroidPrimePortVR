@@ -22,7 +22,6 @@ struct Choice {
   int loaded[kSuits] = {};
 };
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
-int sAutomatic[kSuits] = {kSamusPrime, kSamusPrime, kSamusPrime, kSamusPrime};
 bool sCloak = true;
 std::set<uint32_t> sCloaked;
 
@@ -46,7 +45,7 @@ int Count(int game) {
 const char* Name(int character) {
   if (IsSamus(character) || !Known(character)) {
     static constexpr const char* kSamusNames[] = {
-        "Samus (automatic)", "Samus (Prime 1)", "Samus (Prime 2: Echoes)", "Samus (Prime 3: Corruption)",
+        "Normal", "Samus (Prime 1)", "Samus (Prime 2: Echoes)", "Samus (Prime 3: Corruption)",
         "Samus (Hunters)",   "Samus (Other M)", "Samus (Dread)",           "Samus (Prime Remastered)"};
     return Known(character) ? kSamusNames[character] : kSamusNames[0];
   }
@@ -82,8 +81,6 @@ bool LoadsByChoice(const std::string& mod) {
   }
   return false;
 }
-void SetAutomatic(int suit, int samus) { sAutomatic[suit] = samus; }
-int Automatic(int suit) { return sAutomatic[suit]; }
 
 int SameArm(int part, int character) {
   struct Same {

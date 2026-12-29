@@ -681,13 +681,7 @@ void DrawPrime3SuitsImport() {
   ImGui::TextWrapped(
       "Puts Samus's Varia Suit, PED Suit and corrupted PED Suit from your own Metroid Prime 3: Corruption or Metroid "
       "Prime Trilogy disc image in place of Prime's Varia, Gravity and Phazon Suits, with their left arms, Morph "
-      "Balls and arm cannon; the Power Suit stays. It is the prime3-suits mod.");
-  // They all replace the same bodies: the last loaded wins.
-  for (const PortMods::ModInfo& mod : PortMods::CurrentStatus().mods) {
-    if (mod.enabled && (mod.name == PortDreadSamus::kModName || mod.name == PortEchoesSuits::kModName)) {
-      ImGui::TextColored(ThemeWarnColor(), "%s replaces the same suits: switch it off.", mod.name.c_str());
-    }
-  }
+      "Balls and arm cannon; the Power Suit stays. It is the prime3-suits mod: pick from it in Select a character.");
   const std::string trilogyDisc = PortDisc::IsTrilogy(PortDisc::Current()) ? PortDiscVerify::ImagePath() : "";
   ImGui::BeginDisabled(state.running);
   if (!trilogyDisc.empty()) {
@@ -753,8 +747,8 @@ void DrawEchoesSuitsImport() {
   if (!trilogyDisc.empty()) {
     ImGui::TextWrapped(
         "Puts the Varia, Dark and Light Suit bodies from Metroid Prime 2: Echoes, on this Trilogy disc, in place "
-        "of Prime's Varia, Gravity and Phazon Suits; the Power Suit stays. It is the echoes-suits mod: switch it "
-        "off above.");
+        "of Prime's Varia, Gravity and Phazon Suits; the Power Suit stays. It is the echoes-suits mod: pick "
+        "from it in Select a character.");
     ImGui::BeginDisabled(state.running);
     if (ImGui::Button("Import##echoes")) {
       sStarted = StartEchoesSuitsImport(trilogyDisc) || !state.running;
@@ -764,7 +758,7 @@ void DrawEchoesSuitsImport() {
     ImGui::TextWrapped(
         "Puts the Varia, Dark and Light Suit bodies from your own Metroid Prime 2: Echoes (GameCube) in place of "
         "Prime's Varia, Gravity and Phazon Suits; the Power Suit stays. Needs the game's disc image, or Metroid "
-        "Prime Trilogy's. It is the echoes-suits mod: switch it off above.");
+        "Prime Trilogy's. It is the echoes-suits mod: pick from it in Select a character.");
     ImGui::BeginDisabled(state.running);
 #if defined(__ANDROID__)
     if (ImGui::Button("Load Echoes disc image##echoes-image")) {

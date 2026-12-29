@@ -206,10 +206,10 @@ int main() {
   };
   using namespace PortCharacters;
   PortMods::Initialize();
-  Check(from(body) == "dread-samus" && Automatic(suit) == kSamusDread, "Dread's suit is not over the other imports'");
+  Check(from(body) == "dread-samus" && from(gun).empty(), "Dread's suit is not there, or a cannon nobody picked is");
   disabled = "dread-samus/prime3-suits";
   PortMods::Initialize();
-  Check(from(body) == "echoes-suits" && from(gun) == "echoes-suits", "a suit switched off is still automatic");
+  Check(from(body).empty() && from(gun).empty(), "a suit nobody picked was served");
   Set(kBody, kEverySuit, kSamusPrime3);
   PortMods::Initialize();
   Check(from(body) == "prime3-suits" && from(gun) == "prime3-suits", "Prime 3's Samus was not served");
@@ -223,7 +223,7 @@ int main() {
   Set(kGun, kEverySuit, kOwn);
   PortMods::Initialize();
   Check(from(body).empty(), "Prime's own Samus was replaced"); // GunAncs leaves the cannon out
-  // The balls that are another game's, and what is left to Prime's with the Spider Ball.
+  // The balls that are another game's, with the Spider Ball too.
   {
     const auto& ball = PortDreadSamus::kBallTargets[2]; // Varia's, 2 for the ball
     const auto& spider = PortDreadSamus::kBallTargets[6];
@@ -240,7 +240,20 @@ int main() {
     Check(PortHunters::OwnBall(2, false) && PortHunters::OwnBall(2, true), "Prime 3's balls");
     Set(kBody, kEverySuit, kSamusEchoes);
     PortMods::Initialize();
-    Check(PortHunters::OwnBall(2, false) && !PortHunters::OwnBall(2, true), "Echoes' Varia ball with the Spider Ball");
+    Check(PortHunters::OwnBall(2, false) && PortHunters::OwnBall(2, true), "Echoes' Varia balls");
+    // Not Samus: Prime's, whatever the mods that are on have.
+    char file[16];
+    std::snprintf(file, sizeof(file), "%08X.ANCS", PortModelVariant::Id(ball.ancs, 2));
+    std::ofstream(root / "dread-samus" / file) << "fixture";
+    disabled.clear();
+    const auto served = [&] {
+      PortMods::Initialize();
+      return fs::path(PortMods::ResourceProvider(0x414e4353, PortModelVariant::Id(ball.ancs, 2))).filename().string();
+    };
+    Set(kBody, kEverySuit, kSamus);
+    Check(served() == "dread-samus", "Dread's ball");
+    Set(kBody, kEverySuit, 102);
+    Check(served().empty(), "a pirate in Dread's ball");
   }
   Set(kBody, kEverySuit, kSamusHunters);
   Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");

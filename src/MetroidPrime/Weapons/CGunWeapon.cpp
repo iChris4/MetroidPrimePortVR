@@ -255,6 +255,9 @@ bool CGunWeapon::PlayPasAnim(SamusGun::EAnimationState state, CStateManager& mgr
   switch (state) {
   case SamusGun::kAS_ComboFire:
     x100_gunController->EnterComboFire(mgr, x200_beamId);
+#ifdef TARGET_PC
+    mPortGunMoves.PlayCombo();
+#endif
     break;
   default:
     return false;

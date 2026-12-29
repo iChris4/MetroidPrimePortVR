@@ -217,7 +217,7 @@ bool CSamusDoll::CheckLoadComplete() {
   if (PortOwnBall()) {
     x1e0_ballMatIdx = 0;
   }
-  xPortAltForm.Load(PortHunters::BallOf(x44_suit, x270_24_hasSpiderBall), 1.f);
+  xPortAltForm.Load(PortHunters::BallOf(x44_suit), 1.f);
 #endif
   x270_31_loaded = true;
   return true;
