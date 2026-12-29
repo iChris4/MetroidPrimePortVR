@@ -132,14 +132,15 @@ void DrawReminders(PortAchievementCard::Place place) {
   place.scale *= 0.7f;
   int drawn = 0;
   const auto draw = [&](const std::string& title, const std::string& description, const std::string& badge) {
-    // Not in the notice's own words at the same time.
+    // Not before or beside the notice that says the same.
     if (drawn == 3 || (sSince >= 0.0 && sNotice.event.kind == PortRetroAch::kEvent_Challenge &&
-                       sNotice.event.title == title)) {
+                       sNotice.event.title == title) ||
+        PortAchievements::ChallengeWaiting(title)) {
       return;
     }
     ++drawn;
     PortAchievementCard::Card card;
-    card.header = "Challenge";
+    card.header = "Challenge under way";
     card.title = title.c_str();
     card.description = description.c_str();
     card.badge = Badge(badge);

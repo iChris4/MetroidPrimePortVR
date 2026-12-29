@@ -223,6 +223,12 @@ Notice Sample(PortRetroAch::EEvent kind) {
 
 void ShowSample() { Notify(Sample(PortRetroAch::kEvent_Unlocked)); }
 
+bool ChallengeWaiting(const std::string& title) {
+  return std::any_of(sNotices.begin(), sNotices.end(), [&title](const Notice& notice) {
+    return notice.event.kind == PortRetroAch::kEvent_Challenge && notice.event.title == title;
+  });
+}
+
 bool TakeNotice(Notice& out, const Notice* shown) {
   if (sNotices.empty()) {
     return false;

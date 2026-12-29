@@ -27,6 +27,8 @@ struct Notice {
 Notice Sample(PortRetroAch::EEvent kind);
 // With one `shown`, only what goes before it: something earned, or the next count in place of one.
 bool TakeNotice(Notice& out, const Notice* shown = nullptr);
+// Whether that challenge's own notice is still to come: its reminder waits for it.
+bool ChallengeWaiting(const std::string& title);
 // In the headset, where the overlay isn't: the notice in the game's font. Call between BeginScene
 // and EndScene.
 void Draw();
