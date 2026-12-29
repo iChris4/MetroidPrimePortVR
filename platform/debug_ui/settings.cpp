@@ -4,6 +4,7 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_characters_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_character_arms_mod.h"
@@ -71,6 +72,12 @@ void WriteBool(std::ostream& out, bool value) { out << (value ? 1 : 0); }
 // whole text (and its render_scale) is in: only on a fixed scale does it stay on.
 int sLegacyDynamicRes = -1; // -1: not in the text
 bool sDynamicResRead = false; // dynamic_resolution, the new key, was
+
+template <PortCharacters::Part part, int suit>
+constexpr SettingKey CharacterKey(const char* key) {
+  return {key, [](const std::string& value) { PortCharacters::Set(part, suit, std::atoi(value.c_str())); },
+          [](std::ostream& out) { out << PortCharacters::Get(part, suit); }, false, "0", "101"};
+}
 
 // crosshair_color, crosshair_target_color: RRGGBB, or empty for none.
 void ReadColour(const std::string& value, bool& set, float rgb[3]) {
@@ -530,45 +537,61 @@ const SettingKey kSettingKeys[] = {
      [](std::ostream& out) { WriteBool(out, PortEchoesSuits::FirstPersonCannonShown()); }, false, "0", "1"},
     {"cannon_beam_colours", [](const std::string& value) { PortBeamColours::SetCannonColours(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortBeamColours::CannonColours()); }, false, "0", "1"},
-    {"prime3_character_power",
-     [](const std::string& value) { PortPrime3Suits::SetSuitCharacter(0, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrime3Suits::SuitCharacter(0); }, false, "0", "1"},
-    {"prime3_character_varia",
-     [](const std::string& value) { PortPrime3Suits::SetSuitCharacter(1, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrime3Suits::SuitCharacter(1); }, false, "0", "1"},
-    {"prime3_character_gravity",
-     [](const std::string& value) { PortPrime3Suits::SetSuitCharacter(2, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrime3Suits::SuitCharacter(2); }, false, "0", "1"},
-    {"prime3_character_phazon",
-     [](const std::string& value) { PortPrime3Suits::SetSuitCharacter(3, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrime3Suits::SuitCharacter(3); }, false, "0", "1"},
     {"prime3_federation_weapon",
      [](const std::string& value) { PortPrime3Suits::SetWeaponShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortPrime3Suits::WeaponShown()); }, false, "0", "1"},
-    {"character_arms", [](const std::string& value) { PortArms::SetOn(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortArms::On()); }, false, "0", "1"},
-    {"prime_pirate_power", [](const std::string& value) { PortPrimePirates::SetSuitForm(0, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrimePirates::SuitForm(0); }, false, "0", "1"},
-    {"prime_pirate_varia", [](const std::string& value) { PortPrimePirates::SetSuitForm(1, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrimePirates::SuitForm(1); }, false, "0", "1"},
-    {"prime_pirate_gravity", [](const std::string& value) { PortPrimePirates::SetSuitForm(2, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrimePirates::SuitForm(2); }, false, "0", "1"},
-    {"prime_pirate_phazon", [](const std::string& value) { PortPrimePirates::SetSuitForm(3, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrimePirates::SuitForm(3); }, false, "0", "1"},
-    {"echoes_dark_samus_power", [](const std::string& value) { PortEchoesSuits::SetSuitForm(0, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortEchoesSuits::SuitForm(0); }, false, "0", "1"},
-    {"echoes_dark_samus_varia", [](const std::string& value) { PortEchoesSuits::SetSuitForm(1, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortEchoesSuits::SuitForm(1); }, false, "0", "1"},
-    {"echoes_dark_samus_gravity", [](const std::string& value) { PortEchoesSuits::SetSuitForm(2, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortEchoesSuits::SuitForm(2); }, false, "0", "1"},
-    {"echoes_dark_samus_phazon", [](const std::string& value) { PortEchoesSuits::SetSuitForm(3, std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortEchoesSuits::SuitForm(3); }, false, "0", "1"},
-    {"prime_pirate", [](const std::string& value) { PortPrimePirates::SetForm(std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrimePirates::Form(); }, false, "0", "1"},
-    {"prime3_character", [](const std::string& value) { PortPrime3Suits::SetCharacter(std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortPrime3Suits::Character(); }, false, "0", "1"},
-    {"echoes_dark_samus", [](const std::string& value) { PortEchoesSuits::SetDarkSamus(std::atoi(value.c_str())); },
-     [](std::ostream& out) { out << PortEchoesSuits::DarkSamus(); }, false, "0", "1"},
+    {"character_arms", [](const std::string& value) {
+       for (const PortCharacters::Part arm : {PortCharacters::kLeftArm, PortCharacters::kGun}) {
+         PortCharacters::Set(arm, PortCharacters::kEverySuit, ParseBool(value) ? PortCharacters::kOwn : PortCharacters::kSamus);
+       }
+     }, nullptr, false, nullptr, nullptr},
+    {"echoes_dark_samus", [](const std::string& value) { PortCharacters::SetOld(2, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_power", [](const std::string& value) { PortCharacters::SetOld(2, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_varia", [](const std::string& value) { PortCharacters::SetOld(2, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_gravity", [](const std::string& value) { PortCharacters::SetOld(2, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_phazon", [](const std::string& value) { PortCharacters::SetOld(2, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character", [](const std::string& value) { PortCharacters::SetOld(3, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_power", [](const std::string& value) { PortCharacters::SetOld(3, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_varia", [](const std::string& value) { PortCharacters::SetOld(3, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_gravity", [](const std::string& value) { PortCharacters::SetOld(3, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_phazon", [](const std::string& value) { PortCharacters::SetOld(3, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate", [](const std::string& value) { PortCharacters::SetOld(1, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_power", [](const std::string& value) { PortCharacters::SetOld(1, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_varia", [](const std::string& value) { PortCharacters::SetOld(1, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_gravity", [](const std::string& value) { PortCharacters::SetOld(1, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_phazon", [](const std::string& value) { PortCharacters::SetOld(1, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    CharacterKey<PortCharacters::kBody, -1>("character"),
+    CharacterKey<PortCharacters::kBody, 0>("character_power"),
+    CharacterKey<PortCharacters::kBody, 1>("character_varia"),
+    CharacterKey<PortCharacters::kBody, 2>("character_gravity"),
+    CharacterKey<PortCharacters::kBody, 3>("character_phazon"),
+    CharacterKey<PortCharacters::kLeftArm, -1>("character_left_arm"),
+    CharacterKey<PortCharacters::kLeftArm, 0>("character_left_arm_power"),
+    CharacterKey<PortCharacters::kLeftArm, 1>("character_left_arm_varia"),
+    CharacterKey<PortCharacters::kLeftArm, 2>("character_left_arm_gravity"),
+    CharacterKey<PortCharacters::kLeftArm, 3>("character_left_arm_phazon"),
+    CharacterKey<PortCharacters::kGun, -1>("character_gun_arm"),
+    CharacterKey<PortCharacters::kGun, 0>("character_gun_arm_power"),
+    CharacterKey<PortCharacters::kGun, 1>("character_gun_arm_varia"),
+    CharacterKey<PortCharacters::kGun, 2>("character_gun_arm_gravity"),
+    CharacterKey<PortCharacters::kGun, 3>("character_gun_arm_phazon"),
+    {"shadow_pirate_cloak", [](const std::string& value) { PortCharacters::SetCloak(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortCharacters::Cloak()); }, false, "0", "1"},
     BoolKey< &sVsyncEnabled >("vsync"),
     BoolKey< &sFullscreen >("fullscreen"),
     BoolKey< &sOverlayWindowed >("overlay_windowed"),

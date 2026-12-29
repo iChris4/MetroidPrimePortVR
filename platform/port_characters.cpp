@@ -1,0 +1,166 @@
+#include "port_characters_mod.h"
+
+#include "port_echoes_suits_mod.h"
+#include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <set>
+
+namespace PortCharacters {
+namespace {
+constexpr int kSuits = PortPrime3Suits::kSuitCount;
+struct Choice {
+  int all;
+  int suits[kSuits] = {kSame, kSame, kSame, kSame};
+  int loaded[kSuits] = {};
+};
+Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
+bool sCloak = true;
+std::set<uint32_t> sCloaked;
+
+bool Known(int character) {
+  const int game = Game(character);
+  return character == kSamus || (character > 0 && game >= 1 && game < kGameCount && Number(character) <= Count(game));
+}
+} // namespace
+
+int Count(int game) {
+  switch (game) {
+  case 1: return PortPrimePirates::kFormCount - 1;
+  case 2: return PortEchoesSuits::kFormCount - 1;
+  case 3: return PortPrime3Suits::kCharacterCount;
+  default: return 0;
+  }
+}
+
+const char* Name(int character) {
+  if (character == kSamus || !Known(character)) {
+    return "Samus";
+  }
+  const int number = Number(character);
+  if (number == 0) {
+    return "A pirate for each suit";
+  }
+  return Game(character) == 1   ? PortPrimePirates::kForms[number]
+         : Game(character) == 2 ? PortEchoesSuits::kForms[number]
+                                : PortPrime3Suits::kCharacters[number - 1];
+}
+
+void Set(Part part, int suit, int character) {
+  Choice& choice = sChoices[part];
+  const bool own = character == kOwn && part != kBody;
+  if (suit < 0) {
+    choice.all = own || Known(character) ? character : part == kBody ? kSamus : kOwn;
+  } else if (suit < kSuits) {
+    choice.suits[suit] = own || Known(character) ? character : kSame;
+  }
+}
+int Get(Part part, int suit) {
+  return suit < 0 ? sChoices[part].all : suit < kSuits ? sChoices[part].suits[suit] : kSame;
+}
+int Wanted(Part part, int suit) {
+  const Choice& choice = sChoices[part];
+  const int character = choice.suits[suit] != kSame ? choice.suits[suit] : choice.all;
+  if (character == kOwn) {
+    return Wanted(kBody, suit);
+  }
+  if (character > 0 && Number(character) == 0) {
+    const int game = Game(character);
+    return character + (game == 1   ? PortPrimePirates::kSuitForms[suit]
+                        : game == 2 ? PortEchoesSuits::kSuitForms[suit]
+                                    : PortPrime3Suits::kSuitPirates[suit]);
+  }
+  return character;
+}
+void Load() {
+  for (int part = 0; part < kPartCount; ++part) {
+    for (int suit = 0; suit < kSuits; ++suit) {
+      sChoices[part].loaded[suit] = Wanted(Part(part), suit);
+    }
+  }
+}
+int Loaded(Part part, int suit) { return sChoices[part].loaded[suit]; }
+bool Applied() {
+  for (int part = 0; part < kPartCount; ++part) {
+    for (int suit = 0; suit < kSuits; ++suit) {
+      if (sChoices[part].loaded[suit] != Wanted(Part(part), suit)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void SetOld(int game, int suit, int value) {
+  // By game, then for all and for each suit; Prime's pirates went over Corruption's people, and those
+  // over Echoes'.
+  static int sOld[kGameCount][kSuits + 1] = {{}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}, {0, -1, -1, -1, -1}};
+  if (game < 1 || game > 3 || suit >= kSuits) {
+    return;
+  }
+  sOld[game][suit + 1] = value;
+  const auto old = [&](int which, int of) {
+    const int form = sOld[which][of + 1] >= 0 ? sOld[which][of + 1] : sOld[which][0];
+    const bool bySuit = form == 100 || (which == 3 && form == PortPrime3Suits::kCharacterCount + 1);
+    return form <= 0 ? kSamus : which * 100 + (bySuit ? 0 : form);
+  };
+  int picked[kSuits];
+  for (int s = 0; s < kSuits; ++s) {
+    picked[s] = kSamus;
+    for (const int which : {1, 3, 2}) {
+      picked[s] = picked[s] != kSamus ? picked[s] : old(which, s);
+    }
+  }
+  const bool one = std::all_of(std::begin(picked), std::end(picked), [&](int p) { return p == picked[0]; });
+  Set(kBody, kEverySuit, one ? picked[0] : kSamus);
+  for (int s = 0; s < kSuits; ++s) {
+    Set(kBody, s, one ? kSame : picked[s]);
+  }
+}
+
+uint32_t BodyId(int character, uint32_t cinf) {
+  const int number = Number(character);
+  switch (number != 0 ? Game(character) : 0) {
+  case 1: return PortPrimePirates::BodyId(cinf, number);
+  case 2: return PortEchoesSuits::DarkSamusId(cinf, number);
+  case 3: return PortPrime3Suits::CharacterId(number - 1, cinf);
+  default: return 0;
+  }
+}
+uint32_t SkinId(int character, uint32_t cinf) {
+  const int number = Number(character);
+  switch (number != 0 ? Game(character) : 0) {
+  case 1: return PortPrimePirates::SkinId(cinf, number);
+  case 2: return PortEchoesSuits::DarkSamusSkinId(cinf, number);
+  case 3: return PortPrime3Suits::CharacterSkinId(number - 1, cinf);
+  default: return 0;
+  }
+}
+
+void SetCloak(bool on) { sCloak = on; }
+bool Cloak() { return sCloak; }
+void ClearCloaked() { sCloaked.clear(); }
+void AddCloaked(uint32_t id) { sCloaked.insert(id); }
+float CloakAlpha(uint32_t id, float seconds) {
+  if (!sCloak || sCloaked.count(id) == 0) {
+    return 1.f;
+  }
+  // Solid for six seconds, a flicker, faint for two and a half, and a flicker back.
+  constexpr float kSolid = 6.f, kTurn = 0.6f, kFaint = 2.5f, kLeast = 0.22f;
+  const float t = std::fmod(std::max(seconds, 0.f), kSolid + kFaint + 2.f * kTurn);
+  if (t < kSolid) {
+    return 1.f;
+  }
+  const float in = (t - kSolid) / kTurn, out = (t - kSolid - kTurn - kFaint) / kTurn;
+  if (in >= 1.f && out <= 0.f) {
+    return kLeast;
+  }
+  const float gone = in < 1.f ? in : 1.f - out;
+  const bool blink = int(t * 15.f) % 2 != 0;
+  return std::clamp(1.f - gone * (1.f - kLeast) - (blink ? 0.3f : 0.f), kLeast, 1.f);
+}
+
+} // namespace PortCharacters

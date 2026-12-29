@@ -26,7 +26,8 @@ inline constexpr const char* kStampName = ".echoes-suits-version";
 // 11: Echoes' pirates alone; Prime's are the prime-pirates mod.
 // 12: the Dark Pirate Commando.
 // 13: the arms of Dark Samus and the pirates.
-inline constexpr int kVersion = 13;
+// 14: the characters' weapons straight before the eyes.
+inline constexpr int kVersion = 14;
 
 // The first-person arm cannon (CGunWeapon::LoadGunModels: characters 0 and 1 of each beam's ANCS).
 // Echoes' gun and hologram have Prime's ids and are skinned on its own CINF 46ED31E0, the same 50
@@ -79,18 +80,17 @@ inline bool IsBody(uint32_t id) {
 
 // Dark Samus (Echoes' ANCS 2B513FD9, character Dark_Samus), converted once per Prime skeleton and
 // written as CMDL DarkSamusId(cinf) and CSKR DarkSamusSkinId(cinf) (an id holds one type only).
-// While the setting echoes_dark_samus (SetDarkSamus) is a form, the loader serves that pair under
+// While she is played (PortCharacters), the loader serves that pair under
 // every body of the skeleton below, the Power Suit's included; the Fusion suits keep theirs. Takes effect when the mods next load.
 inline constexpr int kDarkSamusKey = 0x44534D;  // "DSM"
 inline constexpr int kDarkSamusSkinKey = 0x44534B;  // "DSK"
-// By the setting's value (0: Samus). 1 is the armoured Dark Samus, 2 her last form (ANCS 765330FA's
+// By number (PortCharacters; 0: Samus). 1 is the armoured Dark Samus, 2 her last form (ANCS 765330FA's
 // Dark_Samus_Form_2); then Echoes' pirates (PortPrime3Suits::ImportPirates).
 inline constexpr const char* kForms[] = {
     "Samus", "Dark Samus", "Dark Samus, last form", "Space Pirate", "Dark Pirate", "Pirate Commando",
     "Dark Pirate Commando"};
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
 // A pirate for each suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest.
-inline constexpr int kBySuit = 100;
 inline constexpr int kSuitForms[] = {3, 4, 5, 6};
 inline constexpr int kFirstPirate = 3;
 constexpr uint32_t DarkSamusId(uint32_t cinf, int form = 1) {
@@ -121,14 +121,4 @@ inline constexpr int kDarkBallKey = 0x445342;      // "DSB"
 inline constexpr int kDarkBallSkinKey = 0x445343;  // "DSC"
 constexpr uint32_t DarkBallId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallKey); }
 constexpr uint32_t DarkBallSkinId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallSkinKey); }
-// 0 off, else her form.
-void SetDarkSamus(int form);
-int DarkSamus();
-// A suit's own (settings echoes_dark_samus_power, _varia, _gravity and _phazon), before the one for
-// all; -1 for none of its own.
-void SetSuitForm(int suit, int form);
-int SuitForm(int suit);
-// Whether the loaded mods serve what the settings ask for.
-bool FormsApplied();
-
 }  // namespace PortEchoesSuits

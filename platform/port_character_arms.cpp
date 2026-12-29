@@ -529,6 +529,9 @@ Bytes Swatches(const std::array<uint32_t, 4>& colours) {
   return out;
 }
 
+// Where the barrel ends from the middle of the hand that holds it.
+constexpr float kPistolMuzzle[3] = {0.f, 0.238f, 0.080f};
+
 PortPrime3Suits::Model PistolModel(const float (&hand)[3], bool alongX) {
   using namespace PortPrime3Suits;
   Model model;
@@ -543,8 +546,8 @@ PortPrime3Suits::Model PistolModel(const float (&hand)[3], bool alongX) {
   }
   // The middle of each quarter of the texture.
   model.uvs = {0.25f, 0.25f, 0.75f, 0.25f, 0.25f, 0.75f, 0.75f, 0.75f};
-  const auto triangle = [&](int surface, uint32_t swatch, const std::array<float, 3>& a, const std::array<float, 3>& b,
-                            const std::array<float, 3>& c) {
+  using Point = std::array<float, 3>;
+  const auto triangle = [&](int surface, uint32_t swatch, const Point& a, const Point& b, const Point& c) {
     float u[3], v[3], n[3], length = 0.f;
     for (size_t k = 0; k < 3; ++k) {
       u[k] = b[k] - a[k];
@@ -571,16 +574,17 @@ PortPrime3Suits::Model PistolModel(const float (&hand)[3], bool alongX) {
       model.surfaces[size_t(surface)].primitives[0].second.push_back({position, normal, swatch, -1});
     }
   };
-  // An eight-sided tube through rings across the barrel, closed at both ends.
+  // An eight-sided tube through rings, closed at both ends. A ring lies across the barrel at `along`
+  // or, for the grip, across the hand at that height.
   struct Ring {
-    float y, x, z, wide, high, corner;
+    float along, x, z, wide, high, corner;
   };
-  const auto tube = [&](int surface, uint32_t swatch, const std::vector<Ring>& rings) {
-    const auto point = [](const Ring& r, int i) {
+  const auto tube = [&](int surface, uint32_t swatch, const std::vector<Ring>& rings, bool upright = false) {
+    const auto point = [upright](const Ring& r, int i) {
       const float w = r.wide, h = r.high, c = r.corner;
       const float across[8] = {w - c, w, w, w - c, c - w, -w, -w, c - w};
       const float up[8] = {-h, c - h, h - c, h, h, h - c, c - h, -h};
-      return std::array<float, 3>{r.x + across[i], r.y, r.z + up[i]};
+      return upright ? Point{r.x + across[i], r.z - up[i], r.along} : Point{r.x + across[i], r.along, r.z + up[i]};
     };
     for (size_t r = 0; r + 1 < rings.size(); ++r) {
       for (int i = 0; i < 8; ++i) {
@@ -596,19 +600,30 @@ PortPrime3Suits::Model PistolModel(const float (&hand)[3], bool alongX) {
     }
   };
   // Paint: 0 pale metal, 1 dark metal, 2 rubber, 3 accent.
-  tube(0, 0, {{0.015f, 0, -0.004f, 0.036f, 0.030f, 0.014f}, {0.04f, 0, -0.004f, 0.061f, 0.045f, 0.020f},
-              {0.16f, 0, -0.004f, 0.061f, 0.045f, 0.020f}, {0.205f, 0, 0.002f, 0.034f, 0.030f, 0.014f}});
-  tube(0, 1, {{-0.02f, 0, 0.040f, 0.012f, 0.010f, 0.005f}, {0.02f, 0, 0.047f, 0.022f, 0.021f, 0.008f},
-              {0.21f, 0, 0.044f, 0.022f, 0.021f, 0.008f}, {0.235f, 0, 0.040f, 0.018f, 0.018f, 0.007f}});
-  tube(0, 1, {{0.20f, 0, 0.034f, 0.015f, 0.015f, 0.006f}, {0.285f, 0, 0.034f, 0.013f, 0.013f, 0.005f}});
-  tube(0, 0, {{0.27f, 0, 0.034f, 0.018f, 0.018f, 0.007f}, {0.30f, 0, 0.034f, 0.018f, 0.018f, 0.007f}});
-  tube(0, 2, {{0.20f, 0, 0.004f, 0.012f, 0.010f, 0.004f}, {0.275f, 0, 0.010f, 0.009f, 0.008f, 0.003f}});
+  // The slide, stepped at its nose, and the barrel in it.
+  tube(0, 0, {{-0.026f, 0, 0.082f, 0.014f, 0.017f, 0.006f}, {-0.016f, 0, 0.082f, 0.018f, 0.021f, 0.007f},
+              {0.150f, 0, 0.082f, 0.018f, 0.021f, 0.007f}, {0.180f, 0, 0.081f, 0.014f, 0.016f, 0.006f}});
+  tube(0, 1, {{0.170f, 0, 0.080f, 0.011f, 0.011f, 0.0045f}, {0.232f, 0, 0.080f, 0.010f, 0.010f, 0.004f}});
+  tube(0, 0, {{0.214f, 0, 0.080f, 0.0135f, 0.0135f, 0.0055f}, {0.237f, 0, 0.080f, 0.0135f, 0.0135f, 0.0055f}});
+  tube(1, 0, {{0.232f, 0, 0.080f, 0.0075f, 0.0075f, 0.003f}, {0.2385f, 0, 0.080f, 0.0075f, 0.0075f, 0.003f}});
+  // The frame, with the rail under the barrel.
+  tube(0, 1, {{-0.010f, 0, 0.053f, 0.0145f, 0.013f, 0.005f}, {0.115f, 0, 0.053f, 0.0145f, 0.013f, 0.005f},
+              {0.168f, 0, 0.060f, 0.011f, 0.008f, 0.004f}});
+  tube(0, 3, {{0.088f, 0, 0.040f, 0.010f, 0.008f, 0.003f}, {0.140f, 0, 0.044f, 0.009f, 0.006f, 0.003f}});
+  // The grip leans back, its foot wider.
+  tube(0, 2, {{-0.062f, 0, -0.022f, 0.0165f, 0.024f, 0.008f}, {-0.052f, 0, -0.019f, 0.015f, 0.021f, 0.008f},
+              {0.020f, 0, 0.002f, 0.0145f, 0.019f, 0.007f}, {0.048f, 0, 0.008f, 0.0145f, 0.022f, 0.007f}}, true);
+  // The trigger in its guard.
+  tube(0, 1, {{0.030f, 0, 0.014f, 0.004f, 0.0025f, 0.001f}, {0.074f, 0, 0.012f, 0.004f, 0.0025f, 0.001f}});
+  tube(0, 1, {{0.011f, 0, 0.074f, 0.004f, 0.003f, 0.001f}, {0.044f, 0, 0.082f, 0.004f, 0.003f, 0.001f}}, true);
+  tube(0, 0, {{0.020f, 0, 0.044f, 0.003f, 0.0025f, 0.001f}, {0.044f, 0, 0.040f, 0.003f, 0.0035f, 0.001f}}, true);
+  // The sights, and the power cell's light along both sides.
+  tube(0, 2, {{-0.012f, 0, 0.105f, 0.009f, 0.004f, 0.002f}, {0.002f, 0, 0.105f, 0.009f, 0.004f, 0.002f}});
+  tube(0, 2, {{0.140f, 0, 0.104f, 0.003f, 0.004f, 0.001f}, {0.150f, 0, 0.103f, 0.003f, 0.003f, 0.001f}});
   for (const float side : {-1.f, 1.f}) {
-    tube(0, 3, {{0.055f, side * 0.059f, 0.004f, 0.006f, 0.012f, 0.003f}, {0.165f, side * 0.055f, 0.006f, 0.006f, 0.006f, 0.003f}});
-    tube(1, 0, {{0.03f, side * 0.0215f, 0.050f, 0.002f, 0.004f, 0.001f}, {0.20f, side * 0.0215f, 0.047f, 0.002f, 0.004f, 0.001f}});
+    tube(1, 0, {{0.028f, side * 0.0178f, 0.084f, 0.0015f, 0.0045f, 0.001f}, {0.138f, side * 0.0178f, 0.084f, 0.0015f, 0.003f, 0.001f}});
+    tube(0, 3, {{-0.010f, side * 0.0178f, 0.083f, 0.0014f, 0.013f, 0.001f}, {0.014f, side * 0.0178f, 0.083f, 0.0014f, 0.013f, 0.001f}});
   }
-  tube(0, 2, {{0.06f, 0, 0.069f, 0.005f, 0.004f, 0.002f}, {0.17f, 0, 0.066f, 0.005f, 0.004f, 0.002f}});
-  tube(1, 0, {{0.292f, 0, 0.034f, 0.010f, 0.010f, 0.004f}, {0.303f, 0, 0.034f, 0.010f, 0.010f, 0.004f}});
   return model;
 }
 
@@ -625,54 +640,107 @@ bool MakePistol(const Io& io, const float (&hand)[3], bool alongX, PrimeCmdl& ou
           Fail(error, "could not write the sidearm"));
 }
 
+constexpr float kFist = 0.095f; // of a closed hand, along the arm
+
 bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, bool pistol, std::string* error) {
   const int elbow = FindJoint(body.own, "r_elbow");
-  int hand = FindJoint(body.own, "r_wrist");
-  hand = hand >= 0 ? hand : FindJoint(body.own, "gun_lctr");
+  const int locator = FindJoint(body.own, "gun_lctr");
   PrimeCmdl model;
   std::vector<Weights> weights;
-  if (elbow < 0 || hand < 0) {
+  if (elbow < 0) {
     return Fail(error, "no right arm");
   }
   if (!Cut(body, Below(body.own, "r_elbow"), model, weights, error)) {
     return false;
   }
+  // The arm lies along +X, its thumb forward: along +Y for the gun, its elbow at the origin.
   const float* const from = body.own.joints[size_t(elbow)].head;
-  // The arm lies along +X: forward for the gun. Its muzzle at Prime's, and no longer than fits before
-  // the eyes.
-  float low = 1e9f, high = -1e9f;
-  for (size_t i = 0; i < weights.size(); ++i) {
-    const float along = F32(model.arrays[0], i * 12) - from[0];
-    low = std::min(low, along);
-    high = std::max(high, along);
-  }
-  constexpr float kPistolReach = 0.30f, kHand = 0.19f; // from the wrist
-  const float wrist = high - kHand;
-  const float reach = pistol ? wrist + kPistolReach : high;
-  const float scale = std::min(1.f, 0.85f / std::max(reach - low, 0.01f));
-  const float shift = kMuzzle - reach * scale;
+  const auto lay = [](const float* p, const float* origin, float* out) {
+    const float in[3] = {p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]};
+    out[0] = -in[1];
+    out[1] = in[0];
+    out[2] = in[2];
+  };
+  constexpr float kNone[3] = {};
   Move(model, weights.size(), [&](size_t, float* p, float* n) {
-    const float in[3] = {p[0] - from[0], p[1] - from[1], p[2] - from[2]};
-    p[0] = -in[1] * scale;
-    p[1] = in[0] * scale + shift;
-    p[2] = in[2] * scale;
-    const float nx = n[0];
-    n[0] = -n[1];
-    n[1] = nx;
+    float laid[3];
+    lay(p, from, laid);
+    std::copy_n(laid, 3, p);
+    lay(n, kNone, laid);
+    std::copy_n(laid, 3, n);
+  });
+  // The middle of what reaches past `y`.
+  const auto middle = [&](float y, float* out) {
+    float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+    for (size_t i = 0; i < weights.size(); ++i) {
+      for (size_t k = 0; k < 3 && F32(model.arrays[0], i * 12 + 4) >= y; ++k) {
+        low[k] = std::min(low[k], F32(model.arrays[0], i * 12 + k * 4));
+        high[k] = std::max(high[k], F32(model.arrays[0], i * 12 + k * 4));
+      }
+    }
+    for (size_t k = 0; k < 3; ++k) {
+      out[k] = (low[k] + high[k]) / 2.f;
+    }
+  };
+  // Its muzzle: the locator, where the weapon is the body's, else the tip of the arm; the sidearm's.
+  const float end = F32(model.header, 28);
+  float muzzle[3] = {}, held[3] = {};
+  if (locator >= 0) {
+    lay(body.own.joints[size_t(locator)].head, from, muzzle);
+  }
+  if (pistol) {
+    middle(end - kFist, held);
+    for (int k = 0; k < 3; ++k) {
+      muzzle[k] = held[k] + kPistolMuzzle[k];
+    }
+  } else if (muzzle[1] < 0.4f * end || muzzle[1] > 1.2f * end) {
+    middle(end * 0.9f, muzzle);
+    muzzle[1] = end;
+  }
+  // The arm straight behind it: from the elbow to the muzzle along +Y, but the sidearm's as it lies.
+  float way[3] = {0.f, 1.f, 0.f};
+  if (!pistol) {
+    const float length = std::sqrt(muzzle[0] * muzzle[0] + muzzle[1] * muzzle[1] + muzzle[2] * muzzle[2]);
+    for (int k = 0; k < 3; ++k) {
+      way[k] = muzzle[k] / length;
+    }
+  }
+  const auto turn = [&](float* v) { // the shortest from `way` to +Y
+    const float axis[3] = {-way[2], 0.f, way[0]};
+    const float cross[3] = {axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2],
+                            axis[0] * v[1] - axis[1] * v[0]};
+    const float dot = (axis[0] * v[0] + axis[2] * v[2]) / (1.f + way[1]);
+    for (int k = 0; k < 3; ++k) {
+      v[k] = v[k] * way[1] + cross[k] + axis[k] * dot;
+    }
+  };
+  // Its muzzle at Prime's, and no longer than fits before the eyes.
+  turn(muzzle);
+  float low = 1e9f, tip = muzzle[1];
+  for (size_t i = 0; i < weights.size(); ++i) {
+    float p[3] = {F32(model.arrays[0], i * 12), F32(model.arrays[0], i * 12 + 4), F32(model.arrays[0], i * 12 + 8)};
+    turn(p);
+    low = std::min(low, p[1]);
+    // Some barrels go on past their locator.
+    if (std::hypot(p[0] - muzzle[0], p[2] - muzzle[2]) < 0.03f) {
+      tip = std::max(tip, p[1]);
+    }
+  }
+  muzzle[1] = tip;
+  const float scale = std::min(1.f, 0.85f / std::max(muzzle[1] - low, 0.01f));
+  const float to[3] = {0.f, kMuzzle, 0.f};
+  Move(model, weights.size(), [&](size_t, float* p, float* n) {
+    turn(p);
+    turn(n);
+    for (int k = 0; k < 3; ++k) {
+      p[k] = (p[k] - muzzle[k]) * scale + to[k];
+    }
   });
   // MergeCmdl counts the entries by the arrays' sizes.
   if (pistol) {
-    // Round the middle of the hand.
-    float held[3] = {0.f, wrist * scale + shift, 0.f}, count = 0.f;
-    for (size_t i = 0; i < weights.size(); ++i) {
-      if (F32(model.arrays[0], i * 12 + 4) > held[1] + 0.03f * scale) {
-        held[0] += F32(model.arrays[0], i * 12);
-        held[2] += F32(model.arrays[0], i * 12 + 8);
-        count += 1.f;
-      }
+    for (int k = 0; k < 3; ++k) {
+      held[k] = to[k] - kPistolMuzzle[k] * scale;
     }
-    held[0] /= std::max(count, 1.f);
-    held[2] /= std::max(count, 1.f);
     PrimeCmdl sidearm;
     if (!MakePistol(io, held, false, sidearm, error) ||
         !PortEchoesSuits::MergeCmdl(model, sidearm, error)) {
@@ -820,6 +888,89 @@ bool BeamSets(const Io& io, PrimeCmdl& gun, bool blue, std::string* error) {
   return true;
 }
 
+bool Mirror(PrimeCmdl& model, std::vector<uint8_t>& cskr, const std::map<uint32_t, uint32_t>& others, std::string* error) {
+  Set set;
+  if (model.materialSets.empty() || !SplitSet(model.materialSets[0], set) || (U32(model.header, 8) & 0x2) != 0) {
+    return Fail(error, "model layout not understood");
+  }
+  const auto flip = [](Bytes& bytes, size_t at) {
+    if (U32(bytes, at) != 0) {
+      bytes[at] ^= 0x80;
+    }
+  };
+  for (size_t a = 0; a < 2; ++a) {
+    for (size_t at = 0; at + 12 <= model.arrays[a].size(); at += 12) {
+      flip(model.arrays[a], at);
+    }
+  }
+  const uint32_t low = U32(model.header, 12), high = U32(model.header, 24);
+  Set32(model.header, 12, high ^ 0x80000000u);
+  Set32(model.header, 24, low ^ 0x80000000u);
+  for (Bytes& surface : model.surfaces) {
+    const uint32_t material = U32(surface, 12), length = U32(surface, 16) & 0x7FFFFFFF;
+    if (material >= set.materials.size() || length > surface.size()) {
+      return Fail(error, "surface not understood");
+    }
+    flip(surface, 0);
+    size_t size = 0;
+    for (int a = 0; a < 16; ++a) {
+      const uint32_t kind = VertexFlags(set.materials[material]) >> (2 * a) & 3;
+      if (kind != 0 && kind != 3) {
+        return Fail(error, "vertex layout not known");
+      }
+      size += kind != 0 ? 2 : 0;
+    }
+    // The other side of each triangle shows: every list the other way round. A strip with an odd number
+    // of vertices turns only with one more, its first again.
+    size_t p = surface.size() - length;
+    Bytes list;
+    while (p + 3 <= surface.size() && surface[p] != 0) {
+      const uint32_t op = surface[p] & 0xF8, count = U16(surface, p + 1);
+      const size_t first = p + 3;
+      if (size == 0 || first + size_t(count) * size > surface.size() || (op != 0x80 && op != 0x90 && op != 0x98 && op != 0xA0)) {
+        return Fail(error, "primitive not known");
+      }
+      const auto corner = [&](uint32_t i) {
+        list.insert(list.end(), surface.begin() + std::ptrdiff_t(first + size_t(i) * size),
+                    surface.begin() + std::ptrdiff_t(first + size_t(i + 1) * size));
+      };
+      const bool odd = op == 0x98 && count % 2 != 0;
+      list.push_back(surface[p]);
+      Put16(list, count + (odd ? 1 : 0));
+      if (odd) {
+        corner(count - 1);
+      }
+      if (op == 0xA0 && count != 0) {
+        corner(0);
+      }
+      for (uint32_t i = count; i > (op == 0xA0 ? 1u : 0u); --i) {
+        corner(i - 1);
+      }
+      p = first + size_t(count) * size;
+    }
+    list.push_back(0);
+    Pad32(list);
+    surface.resize(surface.size() - length);
+    Set32(surface, 16, (U32(surface, 16) & 0x80000000u) | uint32_t(list.size()));
+    surface.insert(surface.end(), list.begin(), list.end());
+  }
+  size_t at = 4;
+  for (uint32_t g = 0; g < U32(cskr, 0); ++g) {
+    const uint32_t count = U32(cskr, at);
+    if (count == 0 || count > 64 || at + 8 + size_t(count) * 8 > cskr.size()) {
+      return Fail(error, "skin not understood");
+    }
+    for (uint32_t w = 0; w < count; ++w) {
+      const auto other = others.find(U32(cskr, at + 4 + size_t(w) * 8));
+      if (other != others.end()) {
+        Set32(cskr, at + 4 + size_t(w) * 8, other->second);
+      }
+    }
+    at += 8 + size_t(count) * 8;
+  }
+  return true;
+}
+
 bool PatchGun(std::vector<uint8_t>& ancs, uint32_t cmdl, uint32_t cskr, std::string* error) {
   if (!PortEchoesSuits::PatchGunAncs(ancs, error)) {
     return false;
@@ -842,9 +993,27 @@ bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::st
          (gun == kGun_None || WriteGun(io, bodyId, body, gun == kGun_Pistol, error));
 }
 
-bool WritePistol(const Io& io, uint32_t id, std::string* error) {
-  PrimeCmdl model;
-  return MakePistol(io, {0.f, 0.20f, 0.f}, true, model, error) &&
+bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error) {
+  PrimeCmdl model, arm;
+  std::vector<Weights> weights;
+  const int gun = FindJoint(body.own, "gun_lctr");
+  if (gun < 0 || !Cut(body, Below(body.own, "r_elbow"), arm, weights, error)) {
+    return Fail(error, "no right arm");
+  }
+  const float* const from = body.own.joints[size_t(gun)].head;
+  float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+  Move(arm, weights.size(), [](size_t, float*, float*) {});
+  const float end = F32(arm.header, 24);
+  for (size_t i = 0; i < weights.size(); ++i) {
+    for (size_t k = 0; k < 3 && F32(arm.arrays[0], i * 12) >= end - kFist; ++k) {
+      low[k] = std::min(low[k], F32(arm.arrays[0], i * 12 + k * 4));
+      high[k] = std::max(high[k], F32(arm.arrays[0], i * 12 + k * 4));
+    }
+  }
+  // PistolModel's axes: the barrel along +Y.
+  const float hand[3] = {-((low[1] + high[1]) / 2.f - from[1]), (low[0] + high[0]) / 2.f - from[0],
+                         (low[2] + high[2]) / 2.f - from[2]};
+  return MakePistol(io, hand, true, model, error) &&
          (io.write(Hex8(id) + ".CMDL", PortEchoesSuits::WriteCmdl(model)) || Fail(error, "could not write the sidearm"));
 }
 

@@ -7,7 +7,7 @@
 #include "port_env.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
-#include "port_character_arms_mod.h"
+#include "port_characters_mod.h"
 #include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -337,85 +337,93 @@ void DrawRemasteredParts() {
   ImGui::TreePop();
 }
 
-// One setting for the three games' characters.
-void DrawCharacterArms() {
-  bool arms = PortArms::On();
-  if (ImGui::Checkbox("The character's own arms in first person", &arms)) {
-    PortArms::SetOn(arms);
-    MarkDirty();
-  }
-  ItemHelp("Its left arm and its gun in place of the suit's: a pirate's with the weapon it carries, the Federation's "
-           "for the troopers, Gandrayda and Dane, a sidearm for Zero Suit Samus. Their lights take the beam's colour. "
-           "From the next mod reload, and the gun from the next beam selected.");
-}
-
-// Who wears each suit when it has a pirate of its own.
-void DrawSuitPirates(const char* const (&names)[PortPrime3Suits::kSuitCount]) {
-  for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
-    ImGui::TextDisabled("  %s: %s", PortPrime3Suits::kSuitNames[suit], names[suit]);
-  }
-}
-
-// A body for every suit and, below, one for each: the same for Prime's pirates and Echoes' bodies.
-// `forms` are the names by value (0: Samus), `bySuit` the value for a pirate of each kind.
-template <int N>
-void DrawBodyChoice(const char* label, const char* same, const char* const (&forms)[N], int bySuit, int all,
-                    void (*setAll)(int), int (*own)(int), void (*setOwn)(int, int)) {
-  const auto name = [&](int form) {
-    return form < 0 ? same : form == bySuit ? "A pirate for each suit" : forms[form];
-  };
-  if (ImGui::BeginCombo(label, name(all))) {
-    for (int i = 0; i <= N; ++i) {
-      const int form = i < N ? i : bySuit;
-      if (ImGui::Selectable(name(form), form == all)) {
-        setAll(form);
-        MarkDirty();
-      }
+// The list of characters for one part of one suit, or of every suit: grouped by game, those whose
+// import is not there greyed out.
+void DrawCharacterCombo(const char* label, PortCharacters::Part part, int suit, const PortMods::Status& status) {
+  using namespace PortCharacters;
+  const auto name = [](int character) {
+    if (character > 0 && Number(character) == 0) {
+      return std::string(Name(character)) + " (" + kGames[Game(character)].name + ")";
     }
-    ImGui::EndCombo();
+    return std::string(character == kSame  ? "Same as every suit"
+                       : character == kOwn ? "The character's own"
+                                           : Name(character));
+  };
+  const int now = Get(part, suit);
+  if (!ImGui::BeginCombo(label, name(now).c_str(), ImGuiComboFlags_HeightLarge)) {
+    return;
   }
-  if (ImGui::TreeNode(forms, "A character for each suit")) {
+  const auto pick = [&](int character, bool there) {
+    if (ImGui::Selectable((name(character) + "##" + std::to_string(character)).c_str(), character == now,
+                          there ? 0 : ImGuiSelectableFlags_Disabled)) {
+      Set(part, suit, character);
+      MarkDirty();
+    }
+  };
+  if (suit != kEverySuit) {
+    pick(kSame, true);
+  }
+  if (part != kBody) {
+    pick(kOwn, true);
+  }
+  pick(kSamus, true);
+  for (int game = 1; game < kGameCount; ++game) {
+    const auto mod = std::find_if(status.mods.begin(), status.mods.end(),
+                                  [&](const PortMods::ModInfo& m) { return m.name == kGames[game].mod; });
+    const bool there = mod != status.mods.end() && mod->enabled && !ModImportStale(status, kGames[game].mod);
+    ImGui::SeparatorText(there ? kGames[game].name : (std::string(kGames[game].name) + " (not imported or off)").c_str());
+    for (int number = suit == kEverySuit ? 0 : 1; number <= Count(game); ++number) {
+      pick(game * 100 + number, there);
+    }
+  }
+  ImGui::EndCombo();
+}
+
+// Who is played, and whose arms the first person has: every game's characters in one list.
+void DrawCharacters(const PortMods::Status& status) {
+  using namespace PortCharacters;
+  ImGui::TextWrapped("Any character with any other's arms, from the games imported below.");
+  DrawCharacterCombo("Character", kBody, kEverySuit, status);
+  ItemHelp("The body in place of every suit's, in third person, cutscenes and the pause screen. The Morph Ball stays "
+           "the suit's, but Dark Samus rolls as hers once the Echoes suits are imported.");
+  DrawCharacterCombo("Left arm", kLeftArm, kEverySuit, status);
+  ItemHelp("In first person, for the scan and the grapple.");
+  DrawCharacterCombo("Weapon arm", kGun, kEverySuit, status);
+  ItemHelp("The first-person gun: a pirate's forearm with the weapon it carries, the Federation's weapon for the "
+           "troopers, Gandrayda and Dane, a sidearm for Zero Suit Samus. Its lights take the beam's colour. Samus is "
+           "the arm cannon.");
+  if (ImGui::TreeNode("A mix for each suit")) {
     for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
-      if (ImGui::BeginCombo(PortPrime3Suits::kSuitNames[suit], name(own(suit)))) {
-        for (int form = -1; form < N; ++form) {
-          if (ImGui::Selectable(name(form), form == own(suit))) {
-            setOwn(suit, form);
-            MarkDirty();
-          }
-        }
-        ImGui::EndCombo();
-      }
+      ImGui::PushID(suit);
+      ImGui::SeparatorText(PortPrime3Suits::kSuitNames[suit]);
+      DrawCharacterCombo("Character##suit", kBody, suit, status);
+      DrawCharacterCombo("Left arm##suit", kLeftArm, suit, status);
+      DrawCharacterCombo("Weapon arm##suit", kGun, suit, status);
+      ImGui::PopID();
     }
     ImGui::TreePop();
   }
+  bool cloak = Cloak();
+  if (ImGui::Checkbox("The Shadow Pirate cloaks now and then", &cloak)) {
+    SetCloak(cloak);
+    MarkDirty();
+  }
+  ItemHelp("It flickers and fades from sight for a moment, as in the game, and so does its gun arm. Enemies see it "
+           "all the same.");
+  if (!Applied()) {
+    ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply; the gun, from the next beam selected.");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Reload mods##characters")) {
+      PortSaveState::RequestModReload();
+    }
+  }
 }
 
-// The disc's own Space Pirates to play as (port_prime_pirates_mod.h), with their import.
+// The disc's own Space Pirates (port_prime_pirates_mod.h) and their import.
 void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
   DrawBuiltinModToggle(PortPrimePirates::kModName, "Use the Space Pirates",
                        ModImportStale(status, PortPrimePirates::kModName));
-  DrawBodyChoice("Play as a pirate", "Same as Play as a pirate", PortPrimePirates::kForms, PortPrimePirates::kBySuit,
-                 PortPrimePirates::Form(), PortPrimePirates::SetForm, PortPrimePirates::SuitForm,
-                 PortPrimePirates::SetSuitForm);
-  ItemHelp("A Space Pirate of this game in place of every suit's body, in third person, cutscenes and the pause "
-           "screen, over the characters of the other games. The Morph Ball stays the suit's.");
-  if (PortPrimePirates::Form() == PortPrimePirates::kBySuit) {
-    using namespace PortPrimePirates;
-    DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
-  }
-  DrawCharacterArms();
-  const auto mod = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
-    return m.name == PortPrimePirates::kModName;
-  });
-  if (mod != status.mods.end() && mod->enabled && !ModImportStale(status, PortPrimePirates::kModName) &&
-      !PortPrimePirates::Applied()) {
-    ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Reload mods##pirates")) {
-      PortSaveState::RequestModReload();
-    }
-  }
   ImGui::SeparatorText("Import");
   ImGui::TextWrapped("Makes them from the disc you are playing; no other is needed. It is the prime-pirates mod.");
   const PortRemastered::ImportState state = PortRemastered::ImportStatus();
@@ -449,6 +457,14 @@ void DrawBuiltinMods() {
   // One prod.keys serves both imports, so the page has one row for it, above both sections and
   // inside neither: it stays visible whichever of them is open, and neither section owns it.
   DrawImportKeys();
+  if (StartSection("Mods", "Select a character")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Select a character", ImGuiTreeNodeFlags_DefaultOpen)) {
+    ImGui::Indent();
+    DrawCharacters(status);
+    ImGui::Unindent();
+  }
   if (StartSection("Mods", "Metroid Prime")) {
     ImGui::SetNextItemOpen(true);
   }
@@ -477,29 +493,6 @@ void DrawBuiltinMods() {
       MarkDirty();
     }
     ItemHelp("Ice is the Dark Beam's purple, Wave the Annihilator's grey and Plasma the Light Beam's gold, and so are the doors they open, in the rooms and on the map. A colour picked in Video > Display > Beam colours comes first.");
-    DrawBodyChoice("Play as", "Same as Play as", PortEchoesSuits::kForms, PortEchoesSuits::kBySuit,
-                   PortEchoesSuits::DarkSamus(), PortEchoesSuits::SetDarkSamus, PortEchoesSuits::SuitForm,
-                   PortEchoesSuits::SetSuitForm);
-    ItemHelp("A body in place of every suit's, in third person, cutscenes and the pause screen: Dark Samus, with "
-             "her Morph Ball (last form is the see-through one of her final battle), or one of Echoes' Space "
-             "Pirates.");
-    if (PortEchoesSuits::DarkSamus() == PortEchoesSuits::kBySuit) {
-      using namespace PortEchoesSuits;
-      DrawSuitPirates({kForms[kSuitForms[0]], kForms[kSuitForms[1]], kForms[kSuitForms[2]], kForms[kSuitForms[3]]});
-    }
-    DrawCharacterArms();
-    // A stale import has no Dark Samus to serve: its own note asks for the re-import.
-    const auto echoes = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
-      return m.name == PortEchoesSuits::kModName;
-    });
-    if (echoes != status.mods.end() && echoes->enabled && !ModImportStale(status, PortEchoesSuits::kModName) &&
-        !PortEchoesSuits::FormsApplied()) {
-      ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
-      ImGui::SameLine();
-      if (ImGui::SmallButton("Reload mods##echoes")) {
-        PortSaveState::RequestModReload();
-      }
-    }
     ImGui::SeparatorText("Import");
     DrawEchoesSuitsImport();
     ImGui::Unindent();
@@ -511,55 +504,6 @@ void DrawBuiltinMods() {
     ImGui::Indent();
     DrawBuiltinModToggle(PortPrime3Suits::kModName, "Use the Prime 3 Suit models",
                          ModImportStale(status, PortPrime3Suits::kModName));
-    int character = PortPrime3Suits::Character();
-    if (ImGui::BeginCombo("Character", PortPrime3Suits::CharacterName(character))) {
-      for (int i = 0; i <= PortPrime3Suits::kBySuit; ++i) {
-        if (ImGui::Selectable(PortPrime3Suits::CharacterName(i), i == character)) {
-          PortPrime3Suits::SetCharacter(i);
-          character = i;
-          MarkDirty();
-        }
-      }
-      ImGui::EndCombo();
-    }
-    ItemHelp("Who takes the place of every suit's body, in third person, cutscenes and the pause screen. The "
-             "Morph Ball stays the suit's, but Dark Samus rolls as her Morph Ball in Metroid Prime "
-             "2: Echoes once the Echoes suits are imported.");
-    if (character == PortPrime3Suits::kBySuit) {
-      using namespace PortPrime3Suits;
-      DrawSuitPirates({CharacterName(kSuitPirates[0]), CharacterName(kSuitPirates[1]), CharacterName(kSuitPirates[2]),
-                       CharacterName(kSuitPirates[3])});
-    }
-    if (ImGui::TreeNode("A character for each suit")) {
-      for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
-        const int own = PortPrime3Suits::SuitCharacter(suit);
-        const auto name = [](int i) {
-          return i < 0 ? "Same as Character" : PortPrime3Suits::CharacterName(i);
-        };
-        if (ImGui::BeginCombo(PortPrime3Suits::kSuitNames[suit], name(own))) {
-          for (int i = PortPrime3Suits::kEverySuits; i <= PortPrime3Suits::kCharacterCount; ++i) {
-            if (ImGui::Selectable(name(i), i == own)) {
-              PortPrime3Suits::SetSuitCharacter(suit, i);
-              MarkDirty();
-            }
-          }
-          ImGui::EndCombo();
-        }
-      }
-      ImGui::TreePop();
-    }
-    DrawCharacterArms();
-    const auto prime3 = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
-      return m.name == PortPrime3Suits::kModName;
-    });
-    if (prime3 != status.mods.end() && prime3->enabled && !ModImportStale(status, PortPrime3Suits::kModName) &&
-        !PortPrime3Suits::CharactersApplied()) {
-      ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
-      ImGui::SameLine();
-      if (ImGui::SmallButton("Reload mods##prime3")) {
-        PortSaveState::RequestModReload();
-      }
-    }
     // One setting for both games' cannons: only one of the two mods serves one.
     bool cannon = PortEchoesSuits::FirstPersonCannonShown();
     if (ImGui::Checkbox("Prime 3 arm cannon in first person", &cannon)) {

@@ -21,6 +21,7 @@
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_prime3_suits_mod.h"
+#include "port_characters_mod.h"
 #endif
 #include "rstl/math.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
@@ -492,6 +493,11 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
     }
 #ifdef TARGET_PC
     float portBallAlpha = 0.f;
+    // Port: the Shadow Pirate's cloak.
+    const float bodyAlpha =
+        drawAlpha * PortCharacters::CloakAlpha(PortDreadSamus::DollBody(x44_suit), CGraphics::GetSecondsMod900());
+#else
+    const float bodyAlpha = drawAlpha;
 #endif
     for (int i = 0; i <= x118_suitModel1and2.size(); ++i) {
       TLockedToken< CSkinnedModel > backupModel = xc8_suitModel0->AnimationData()->GetModelData();
@@ -509,8 +515,8 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
 #endif
       xc8_suitModel0->MultiLightingDraw(CModelData::kWM_Normal, CTransform4f::Identity(),
                                         x24c_actorLights.get(),
-                                        CColor::White().WithAlphaOf(drawAlpha),
-                                        CColor::White().WithAlphaOf(drawAlpha * suitPulse));
+                                        CColor::White().WithAlphaOf(bodyAlpha),
+                                        CColor::White().WithAlphaOf(bodyAlpha * suitPulse));
       xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);
     }
 #ifdef TARGET_PC

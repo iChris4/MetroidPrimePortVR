@@ -530,6 +530,7 @@ set(MP_PORT_SOURCES
     platform/port_echoes_suits_import.cpp
     platform/port_prime_pirates_import.cpp
     platform/port_character_arms.cpp
+    platform/port_characters.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
     platform/port_dread_bcmdl.cpp
@@ -1277,7 +1278,7 @@ if(MP_BUILD_TESTS)
         SOURCES tests/port_mods.cpp platform/port_mods_pak.cpp
         INCLUDES platform/include)
     mp_port_test(port_mods_restart_tests
-        SOURCES tests/port_mods_restart.cpp platform/port_mods.cpp platform/port_mods_pak.cpp
+        SOURCES tests/port_mods_restart.cpp platform/port_mods.cpp platform/port_characters.cpp platform/port_mods_pak.cpp
             platform/port_room_geo_file.cpp
         INCLUDES platform/include include extern/aurora/include
         DEFINITIONS TARGET_PC AURORA AURORA_ENABLE_GX

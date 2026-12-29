@@ -21,9 +21,10 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 9: Space Pirates, and the Federation's arm weapon.
 // 10: the weapon with its materials.
 // 11: the characters' arms, the sidearm and the weapon's lights by beam.
-inline constexpr int kVersion = 11;
+// 12: the characters' weapons straight before the eyes, Zero Suit Samus' hand on a grip.
+inline constexpr int kVersion = 12;
 
-// Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
+// Corruption's people to play as, by number (PortCharacters; 0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
 // every suit body of that skeleton, as it does Echoes' Dark Samus (PortEchoesSuits::kDarkBodies).
 inline constexpr const char* kCharacters[] = {"Dark Samus",         "Zero Suit Samus", "Gandrayda",
@@ -43,22 +44,8 @@ constexpr uint32_t SkeletonId(uint32_t cmdl) { return PortModelVariant::Id(cmdl,
 inline constexpr int kSuitCount = 4;
 inline constexpr const char* kSuitNames[kSuitCount] = {"Power Suit", "Varia Suit", "Gravity Suit", "Phazon Suit"};
 inline constexpr int kBodySuits[] = {0, 1, 1, 2, 3, 3, 0, 1, 2, 3, 0, 1, 2, 3};
-// The value of prime3_character after the characters: a pirate for each suit, from the weakest to the
-// strongest.
-inline constexpr int kBySuit = kCharacterCount + 1;
+// A pirate for each suit, from the weakest to the strongest.
 inline constexpr int kSuitPirates[kSuitCount] = {9, 10, 12, 11};
-constexpr const char* CharacterName(int character) {
-  return character == kBySuit ? "A pirate for each suit" : character > 0 ? kCharacters[character - 1] : "Samus";
-}
-// From the next time the mods load. A suit's own (settings prime3_character_power, _varia, _gravity
-// and _phazon) goes before the one for all; kEverySuits: none of its own.
-inline constexpr int kEverySuits = -1;
-void SetCharacter(int character);
-int Character();
-void SetSuitCharacter(int suit, int character);
-int SuitCharacter(int suit);
-// Whether the loaded mods serve what the settings ask for.
-bool CharactersApplied();
 
 // The Federation's arm weapon in place of the arm cannon, in first person (setting
 // prime3_federation_weapon, from the next beam selected) and in the hands of those who carry one. Each

@@ -19,9 +19,6 @@ inline constexpr struct {
   uint32_t cmdl, cskr;
 } kLeftArms[] = {{0xBF05B77E, 0xD42A18A8}, {0x00A6EC53, 0x6B894385}, {0xCBFA3FF6, 0xA0D59020}, {0xD6FF0F4E, 0xBDD0A098}};
 
-// The setting character_arms, from the next time the mods load.
-void SetOn(bool on);
-bool On();
 // Whether the gun of a beam's ANCS is a character's whole forearm: the suit's arm is not drawn.
 bool GunHasArm(uint32_t ancs);
 

@@ -8,6 +8,7 @@
 
 #include "port_dread_samus_mod.h"
 #include "port_prime3_suits_mod.h"
+#include "port_characters_mod.h"
 #include "port_shell.h"
 #include "port_third_person.h"
 
@@ -1848,8 +1849,16 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
   }
   const float fade = std::clamp(std::sqrt(near2) / kFadeDistance, kFadeAlpha, 1.f);
   const CModelFlags flags = fade < 1.f ? CModelFlags(CModelFlags::kT_Blend, fade) : CModelFlags::Normal();
+  // The Shadow Pirate's cloak: its depth first, so that its far side does not show through.
+  const float cloak = PortCharacters::CloakAlpha(PortDreadSamus::CutsceneBody(s.loadedChar), CGraphics::GetSecondsMod900());
   s.body->Touch(mgr, 0);
-  s.body->Render(mgr, xf, lights, flags);
+  s.body->Render(mgr, xf, lights,
+                 cloak < 1.f ? CModelFlags(CModelFlags::kT_Blend, 0,
+                               static_cast< CModelFlags::EFlags >(CModelFlags::kF_DepthCompare |
+                                                                  CModelFlags::kF_DepthUpdate |
+                                                                  CModelFlags::kF_DrawNormal),
+                               CColor(1.f, 1.f, 1.f, cloak * fade))
+                             : flags);
   // Prime's cannon at the hand locator, unless a mod's body carries its own.
   const uint32_t bodyId = PortDreadSamus::CutsceneBody(s.loadedChar);
   const bool drawGun =

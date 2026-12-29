@@ -287,6 +287,7 @@ protected:
   bool mPortDreadCannon = false;
   // The gun is a character's whole forearm (port_character_arms_mod.h): no suit arm with it.
   bool mPortGunHasArm = false;
+  uint mPortGunAncs = 0; // for PortCharacters::CloakAlpha
   // Separate owning locks survive retail Load/Unload, but end with this gun.
   void PortPinResource(const CToken& token);
   std::vector<CToken> mPortResidentResources, mPortResidentModelsPending;

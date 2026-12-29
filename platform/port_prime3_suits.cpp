@@ -1124,6 +1124,110 @@ void LayWeapon(Model& model, bool hand) {
 }
 } // namespace
 
+namespace {
+// Zero Suit Samus' right hand closed on a grip, before Prime's skeleton takes its joints away: the arm
+// lies along +X with its palm down, so the fingers curl down and back, and the forearm turns until the
+// thumb is up.
+bool GripPose(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& joints,
+              const std::vector<std::vector<float>>& heads, std::string* error) {
+  struct Turn {
+    const char* joint;
+    int axis;
+    float degrees;
+  };
+  static constexpr Turn kTurns[] = {
+      {"R_index_1", 1, 38.f},  {"R_index_2", 1, 52.f},  {"R_index_3", 1, 25.f},  {"R_middle_1", 1, 72.f},
+      {"R_middle_2", 1, 88.f}, {"R_middle_3", 1, 50.f}, {"R_ring_1", 1, 76.f},   {"R_ring_2", 1, 90.f},
+      {"R_ring_3", 1, 50.f},   {"R_pinky_1", 1, 80.f},  {"R_pinky_2", 1, 90.f},  {"R_pinky_3", 1, 50.f},
+      {"R_thumb_1", 0, -55.f}, {"R_thumb_2", 2, -20.f}, {"R_thumb_3", 2, -15.f},
+  };
+  // Round an axis through `at`.
+  const auto rotate = [](float* p, const float* at, int axis, float radians) {
+    const size_t a = size_t(axis + 1) % 3, b = size_t(axis + 2) % 3;
+    const float x = p[a] - at[a], y = p[b] - at[b], c = std::cos(radians), s = std::sin(radians);
+    p[a] = at[a] + x * c - y * s;
+    p[b] = at[b] + x * s + y * c;
+  };
+  constexpr float kRadians = 3.14159265f / 180.f, kNone[3] = {};
+  std::map<uint32_t, size_t> index;
+  int elbow = -1, wrist = -1;
+  for (size_t i = 0; i < joints.size(); ++i) {
+    index[joints[i].id] = i;
+    elbow = joints[i].name == "R_elbow" ? int(i) : elbow;
+    wrist = joints[i].name == "R_wrist" ? int(i) : wrist;
+  }
+  if (elbow < 0 || wrist < 0 || heads.size() != joints.size()) {
+    return Fail(error, "no right hand");
+  }
+  const std::vector<float>&from = heads[size_t(elbow)], &to = heads[size_t(wrist)];
+  // What a joint of the arm does to a point (or, with `way`, a direction): its own turn, then those
+  // above. Whether it is one of the arm's.
+  const auto pose = [&](uint32_t joint, float* p, bool way) {
+    for (size_t depth = 0; depth < joints.size() && index.count(joint) != 0; ++depth) {
+      const size_t i = index[joint];
+      for (const Turn& turn : kTurns) {
+        if (joints[i].name == turn.joint) {
+          rotate(p, way ? kNone : heads[i].data(), turn.axis, turn.degrees * kRadians);
+        }
+      }
+      if (int(i) == elbow) {
+        return true;
+      }
+      joint = joints[i].parent;
+    }
+    return false;
+  };
+  std::vector<bool> moved(model.positions.size() / 3, false), turned(model.normals.size() / 3, false);
+  const std::vector<float> positions = model.positions, normals = model.normals;
+  for (const Surface& surface : model.surfaces) {
+    for (const auto& [op, vertices] : surface.primitives) {
+      for (const Vertex& vertex : vertices) {
+        if (vertex.group < 0 || size_t(vertex.group) >= model.groups.size() || vertex.position >= moved.size() ||
+            vertex.normal >= turned.size()) {
+          return Fail(error, "skin not understood");
+        }
+        const float* const p = &positions[size_t(vertex.position) * 3];
+        const float* const n = &normals[size_t(vertex.normal) * 3];
+        // The forearm twists on its way to the wrist, as a real one does.
+        const float along = std::clamp((p[0] - from[0]) / (to[0] - from[0]), 0.f, 1.f);
+        const float twist = 90.f * kRadians * along * along * (3.f - 2.f * along);
+        const float middle[3] = {0.f, from[1] + (to[1] - from[1]) * along, from[2] + (to[2] - from[2]) * along};
+        float place[3] = {}, way[3] = {};
+        bool any = false;
+        for (const Weight& weight : model.groups[size_t(vertex.group)]) {
+          float point[3] = {p[0], p[1], p[2]}, normal[3] = {n[0], n[1], n[2]};
+          if (pose(weight.joint, point, false)) {
+            pose(weight.joint, normal, true);
+            rotate(point, middle, 0, twist);
+            rotate(normal, kNone, 0, twist);
+            any = true;
+          }
+          for (int k = 0; k < 3; ++k) {
+            place[k] += point[k] * weight.weight;
+            way[k] += normal[k] * weight.weight;
+          }
+        }
+        if (!any) {
+          continue;
+        }
+        const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+        for (size_t k = 0; k < 3; ++k) {
+          if (!moved[vertex.position]) {
+            model.positions[size_t(vertex.position) * 3 + k] = place[k];
+          }
+          if (!turned[vertex.normal] && length > 1e-4f) {
+            model.normals[size_t(vertex.normal) * 3 + k] = way[k] / length;
+          }
+        }
+        moved[vertex.position] = true;
+        turned[vertex.normal] = true;
+      }
+    }
+  }
+  return true;
+}
+} // namespace
+
 bool Import(const Io& io, Result& result, std::string& error) {
   std::map<uint64_t, uint32_t> textures;
   std::set<uint32_t> taken;
@@ -1195,7 +1299,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
     if (!PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) || !ParseHeads(bones, heads) ||
         !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
-        !ParseModel(model, skin, parsed, &why) || 
+        !ParseModel(model, skin, parsed, &why) || (cmdl == kPeople[1].cmdl && !GripPose(parsed, joints, heads, &why)) ||
         !Reskin(parsed, joints, heads, prime, outCinf != nullptr ? &own : nullptr, &why) ||
         (outCinf != nullptr &&
          !PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), own, *outCinf, &why))) {
@@ -1298,6 +1402,10 @@ bool Import(const Io& io, Result& result, std::string& error) {
       if (!PortDread::ParseCinf(cinf.data(), cinf.size(), body.own, &why) ||
           !PortCharacterArms::WriteArms(arms, modelId, body, gun, &why)) {
         error = std::string(kCharacters[person]) + ", arms: " + why;
+        return false;
+      }
+      if (person == 1 && !PortCharacterArms::WritePistol(arms, PortArms::kPistol, body, &why)) {
+        error = "Sidearm: " + why;
         return false;
       }
     }
@@ -1437,8 +1545,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
       made = Write(parsed, texture, cmdl, none, &why) && Write(held, texture, hand, none, &why) &&
              PortEchoesSuits::MainJoint(retailSkin, joint, &why) &&
              PortCharacterArms::BeamSets(arms, cmdl, true, &why) &&
-             PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why) &&
-             PortCharacterArms::WritePistol(arms, PortArms::kPistol, &why);
+             PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why);
     }
     if (!made) {
       error = "Federation weapon: " + why;
@@ -1498,11 +1605,12 @@ struct Pirate {
   uint32_t cmdl, cskr;
   uint32_t cinf = 0x0C9669BC;
 };
+constexpr uint32_t kFlyingBones = 0x75296FF8;
 // By form, from PortPrimePirates' 1 and PortEchoesSuits::kFirstPirate on; most share a skeleton.
 constexpr Pirate kPrimePirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
     {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A}, {0x5D2E422C, 0x3601EDFA},
-    {0x0AF13E64, 0x61DE91B2, 0x75296FF8}, {0x392A6CF7, 0x5205C321, 0x75296FF8},
+    {0x0AF13E64, 0x61DE91B2, kFlyingBones}, {0x392A6CF7, 0x5205C321, kFlyingBones},
 };
 static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kFormCount));
 constexpr Pirate kEchoesPirates[] = {
@@ -1685,9 +1793,31 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       PortDread::PrimeSkeleton skeleton;
       good = PortDread::ParseCinf(bones.data(), bones.size(), skeleton, &why);
       for (const auto& joint : skeleton.joints) {
-        // The Flying Pirates have a gun on each arm: the right one's muzzle is the hand's.
-        joints.push_back({joint.id, joint.parent, joint.name == "R_gun_LCTR" ? "GUN_LCTR" : joint.name});
+        joints.push_back({joint.id, joint.parent, joint.name});
         heads.push_back({joint.head[0], joint.head[1], joint.head[2]});
+      }
+      // The Flying Pirates have their gun on the left arm: turned round, it is where Samus has hers.
+      if (pirate.cinf == kFlyingBones) {
+        std::map<uint32_t, uint32_t> others;
+        const auto places = heads;
+        for (size_t i = 0; i < joints.size(); ++i) {
+          std::string other = joints[i].name;
+          if (other.rfind("L_", 0) == 0 || other.rfind("R_", 0) == 0) {
+            other[0] = other[0] == 'L' ? 'R' : 'L';
+          }
+          size_t from = i;
+          for (size_t j = 0; j < joints.size(); ++j) {
+            if (joints[j].name == other) {
+              from = j;
+            }
+          }
+          others[joints[i].id] = joints[from].id;
+          heads[i] = {-places[from][0], places[from][1], places[from][2]};
+        }
+        good = PortEchoesSuits::FloatNormals(model, &why) && PortCharacterArms::Mirror(model, skin, others, &why);
+      }
+      for (auto& joint : joints) {
+        joint.name = joint.name == "R_gun_LCTR" ? "GUN_LCTR" : joint.name;
       }
     }
     if (!good) {

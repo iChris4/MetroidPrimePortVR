@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -33,8 +34,14 @@ enum Gun {
 // Writes the left arm (PortArms::LeftId and the like) and the gun of `body`, whose CMDL id is `bodyId`.
 bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::string* error);
 
-// The sidearm by itself, at the hand with its barrel along +X, as CMDL `id`.
-bool WritePistol(const Io& io, uint32_t id, std::string* error);
+// The sidearm by itself, in the closed right hand of `body` from its GUN_LCTR, its barrel along +X, as
+// CMDL `id`.
+bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error);
+
+// `model`, with float normals, and its skin the other way round: left for right, each joint in `others`
+// for the one given.
+bool Mirror(PortEchoesSuits::PrimeCmdl& model, std::vector<uint8_t>& cskr, const std::map<uint32_t, uint32_t>& others,
+            std::string* error);
 
 // `gun` with a material set for each beam: the textures that glow, and with `blue` the blue of the
 // others, in the beam's colour (Power, Ice, Wave, Plasma, Phazon).

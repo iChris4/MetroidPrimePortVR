@@ -56,6 +56,7 @@
 #include "port_beam_colours.h"
 #include "port_dread_samus_mod.h"
 #include "port_character_arms_mod.h"
+#include "port_characters_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_model_variant.h"
 #endif
@@ -169,6 +170,7 @@ void CGunWeapon::LoadGunModels(CStateManager& mgr) {
   // Echoes' arm cannon (echoes-suits mod): the beam's ANCS with Echoes' gun and hologram.
   const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
   mPortGunHasArm = PortArms::GunHasArm(ancsId);
+  mPortGunAncs = ancsId;
   x10_solidModelData = CAnimRes(ancsId, 0, x4_scale, defaultAnim, false);
   x60_holoModelData = CAnimRes(ancsId, 1, x4_scale, defaultAnim, false);
 #else
@@ -636,7 +638,15 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
         // The cannon is drawn whether or not the suit arm is: it is the gun model too.
         xb0_suitArmModelData->Render(mgr, cannonXf, lights, flags.UseShaderSet(x20c_shaderIdx));
       } else {
-        x10_solidModelData->Render(mgr, xf, lights, flags.UseShaderSet(x20c_shaderIdx));
+        // The Shadow Pirate's cloak.
+        const float cloak = PortCharacters::CloakAlpha(mPortGunAncs, CGraphics::GetSecondsMod900());
+        const CModelFlags cloaked(CModelFlags::kT_Blend, 0,
+                               static_cast< CModelFlags::EFlags >(CModelFlags::kF_DepthCompare |
+                                                                  CModelFlags::kF_DepthUpdate |
+                                                                  CModelFlags::kF_DrawNormal),
+                               CColor(1.f, 1.f, 1.f, cloak));
+        x10_solidModelData->Render(mgr, xf, lights,
+                                   (cloak < 1.f ? cloaked : flags).UseShaderSet(x20c_shaderIdx));
       }
       if (tint) {
         CCubeModel::PortSetBeamGlow(nullptr, -1, 0);

@@ -328,21 +328,37 @@ otherwise.
 | `MP_REMASTERED_TEXTURE_FORMAT` | by GPU | `bc` or `astc` forces the texture format (for testing). |
 | `MP_FFMPEG` | — | The ffmpeg program to decode the movies with. |
 
+### Characters
+
+Under F1 > Mods > Built-in mods > Select a character: who is played, from the imports of all the games in
+one list. Each choice is for every suit, and **A mix for each suit** gives one its own.
+
+- **Character** (`character`) puts a body in place of the suit's, in third person, cutscenes and the pause
+  screen. Each has a skeleton of its own, and a pirate fires from the weapon it carries.
+- **Left arm** (`character_left_arm`) and **Weapon arm** (`character_gun_arm`) are the first person's: the
+  character's own (-2, the default), Samus' (0) or any other's. The left arm is cut from the body and laid on
+  Prime's arm skeleton. The gun is its right forearm with the weapon that is part of it, straight before the
+  eyes with its muzzle where the arm cannon has its own, and its lights take the beam's colour. Those with free
+  hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port.
+- For a suit, `_power`, `_varia`, `_gravity` or `_phazon` after the name; -1, the default, is as every suit.
+- The numbers: 0 Samus. Prime's Space Pirates: 101 the common one, 102 to 105 the Power, Ice, Wave and Plasma
+  Troopers, 106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate. Echoes: 201 Dark Samus, 202 her
+  last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
+  Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
+  307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
+  Pirate. 100, 200 and 300 are a pirate of that game for each suit, from the weakest to the strongest.
+- "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
+  moment every few seconds.
+
+They apply when the mods reload; the gun, from the next beam selected. Console: `character [body|left|gun]
+[power|varia|gravity|phazon] [number]`. The settings of before (`prime_pirate`, `echoes_dark_samus`,
+`prime3_character`, `character_arms`) are read once and replaced.
+
 ### Metroid Prime Space Pirates
 
 Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
-the disc being played, as the mod `prime-pirates`. **Play as a pirate** (`prime_pirate`, 0 for Samus)
-puts one in place of every suit's body from the next mod reload, over the other games' characters: 1
-the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers, 6 the Shadow Pirate, 7 the Flying Pirate, 8 the
-Aqua Pirate, 100 one for each suit: the common one, Power, Wave and Plasma from the Power Suit to the Phazon. Each has a skeleton of its own and
-fires from the weapon it carries. Each suit can have its own (`prime_pirate_power` and the like; Echoes' bodies,
-`echoes_dark_samus_power` and the like).
-
-**The character's own arms in first person** (`character_arms`, on by default) goes for the characters of
-Prime, Echoes and Corruption alike: the left arm is cut from the body and laid on Prime's arm skeleton,
-the gun is its right forearm with the weapon that is part of it, and its lights take the beam's colour.
-Those with free hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port.
-It applies when the mods reload; the gun, from the next beam selected.
+the disc being played, as the mod `prime-pirates`. The Flying and Aqua Pirates carry their gun on the left; they
+are turned round to have it on the right.
 
 ### Metroid Dread Samus models
 
@@ -370,12 +386,7 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
 - Corruption's Varia Suit is Prime's Varia, its PED Suit Gravity and its most corrupted PED Suit
   Phazon: in cutscenes, the Morph Ball transitions, the third-person camera and the pause screen,
   with their left arms and Morph Balls. The Power Suit and the right arms stay Prime's.
-- **Character** (`prime3_character`, 0 for Samus) puts one of Corruption's people in place of every
-  suit's body, in third person, cutscenes and the pause screen, from the next mod reload: 1 Dark
-  Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane,
-  7 Rundas, 8 Ghor (out of his armour), 9 a Space Pirate, 10 a Phazon one, 11 an armoured one, 12 a
-  Shield Pirate; 13 is a pirate for each suit: 9, 10, 12 and 11 from the Power Suit to the Phazon. A suit can have its own (`prime3_character_power`, `prime3_character_varia`,
-  `prime3_character_gravity`, `prime3_character_phazon`; -1, the default, for the same).
+- Corruption's people to play as (Select a character, 301 to 312).
 - "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default) shows the PED
   Troopers' arm weapon in first person, and in third person on characters 2 to 6. Its lights take
   the beam's colour; shots and doors keep the game's.
@@ -433,16 +444,9 @@ Power Suit stays Prime's.
   (the two guns share one skeleton). "Echoes arm cannon in first person"
   (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
   next beam selected.
-- "Play as" (`echoes_dark_samus`, 0 Samus, 1 Dark Samus, 2 her last form, the see-through one
-  of the final battle; console `darksamus 0-6|100`) puts Echoes'
-  Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
-  her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
-  reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
-  first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
-  have no ball, and from before 9 no last form; import again.
-  From 3 on it is one of Echoes' Space Pirates, on a skeleton of its own: 3 the common one, 4 the Dark
-  Pirate, 5 the Pirate Commando, 6 the dark one (from version 12 on); 100 is one for each suit, in that
-  order from Power to Phazon.
+- Dark Samus and Echoes' Space Pirates to play as (Select a character, 201 to 206). Dark Samus brings her Morph
+  Ball, the one from the Aerie fight, in place of every suit's. Her skeleton and bind pose are Echoes Samus's, so
+  she is fitted like the suits; the pirates have one of their own.
 
 ## Texture packs
 
