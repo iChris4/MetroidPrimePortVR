@@ -1861,7 +1861,7 @@ if(MP_BUILD_TESTS)
         INCLUDES platform/include)
     mp_port_test(port_charge_locator_tests
         SOURCES tests/port_charge_locator.cpp
-        INCLUDES include extern/aurora/include
+        INCLUDES include platform/include extern/aurora/include
         DEFINITIONS TARGET_PC VERSION=0)
     mp_port_test(port_vr_arm_ik_tests
         SOURCES tests/port_vr_arm_ik.cpp
