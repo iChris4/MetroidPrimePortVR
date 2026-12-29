@@ -342,6 +342,34 @@ struct Replacement {
 } // namespace
 
 namespace {
+// Whether `loose` has the model and each of its material sets has a material: one without stops the
+// game when it is drawn (the Federation weapon of prime3-suits version 9, imported on Windows).
+bool HasMaterials(const std::map<std::pair<uint32_t, uint32_t>, LooseResource>& loose, uint32_t cmdl) {
+  const auto found = loose.find({0x434D444Cu, cmdl}); // 'CMDL'
+  std::ifstream in;
+  if (found != loose.end()) {
+    in.open(FromUtf8(found->second.hostPath), std::ios::binary);
+  }
+  if (!in.is_open()) {
+    return false;
+  }
+  const std::string data = port::ReadAllText(in);
+  const auto word = [&data](size_t at) {
+    return at + 4 <= data.size() ? port::ReadBE32(reinterpret_cast<const uint8_t*>(data.data()) + at) : 0u;
+  };
+  const uint32_t sections = word(36), sets = word(40);
+  size_t at = (44 + size_t(sections) * 4 + 31) & ~size_t(31);
+  for (uint32_t set = 0; set < sets; ++set) {
+    // The set's textures, then its number of materials.
+    if (at >= data.size() || word(at + 4 + size_t(word(at)) * 4) == 0) {
+      PortLog::Write("mods: %08X has no materials; it is left out (import again)\n", cmdl);
+      return false;
+    }
+    at += word(44 + size_t(set) * 4);
+  }
+  return sets != 0;
+}
+
 
 // The mod folders a scan loads: the mods folder's own folders, plus the built-in Remastered import
 // when it is installed outside it (port_remastered_storage.h). The import takes part in the same
@@ -1385,11 +1413,11 @@ void Initialize() {
         if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
       }
       if (std::string_view(suits) == PortPrime3Suits::kModName &&
-          echoes(0x434D444Cu, PortPrime3Suits::Weapon(PortEchoesSuits::kGuns[0].cmdl))) {
+          HasMaterials(loose, PortPrime3Suits::Weapon(PortEchoesSuits::kGuns[0].cmdl))) {
         for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
           if (echoes(0x414E4353u, PortPrime3Suits::Weapon(ancs))) sWeapons.insert(ancs);  // 'ANCS'
         }
-        sHandWeapon = echoes(0x434D444Cu, PortPrime3Suits::kHandWeapon);
+        sHandWeapon = HasMaterials(loose, PortPrime3Suits::kHandWeapon);
       }
       if (sEchoesGuns.size() > gunsBefore) {
         sGunGame = std::string_view(suits) == PortPrime3Suits::kModName ? 2 : 1;
