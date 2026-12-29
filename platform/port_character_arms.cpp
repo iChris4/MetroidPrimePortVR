@@ -642,7 +642,8 @@ bool MakePistol(const Io& io, const float (&hand)[3], bool alongX, PrimeCmdl& ou
 
 constexpr float kFist = 0.095f; // of a closed hand, along the arm
 
-bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, bool pistol, std::string* error) {
+bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, Gun kind, std::string* error) {
+  const bool pistol = kind == kGun_Pistol;
   const int elbow = FindJoint(body.own, "r_elbow");
   const int locator = FindJoint(body.own, "gun_lctr");
   PrimeCmdl model;
@@ -697,9 +698,9 @@ bool WriteGun(const Io& io, uint32_t bodyId, const Body& body, bool pistol, std:
     middle(end * 0.9f, muzzle);
     muzzle[1] = end;
   }
-  // The arm straight behind it: from the elbow to the muzzle along +Y, but the sidearm's as it lies.
+  // The arm straight behind it: from the elbow to the muzzle along +Y, but one that is level as it lies.
   float way[3] = {0.f, 1.f, 0.f};
-  if (!pistol) {
+  if (kind == kGun_Own) {
     const float length = std::sqrt(muzzle[0] * muzzle[0] + muzzle[1] * muzzle[1] + muzzle[2] * muzzle[2]);
     for (int k = 0; k < 3; ++k) {
       way[k] = muzzle[k] / length;
@@ -990,7 +991,7 @@ bool PatchGun(std::vector<uint8_t>& ancs, uint32_t cmdl, uint32_t cskr, std::str
 
 bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::string* error) {
   return WriteLeft(io, bodyId, body, error) &&
-         (gun == kGun_None || WriteGun(io, bodyId, body, gun == kGun_Pistol, error));
+         (gun == kGun_None || WriteGun(io, bodyId, body, gun, error));
 }
 
 bool WritePistol(const Io& io, uint32_t id, const Body& body, std::string* error) {

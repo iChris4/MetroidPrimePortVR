@@ -2,6 +2,7 @@
 
 #include "port_echoes_suits_mod.h"
 #include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 
@@ -34,6 +35,7 @@ int Count(int game) {
   case 2: return PortEchoesSuits::kFormCount - 1;
   case 3: return PortPrime3Suits::kCharacterCount;
   case 4: return PortHunters::kCount;
+  case 5: return PortOtherM::kCount;
   default: return 0;
   }
 }
@@ -44,12 +46,15 @@ const char* Name(int character) {
   }
   const int number = Number(character);
   if (number == 0) {
-    return Game(character) == 4 ? "A hunter for each suit" : "A pirate for each suit";
+    return Game(character) == 5   ? "A character for each suit"
+           : Game(character) == 4 ? "A hunter for each suit"
+                                  : "A pirate for each suit";
   }
   return Game(character) == 1   ? PortPrimePirates::kForms[number]
          : Game(character) == 2 ? PortEchoesSuits::kForms[number]
          : Game(character) == 3 ? PortPrime3Suits::kCharacters[number - 1]
-                                : PortHunters::kNames[number - 1];
+         : Game(character) == 4 ? PortHunters::kNames[number - 1]
+                                : PortOtherM::kNames[number - 1];
 }
 
 void Set(Part part, int suit, int character) {
@@ -75,7 +80,8 @@ int Wanted(Part part, int suit) {
     return character + (game == 1   ? PortPrimePirates::kSuitForms[suit]
                         : game == 2 ? PortEchoesSuits::kSuitForms[suit]
                         : game == 3 ? PortPrime3Suits::kSuitPirates[suit]
-                                    : PortHunters::kSuitForms[suit]);
+                        : game == 4 ? PortHunters::kSuitForms[suit]
+                                    : PortOtherM::kSuitForms[suit]);
   }
   return character;
 }
@@ -132,6 +138,7 @@ uint32_t BodyId(int character, uint32_t cinf) {
   case 2: return PortEchoesSuits::DarkSamusId(cinf, number);
   case 3: return PortPrime3Suits::CharacterId(number - 1, cinf);
   case 4: return PortHunters::BodyId(cinf, number);
+  case 5: return PortOtherM::BodyId(cinf, number);
   default: return 0;
   }
 }
@@ -142,6 +149,7 @@ uint32_t SkinId(int character, uint32_t cinf) {
   case 2: return PortEchoesSuits::DarkSamusSkinId(cinf, number);
   case 3: return PortPrime3Suits::CharacterSkinId(number - 1, cinf);
   case 4: return PortHunters::SkinId(cinf, number);
+  case 5: return PortOtherM::SkinId(cinf, number);
   default: return 0;
   }
 }

@@ -27,8 +27,9 @@ constexpr uint32_t SkinId(uint32_t cinf, int hunter) { return PortModelVariant::
 // the ids Prime's have.
 constexpr uint32_t BallId(uint32_t id, int hunter) { return PortModelVariant::Id(id, 0x48424C00 + hunter); }     // "HBL"
 constexpr uint32_t BallSkinId(uint32_t id, int hunter) { return PortModelVariant::Id(id, 0x48425300 + hunter); } // "HBS"
-// Samus and Spire roll; the others' alternate forms stand on the ground, and Noxus' spins on it.
-constexpr bool Rolls(int hunter) { return hunter == 3 || hunter == 4; }
+// Samus and Spire roll, and so do the balls of PortOtherM::BallKey; the others' alternate forms stand on
+// the ground, and Noxus' spins on it.
+constexpr bool Rolls(int hunter) { return hunter == 3 || hunter == 4 || hunter > 16; }
 constexpr bool Spins(int hunter) { return hunter == 2; }
 
 // Every texture there is twice: with the DS' pixels, and smoothed under this id (setting

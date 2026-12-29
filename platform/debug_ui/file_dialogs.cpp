@@ -8,6 +8,7 @@
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
 #include "port_debug.h"
 #include "port_graphics_backend.h"
 #include "port_gyro_motion.h"
@@ -753,6 +754,7 @@ std::string sEchoesPick;
 std::string sTrilogyPick;
 std::string sPrime3Pick;
 std::string sHuntersPick;
+std::string sOtherMPick;
 
 #if defined(__ANDROID__)
 // Not SDL_ShowOpenFileDialog: Android often kills the game behind the picker
@@ -816,6 +818,8 @@ void OpenRemasteredDialog(int which) {
         sPrime3Pick = files[0];
       } else if (which == kHuntersPick) {
         sHuntersPick = files[0];
+      } else if (which == kOtherMPick) {
+        sOtherMPick = files[0];
       } else {
         sRemasteredPicks.emplace_back(which, files[0]);
       }
@@ -975,6 +979,14 @@ bool StartHuntersImport(const std::string& image) {
     return false;
   }
   WatchModImport(PortHunters::kModName);
+  return true;
+}
+
+bool StartOtherMImport(const std::string& image) {
+  if (!PortRemastered::StartOtherMImport(image)) {
+    return false;
+  }
+  WatchModImport(PortOtherM::kModName);
   return true;
 }
 

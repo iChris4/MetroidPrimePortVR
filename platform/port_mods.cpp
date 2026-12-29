@@ -24,6 +24,7 @@
 #include "port_character_arms_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
 #include "port_room_effects.h"
@@ -108,7 +109,7 @@ bool sHandWeapon = false;
 // PortArms::GunId ids are of, or the Federation's weapon.
 uint32_t sSuitGun[PortPrime3Suits::kSuitCount] = {};
 bool sSuitWeapon[PortPrime3Suits::kSuitCount] = {};
-// PortHunters: the hunter whose alternate form is each suit's ball, by CPlayerState::EPlayerSuit, the
+// PortHunters::BallOf: the hunter whose alternate form (or PortOtherM::BallKey) is each suit's ball, by CPlayerState::EPlayerSuit, the
 // setting hunters_smooth_textures and what the mods last loaded with.
 int sHunterBalls[4] = {};
 bool sHuntersSmooth = false, sHuntersSmoothLoaded = false;
@@ -853,7 +854,14 @@ void Initialize() {
         std::ifstream huntersStamp(modDir / PortHunters::kStampName);
         if (ImportStampStale(huntersStamp.is_open() ? port::ReadAllText(huntersStamp) : std::string(),
                              PortHunters::kVersion)) {
-          Message(info.name + " was imported by an older version; import the Space Pirates again");
+          Message(info.name + " was imported by an older version; import Metroid Prime Hunters again");
+        }
+      }
+      if (info.name == PortOtherM::kModName) {
+        std::ifstream otherStamp(modDir / PortOtherM::kStampName);
+        if (ImportStampStale(otherStamp.is_open() ? port::ReadAllText(otherStamp) : std::string(),
+                             PortOtherM::kVersion)) {
+          Message(info.name + " was imported by an older version; import Metroid: Other M again");
         }
       }
       if (info.importStale && sStatus.staleImport.empty()) {
@@ -1143,7 +1151,7 @@ void Initialize() {
           sPistolBodies.insert(body.cmdl);
         }
       }
-      if (game == 1 || (game == 2 && number >= PortEchoesSuits::kFirstPirate) || (game == 3 && number >= 9) || game == 4) {
+      if (game == 1 || (game == 2 && number >= PortEchoesSuits::kFirstPirate) || (game == 3 && number >= 9) || game >= 4) {
         sMuzzleBodies.insert(body.cmdl);
       }
       if (game == 2 && number == 2) {
@@ -1156,18 +1164,19 @@ void Initialize() {
                         (game == 3 && number == 1);
       ++served;
     }
-    // A hunter's alternate form as the suit's.
+    // A hunter's alternate form as the suit's, or the ball of Other M's Samus.
     for (const auto& t : PortDreadSamus::kBallTargets) {
       // The ball's suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
       static constexpr int kBallSuits[] = {0, 2, 1, 3};
       const int character = PortCharacters::Loaded(PortCharacters::kBody, kBallSuits[t.suit]);
-      const int hunter = PortCharacters::Number(character);
-      if (PortCharacters::Game(character) != 4 || hunter == 0) {
+      const int game = PortCharacters::Game(character), number = PortCharacters::Number(character);
+      const int hunter = number == 0 ? 0 : game == 4 ? number : game == 5 ? PortOtherM::BallKey(number) : 0;
+      if (hunter == 0) {
         continue;
       }
       const auto ancs = loose.find({0x414E4353u, PortHunters::BallId(t.ancs, hunter)}); // 'ANCS'
       const auto low = loose.find({0x434D444Cu, PortHunters::BallId(t.low, hunter)});   // 'CMDL'
-      if (ancs == loose.end() || low == loose.end() || ancs->second.mod != PortHunters::kModName) {
+      if (ancs == loose.end() || low == loose.end() || ancs->second.mod != PortCharacters::kGames[game].mod) {
         continue;
       }
       LooseResource ball = ancs->second, plain = low->second;

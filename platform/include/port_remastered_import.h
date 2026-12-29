@@ -867,6 +867,8 @@ bool StartPrime3SuitsImport(const std::string& imagePath);
 bool StartPrimePiratesImport();
 // Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) from the user's own .nds, into <mods>/hunters.
 bool StartHuntersImport(const std::string& imagePath);
+// Metroid: Other M's characters (port_other_m_mod.h) from the user's own disc image, into <mods>/other-m.
+bool StartOtherMImport(const std::string& imagePath);
 // `--import-prime3-suits <image>`, as RunImportFromCommandLine. Returns the exit code.
 int RunPrime3SuitsImportFromCommandLine(const std::string& imagePath);
 

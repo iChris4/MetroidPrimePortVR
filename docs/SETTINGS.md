@@ -1192,8 +1192,8 @@
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
   (`MODS.md`); "Select a character"'s Character, Left arm and Weapon arm (`character`,
-  `character_left_arm`, `character_gun_arm`; 0 Samus, 100 Prime's, 200 Echoes', 300 Corruption's and 400
-  Hunters' plus the
+  `character_left_arm`, `character_gun_arm`; 0 Samus, 100 Prime's, 200 Echoes', 300 Corruption's, 400
+  Hunters' and 500 Other M's plus the
   character's number, -2 for an arm of the character's own; `MODS.md`), with one of its own for each suit
   (`character_power`, `character_varia`, `character_gravity`, `character_phazon`, `character_left_arm_power`,
   `character_left_arm_varia`, `character_left_arm_gravity`, `character_left_arm_phazon`, `character_gun_arm_power`,

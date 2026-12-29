@@ -28,6 +28,7 @@ struct Io {
 };
 enum Gun {
   kGun_Own,    // its right forearm, with the weapon that is part of it
+  kGun_Level,  // the same, its barrel along the arm already
   kGun_Pistol, // the same arm holding the port's own sidearm
   kGun_None,   // the left arm alone
 };

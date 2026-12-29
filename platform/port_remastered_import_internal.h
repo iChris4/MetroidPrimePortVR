@@ -145,6 +145,8 @@ bool ApplyPendingPrime3Import();
 bool ApplyPendingPiratesImport();
 // The same for Metroid Prime Hunters' hunters, into <mods>/hunters (port_hunters_import.cpp).
 bool ApplyPendingHuntersImport();
+// The same for Metroid: Other M's characters, into <mods>/other-m (port_other_m_import.cpp).
+bool ApplyPendingOtherMImport();
 void SetMessage(const std::string& message);
 void SetStepProgress(size_t done, size_t total);
 void AddLine(const std::string& line);

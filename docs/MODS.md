@@ -346,8 +346,10 @@ one list. Each choice is for every suit, and **A mix for each suit** gives one i
   last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
   Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
   307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
-  Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. 100, 200, 300
-  and 400 are one of that game for each suit.
+  Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. Other M:
+  501 Samus in the Power Suit, 502 in the Varia Suit, 503 in the Zero Suit, 504 Adam Malkovich, 505 a Galactic
+  Federation soldier, 506 a heavy one, 507 Melissa Bergman, 508 the Cyborg Zebesian. 100, 200, 300, 400 and 500 are
+  one of that game for each suit.
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
 
@@ -372,6 +374,14 @@ Noxus' spins. They are the game's shapes: only how the textures look can change.
 
 "Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) shows them without the DS' pixels, from
 the next mod reload. Both versions are in the mod.
+
+### Metroid: Other M
+
+Under F1 > Mods > Built-in mods > Metroid: Other M: eight of its characters to play as (Select a character, 501 to
+508), from your own disc image (`R3O`), as the mod `other-m`. The two suits have Samus' arm cannon and bring their
+Morph Balls; Zero Suit Samus holds her own pistol; Adam and the soldiers carry their rifles, the hand turned so that
+these stand upright. Melissa Bergman and the Cyborg Zebesian have their bare right arm. The Gravity Suit is left out:
+in Other M it is the Varia Suit in a purple glow the game adds.
 
 ### Metroid Dread Samus models
 

@@ -9,6 +9,7 @@
 #include "port_prime_pirates_mod.h"
 #include "port_characters_mod.h"
 #include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
 #include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -449,6 +450,39 @@ void DrawPrimePirates(const PortMods::Status& status) {
     ImGui::TextDisabled("%s", state.message.c_str());
   }
 }
+// An import from one image the player picks: its button and how it goes. `started`: the shared state is
+// this import's.
+void DrawImageImport(const char* button, int pick, std::string& picks, bool (*start)(const std::string&), bool& started) {
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+    picked.swap(picks);
+  }
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  if (!picked.empty()) {
+    started = start(picked) || !state.running;
+  }
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button(button)) {
+    OpenRemasteredDialog(pick);
+  }
+  ImGui::EndDisabled();
+  if (!started) {
+    return;
+  }
+  if (state.running) {
+    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
+    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.message.c_str());
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    if (state.ok) {
+      DrawModReloadMessage();
+    }
+  }
+}
+
 // Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) and their import.
 void DrawHunters(const PortMods::Status& status) {
   static bool sStarted = false; // the shared state is this import's
@@ -471,34 +505,18 @@ void DrawHunters(const PortMods::Status& status) {
   ImGui::TextWrapped("Kanden, Noxus, Samus, Spire, Sylux, Trace and Weavel from your own Metroid Prime Hunters, each "
                      "with its gun in first person and its alternate form for a Morph Ball, to pick in Select a "
                      "character. It is the hunters mod.");
-  std::string picked;
-  {
-    std::lock_guard lock(sRemasteredPickMutex);
-    picked.swap(sHuntersPick);
-  }
-  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
-  if (!picked.empty()) {
-    sStarted = StartHuntersImport(picked) || !state.running;
-  }
-  ImGui::BeginDisabled(state.running);
-  if (ImGui::Button("Load Hunters image (.nds)")) {
-    OpenRemasteredDialog(kHuntersPick);
-  }
-  ImGui::EndDisabled();
-  if (!sStarted) {
-    return;
-  }
-  if (state.running) {
-    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
-    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.message.c_str());
-  } else if (state.finished) {
-    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
-    ImGui::TextWrapped("%s", state.message.c_str());
-    ImGui::PopStyleColor();
-    if (state.ok) {
-      DrawModReloadMessage();
-    }
-  }
+  DrawImageImport("Load Hunters image (.nds)", kHuntersPick, sHuntersPick, &StartHuntersImport, sStarted);
+}
+
+// Metroid: Other M's characters (port_other_m_mod.h) and their import.
+void DrawOtherM(const PortMods::Status& status) {
+  static bool sStarted = false;
+  DrawBuiltinModToggle(PortOtherM::kModName, "Use the Other M characters", ModImportStale(status, PortOtherM::kModName));
+  ImGui::SeparatorText("Import");
+  ImGui::TextWrapped("Samus in her Power, Varia and Zero Suits, Adam, two Federation soldiers, Melissa Bergman and the "
+                     "Cyborg Zebesian from your own Metroid: Other M disc image, each with the weapon it carries, to "
+                     "pick in Select a character. It is the other-m mod.");
+  DrawImageImport("Load Other M disc image", kOtherMPick, sOtherMPick, &StartOtherMImport, sStarted);
 }
 } // namespace
 
@@ -587,6 +605,14 @@ void DrawBuiltinMods() {
   if (ImGui::CollapsingHeader("Metroid Prime Hunters")) {
     ImGui::Indent();
     DrawHunters(status);
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid: Other M")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid: Other M")) {
+    ImGui::Indent();
+    DrawOtherM(status);
     ImGui::Unindent();
   }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.

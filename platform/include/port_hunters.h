@@ -1,5 +1,7 @@
 #pragma once
 
+#include "port_prime3_suits.h"
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -30,6 +32,9 @@ struct Io {
   std::function<bool()> cancelled;
   std::function<void(size_t done, size_t total)> progress;
 };
+// `ball`, as large as Prime's and centred as it is, in place of each of Prime's balls: BallId and the like
+// with `key` for the hunter.
+bool WriteBalls(const Io& io, PortPrime3Suits::Model ball, int key, std::string* error);
 // Converts and writes everything. False on any failure or cancellation, with the reason; the caller
 // then discards what was written.
 bool Import(const Io& io, size_t& hunters, std::string& error);

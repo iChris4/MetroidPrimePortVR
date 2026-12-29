@@ -878,46 +878,53 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
         ball.positions[i] -= i % 3 == 2 ? low[2] + kRadius : (low[i % 3] + high[i % 3]) / 2.f;
       }
     }
-    ball.groups.clear();
-    PortEchoesSuits::PrimeCmdl plain;
-    Bytes none;
-    if (!PortPrime3Suits::Write(ball, TextureId, plain, none, error)) {
+    if (!WriteBalls(io, std::move(ball), hunter, error)) {
       return false;
-    }
-    std::set<uint32_t> done, lowDone;
-    for (const auto& target : PortDreadSamus::kBallTargets) {
-      if (!done.insert(target.ancs).second) {
-        continue;
-      }
-      Bytes ancs, retailSkin, cskr;
-      uint32_t joint = 0;
-      if (!io.retail(kANCS, target.ancs, ancs)) {
-        return Fail(error, "Prime's ball " + Hex8(target.ancs) + " is missing");
-      }
-      size_t at = 14; // past the first character's name
-      while (at < ancs.size() && ancs[at] != 0) {
-        ++at;
-      }
-      ++at;
-      PortEchoesSuits::PrimeCmdl cmdl = plain;
-      if (B32(ancs, at) != target.cmdl || !io.retail(kCSKR, B32(ancs, at + 4), retailSkin) ||
-          !PortEchoesSuits::MainJoint(retailSkin, joint, error) || !PortEchoesSuits::RigidSkin(cmdl, joint, cskr, error)) {
-        return Fail(error, "Prime's ball " + Hex8(target.ancs) + " is not the one this importer knows");
-      }
-      Set32(ancs, at, BallId(target.cmdl, hunter));
-      Set32(ancs, at + 4, BallSkinId(target.cmdl, hunter));
-      if (!io.write(Hex8(BallId(target.cmdl, hunter)) + ".CMDL", PortEchoesSuits::WriteCmdl(cmdl)) ||
-          !io.write(Hex8(BallSkinId(target.cmdl, hunter)) + ".CSKR", cskr) ||
-          !io.write(Hex8(BallId(target.ancs, hunter)) + ".ANCS", ancs) ||
-          (lowDone.insert(target.low).second &&
-           !io.write(Hex8(BallId(target.low, hunter)) + ".CMDL", PortEchoesSuits::WriteCmdl(plain)))) {
-        return Fail(error, "could not write the alternate form");
-      }
     }
   }
   return true;
 }
 } // namespace
+
+bool WriteBalls(const Io& io, PortPrime3Suits::Model ball, int key, std::string* error) {
+  ball.groups.clear();
+  PortEchoesSuits::PrimeCmdl plain;
+  Bytes none;
+  if (!PortPrime3Suits::Write(ball, TextureId, plain, none, error)) {
+    return false;
+  }
+  std::set<uint32_t> done, lowDone;
+  for (const auto& target : PortDreadSamus::kBallTargets) {
+    if (!done.insert(target.ancs).second) {
+      continue;
+    }
+    Bytes ancs, retailSkin, cskr;
+    uint32_t joint = 0;
+    if (!io.retail(kANCS, target.ancs, ancs)) {
+      return Fail(error, "Prime's ball " + Hex8(target.ancs) + " is missing");
+    }
+    size_t at = 14; // past the first character's name
+    while (at < ancs.size() && ancs[at] != 0) {
+      ++at;
+    }
+    ++at;
+    PortEchoesSuits::PrimeCmdl cmdl = plain;
+    if (B32(ancs, at) != target.cmdl || !io.retail(kCSKR, B32(ancs, at + 4), retailSkin) ||
+        !PortEchoesSuits::MainJoint(retailSkin, joint, error) || !PortEchoesSuits::RigidSkin(cmdl, joint, cskr, error)) {
+      return Fail(error, "Prime's ball " + Hex8(target.ancs) + " is not the one this importer knows");
+    }
+    Set32(ancs, at, BallId(target.cmdl, key));
+    Set32(ancs, at + 4, BallSkinId(target.cmdl, key));
+    if (!io.write(Hex8(BallId(target.cmdl, key)) + ".CMDL", PortEchoesSuits::WriteCmdl(cmdl)) ||
+        !io.write(Hex8(BallSkinId(target.cmdl, key)) + ".CSKR", cskr) ||
+        !io.write(Hex8(BallId(target.ancs, key)) + ".ANCS", ancs) ||
+        (lowDone.insert(target.low).second &&
+         !io.write(Hex8(BallId(target.low, key)) + ".CMDL", PortEchoesSuits::WriteCmdl(plain)))) {
+      return Fail(error, "could not write the alternate form");
+    }
+  }
+  return true;
+}
 
 bool ListRom(const std::function<bool(uint64_t offset, uint8_t* out, size_t size)>& read, std::vector<RomFile>& out,
              std::string* error) {
