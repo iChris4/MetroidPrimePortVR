@@ -247,6 +247,27 @@ void TestCutout() {
   REQUIRE(!Cutout(other, texture(0, 0), out));
 }
 
+// An eye stays in its face, wherever Prime's own is.
+void TestEyes() {
+  const std::vector<PortEchoesSuits::EchoesJoint> joints = {{1, 0xFFFFFFFF, "Head_1"}, {2, 1, "L_eye"}};
+  Model model;
+  model.positions = {0.f, 1.f, 2.f};
+  model.normals = {1.f, 0.f, 0.f};
+  model.groups = {{{2, 1.f}}};
+  model.surfaces.resize(1);
+  model.surfaces[0].primitives.push_back({uint8_t(0x90), {{0, 0, 0, 0}}});
+  PortDread::PrimeSkeleton prime;
+  prime.joints.resize(2);
+  prime.joints[0].id = 7;
+  prime.joints[0].name = "Head_1";
+  prime.joints[1].id = 8;
+  prime.joints[1].name = "L_eye";
+  prime.joints[1].head[1] = 9.f;
+  std::string error;
+  REQUIRE(Reskin(model, joints, {{0.f, 0.f, 0.f}, {0.f, 1.f, 2.f}}, prime, true, &error));
+  REQUIRE(model.positions[1] == 1.f && model.positions[2] == 2.f && model.groups[0][0].joint == 7);
+}
+
 // An arm at rest straight down turns to Prime's, which points along x.
 void TestLimbs() {
   const std::vector<PortEchoesSuits::EchoesJoint> joints = {{1, 0xFFFFFFFF, "L_shoulder"}, {2, 1, "L_elbow"}};
@@ -276,5 +297,6 @@ int main() {
   TestModel();
   TestCutout();
   TestLimbs();
+  TestEyes();
   return 0;
 }

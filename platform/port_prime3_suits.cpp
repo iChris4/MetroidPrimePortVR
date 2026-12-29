@@ -524,6 +524,11 @@ bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
   }
   const auto find = [&byName](const std::string& name) {
     const std::string lower = Lower(name);
+    // Prime's cutscene and pause skeletons have eyes where its own Samus has hers, inside or before
+    // another face: these stay with the head.
+    if (lower == "l_eye" || lower == "r_eye") {
+      return -1;
+    }
     auto it = byName.find(lower);
     if (it == byName.end() && (lower == "l_varia_sdk" || lower == "r_varia_sdk")) {
       it = byName.find(lower.substr(0, 1) + "_varias2_sdk");
