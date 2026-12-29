@@ -19,6 +19,7 @@
 #include "port_remastered_import.h"
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
+#include "port_prime3_suits_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
 #include "port_room_effects.h"
@@ -83,7 +84,7 @@ std::set<uint32_t> sDreadLowBalls;
 std::set<uint32_t> sDreadCannons;  // first-person cannon variants (PortDreadSamus::FirstPersonCannon)
 // The Dread-proportioned CINFs it serves (PortDreadSamus::Skeleton).
 std::set<uint32_t> sDreadSkeletons;
-// The CMDLs the echoes-suits mod serves (PortDreadSamus::Replaces too: its bodies carry their boots
+// The CMDLs the echoes-suits or prime3-suits mod serves (PortDreadSamus::Replaces too: its bodies carry their boots
 // and visor, though not the suits' cannon).
 std::set<uint32_t> sEchoesBodies;
 // Of those, the ones Dark Samus stands in for: her body carries her cannon (PortDreadSamus::HasOwnCannon).
@@ -724,6 +725,13 @@ void Initialize() {
           Message(info.name + " was imported by an older version; import the Echoes suits again");
         }
       }
+      if (info.name == PortPrime3Suits::kModName) {
+        std::ifstream prime3Stamp(modDir / PortPrime3Suits::kStampName);
+        if (ImportStampStale(prime3Stamp.is_open() ? port::ReadAllText(prime3Stamp) : std::string(),
+                             PortPrime3Suits::kVersion)) {
+          Message(info.name + " was imported by an older version; import the Prime 3 suits again");
+        }
+      }
       if (info.importStale && sStatus.staleImport.empty()) {
         sStatus.staleImport = info.name;
         Message(info.name + " was imported by an older version; re-import Remastered to get the latest fixes");
@@ -1109,33 +1117,37 @@ void Initialize() {
       PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", PortDreadSamus::kModName, sDreadBodies.size(),
                      ids.c_str());
     }
-    ids.clear();
-    for (const auto& [key, resource] : loose) {
-      if (key.first == 0x434D444C && resource.mod == PortEchoesSuits::kModName && PortEchoesSuits::IsBody(key.second)) {
-        sEchoesBodies.insert(key.second);
-        char text[12];
-        std::snprintf(text, sizeof(text), " %08X", key.second);
-        ids += text;
+    // The Prime 3 suits are the same bodies and cannon variants as the Echoes ones, from another game.
+    for (const char* const suits : {PortEchoesSuits::kModName, PortPrime3Suits::kModName}) {
+      ids.clear();
+      const size_t bodiesBefore = sEchoesBodies.size(), gunsBefore = sEchoesGuns.size();
+      for (const auto& [key, resource] : loose) {
+        if (key.first == 0x434D444C && resource.mod == suits && PortEchoesSuits::IsBody(key.second)) {
+          sEchoesBodies.insert(key.second);
+          char text[12];
+          std::snprintf(text, sizeof(text), " %08X", key.second);
+          ids += text;
+        }
       }
-    }
-    if (!sEchoesBodies.empty()) {
-      PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", PortEchoesSuits::kModName, sEchoesBodies.size(),
-                     ids.c_str());
-    }
-    // A beam's cannon variant: its ANCS and both models it names, all the mod's.
-    const auto echoes = [&](uint32_t type, uint32_t id) {
-      const auto it = loose.find({type, id});
-      return it != loose.end() && it->second.mod == PortEchoesSuits::kModName;
-    };
-    bool gunModels = true;
-    for (const auto& gun : PortEchoesSuits::kGuns) {
-      gunModels = gunModels && echoes(0x434D444Cu, PortEchoesSuits::Cannon(gun.cmdl));  // 'CMDL'
-    }
-    for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
-      if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
-    }
-    if (!sEchoesGuns.empty()) {
-      PortLog::Write("mods: %s serves the arm cannon of %zu beam(s)\n", PortEchoesSuits::kModName, sEchoesGuns.size());
+      if (sEchoesBodies.size() > bodiesBefore) {
+        PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", suits, sEchoesBodies.size() - bodiesBefore,
+                       ids.c_str());
+      }
+      // A beam's cannon variant: its ANCS and both models it names, all the mod's.
+      const auto echoes = [&](uint32_t type, uint32_t id) {
+        const auto it = loose.find({type, id});
+        return it != loose.end() && it->second.mod == suits;
+      };
+      bool gunModels = true;
+      for (const auto& gun : PortEchoesSuits::kGuns) {
+        gunModels = gunModels && echoes(0x434D444Cu, PortEchoesSuits::Cannon(gun.cmdl));  // 'CMDL'
+      }
+      for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+        if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
+      }
+      if (sEchoesGuns.size() > gunsBefore) {
+        PortLog::Write("mods: %s serves the arm cannon of %zu beam(s)\n", suits, sEchoesGuns.size() - gunsBefore);
+      }
     }
   }
 

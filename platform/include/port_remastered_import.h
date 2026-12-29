@@ -860,4 +860,10 @@ bool StartEchoesSuitsImport(const std::string& imagePath);
 // `--import-echoes-suits <image>`, as RunImportFromCommandLine. Returns the exit code.
 int RunEchoesSuitsImportFromCommandLine(const std::string& imagePath);
 
+// The Prime 3 suits import (port_prime3_suits.h): the same from the user's own Metroid Prime 3:
+// Corruption or Metroid Prime Trilogy image, into <mods>/prime3-suits.
+bool StartPrime3SuitsImport(const std::string& imagePath);
+// `--import-prime3-suits <image>`, as RunImportFromCommandLine. Returns the exit code.
+int RunPrime3SuitsImportFromCommandLine(const std::string& imagePath);
+
 }  // namespace PortRemastered

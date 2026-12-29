@@ -345,6 +345,21 @@ camera.
 
 See [`docs/DREAD_SAMUS.md`](DREAD_SAMUS.md) for the import and its limits.
 
+### Metroid Prime 3: Corruption suits
+
+Under F1 > Mods > Built-in mods > Metroid Prime 3: Corruption: Samus's suits from your own Metroid
+Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (its `MP3` folder; USA
+`R3ME01`), as the mod `prime3-suits`.
+
+- Corruption's Varia Suit is Prime's Varia, its PED Suit Gravity and its most corrupted PED Suit
+  Phazon: in cutscenes, the Morph Ball transitions, the third-person camera and the pause screen,
+  with their left arms and Morph Balls. The Power Suit and the right arms stay Prime's.
+- The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
+- The first-person arm cannon is Corruption's, a look per beam; "Prime 3 arm cannon in first person"
+  (`echoes_first_person_cannon`, shared with the Echoes suits) switches it.
+- It replaces the same models as `dread-samus` and `echoes-suits`: keep one of them on.
+- From a terminal: `--import-prime3-suits <disc image>` (the Prime disc from `MP_DISC`).
+
 ### Metroid Prime Trilogy HUD, radial menus and languages
 
 Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's HUD and radial beam and

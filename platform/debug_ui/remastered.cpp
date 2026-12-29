@@ -4,6 +4,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_prime3_suits_mod.h"
 #include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -420,6 +421,25 @@ void DrawBuiltinMods() {
     }
     ImGui::SeparatorText("Import");
     DrawEchoesSuitsImport();
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime 3: Corruption")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption")) {
+    ImGui::Indent();
+    DrawBuiltinModToggle(PortPrime3Suits::kModName, "Use the Prime 3 Suit models",
+                         ModImportStale(status, PortPrime3Suits::kModName));
+    // One setting for both games' cannons: only one of the two mods serves one.
+    bool cannon = PortEchoesSuits::FirstPersonCannonShown();
+    if (ImGui::Checkbox("Prime 3 arm cannon in first person", &cannon)) {
+      PortEchoesSuits::SetFirstPersonCannonShown(cannon);
+      MarkDirty();
+    }
+    ItemHelp("Off keeps Prime's own arm cannon in first person; the suits stay. Applies the next time a beam is "
+             "selected.");
+    ImGui::SeparatorText("Import");
+    DrawPrime3SuitsImport();
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid Prime Trilogy")) {

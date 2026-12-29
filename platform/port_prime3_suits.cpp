@@ -1,0 +1,946 @@
+// The Prime 3 suits conversion. See port_prime3_suits.h.
+
+#include "port_prime3_suits.h"
+
+#include "port_bytes.h"
+#include "port_dread_samus.h"
+#include "port_model_variant.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <set>
+#include <tuple>
+
+namespace PortPrime3Suits {
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+constexpr uint32_t FourCC(const char (&text)[5]) {
+  return uint32_t(uint8_t(text[0])) << 24 | uint32_t(uint8_t(text[1])) << 16 | uint32_t(uint8_t(text[2])) << 8 |
+         uint32_t(uint8_t(text[3]));
+}
+constexpr uint32_t kCMDL = FourCC("CMDL"), kCSKR = FourCC("CSKR"), kCINF = FourCC("CINF"), kTXTR = FourCC("TXTR"),
+                   kANCS = FourCC("ANCS");
+
+bool Fail(std::string* error, const std::string& why) {
+  if (error != nullptr) {
+    *error = why;
+  }
+  return false;
+}
+
+std::string Hex8(uint32_t id) {
+  char text[9];
+  std::snprintf(text, sizeof(text), "%08X", id);
+  return text;
+}
+std::string Hex16(uint64_t id) { return Hex8(uint32_t(id >> 32)) + Hex8(uint32_t(id)); }
+
+// Big-endian reads; past the end they set `bad` and give 0.
+struct Reader {
+  const uint8_t* data;
+  size_t size;
+  bool bad = false;
+  bool Has(size_t at, size_t length) const { return at <= size && length <= size - at; }
+  uint8_t U8(size_t at) { return Has(at, 1) ? data[at] : (bad = true, 0); }
+  uint16_t U16(size_t at) { return Has(at, 2) ? uint16_t(data[at] << 8 | data[at + 1]) : (bad = true, 0); }
+  uint32_t U32(size_t at) { return Has(at, 4) ? port::ReadBE32(data + at) : (bad = true, 0); }
+  uint64_t U64(size_t at) {
+    const uint64_t high = U32(at);
+    return high << 32 | U32(at + 4);
+  }
+  float F32(size_t at) {
+    const uint32_t bits = U32(at);
+    float value;
+    std::memcpy(&value, &bits, 4);
+    return value;
+  }
+};
+
+void Put16(Bytes& out, uint32_t value) {
+  out.push_back(uint8_t(value >> 8));
+  out.push_back(uint8_t(value));
+}
+void Put32(Bytes& out, uint32_t value) {
+  Put16(out, value >> 16);
+  Put16(out, value);
+}
+void PutF(Bytes& out, float value) {
+  uint32_t bits;
+  std::memcpy(&bits, &value, 4);
+  Put32(out, bits);
+}
+void Set32(Bytes& out, size_t at, uint32_t value) {
+  for (int i = 0; i < 4; ++i) {
+    out[at + i] = uint8_t(value >> (24 - 8 * i));
+  }
+}
+void Pad32(Bytes& out) { out.resize((out.size() + 31) & ~size_t(31), 0); }
+
+bool ParseMaterial(Reader& r, size_t& at, Material& out, bool& matrices, std::string* error) {
+  const uint32_t size = r.U32(at);
+  const size_t end = at + 4 + size;
+  if (r.bad || !r.Has(at + 4, size) || size < 32) {
+    return Fail(error, "material cut short");
+  }
+  const uint32_t vertex = r.U32(at + 16);
+  if ((vertex & 0xFFFFFF) != 0x30F) {
+    return Fail(error, "vertex layout " + Hex8(vertex) + " not known");
+  }
+  matrices = (vertex >> 24) == 0x81;
+  if (!matrices && (vertex >> 24) != 0) {
+    return Fail(error, "vertex matrices " + Hex8(vertex) + " not known");
+  }
+  size_t p = at + 32;
+  bool ended = false;
+  while (p < end && !ended && !r.bad) {
+    switch (r.U32(p)) {
+    case FourCC("PASS"): {
+      const uint32_t length = r.U32(p + 4);
+      const uint64_t texture = r.U64(p + 16);
+      switch (r.U32(p + 8)) {
+      case FourCC("CLR "): out.color = texture; break;
+      case FourCC("INCA"): out.glow = texture; break;
+      case FourCC("RFLV"): out.mask = texture; break;
+      case FourCC("RFLD"): out.reflection = texture; break;
+      case FourCC("TRAN"): out.opacity = std::min(out.opacity, 112); break;
+      default: break; // no such pass on the suits
+      }
+      p += 8 + size_t(length);
+      break;
+    }
+    case FourCC("INT "):
+      if (r.U32(p + 4) == FourCC("OPAC")) {
+        out.opacity = int(std::min<uint32_t>(r.U32(p + 8), 255));
+      }
+      p += 12;
+      break;
+    case FourCC("CLR "): p += 12; break;
+    case FourCC("END "): ended = true; break;
+    default: return Fail(error, "material part " + Hex8(r.U32(p)) + " not known");
+    }
+  }
+  if (r.bad || !ended) {
+    return Fail(error, "material layout not understood");
+  }
+  at = end;
+  return true;
+}
+
+// A texture's TEV stages, as Prime's own suits have them.
+struct Stage {
+  uint32_t color, alpha, colorOp, alphaOp, inputs;
+};
+constexpr Stage kColor = {0x7A14F, 0x21CE7, 0x100, 0x100, 0x4};
+constexpr Stage kColorSee = {0x7A14F, 0x31CE7, 0x100, 0x100, 0x1C0C04}; // alpha the konst colour's
+constexpr Stage kGlow = {0x310F, 0x31CE7, 0x100, 0x100, 0x6};
+constexpr Stage kMask = {0x43DEF, 0x31CE7, 0x700, 0x700, 0xFF};
+constexpr Stage kReflection = {0x20CF, 0x1CE7, 0x100, 0x100, 0xFF};
+constexpr Stage kGlowAlone = {0x7A18F, 0x31CE7, 0x100, 0x100, 0x6};
+constexpr uint32_t kUvGen = 0x1EBC40, kSphereGen = 0x4010;
+
+Bytes MaterialBytes(const Material& m, const std::function<uint32_t(uint64_t)>& index) {
+  std::vector<std::pair<uint32_t, Stage>> stages;
+  const bool see = m.opacity < 255 && m.color != 0;
+  const bool alone = m.color == 0;
+  if (alone) {
+    stages.emplace_back(index(m.glow), kGlowAlone);
+  } else {
+    stages.emplace_back(index(m.color), see ? kColorSee : kColor);
+    if (m.glow != 0) {
+      stages.emplace_back(index(m.glow), kGlow);
+    }
+    if (m.mask != 0 && m.reflection != 0) {
+      stages.emplace_back(index(m.mask), kMask);
+      stages.emplace_back(index(m.reflection), kReflection);
+    }
+  }
+  const bool reflects = !alone && m.mask != 0 && m.reflection != 0;
+  const uint32_t count = uint32_t(stages.size());
+  Bytes out;
+  Put32(out, ((1u << count) - 1) << 16 | 0x1083 | (alone || see ? 0x10u : 0u) | (see ? 0x8u : 0u));
+  Put32(out, count);
+  for (const auto& stage : stages) {
+    Put32(out, stage.first);
+  }
+  Put32(out, 0x30F);
+  Put32(out, (alone ? 8u : 0u) | (see ? 4u : 0u) | (reflects ? 2u : 0u) | (!alone && m.glow != 0 ? 1u : 0u));
+  if (see) {
+    Put32(out, 1);
+    Put32(out, 0xFFFFFF00u | uint32_t(m.opacity));
+  }
+  Put32(out, alone ? 0x10001 : see ? 0x50004 : 1);
+  Put32(out, 1);
+  Put32(out, alone ? 0x3000 : 0x3001);
+  Put32(out, count);
+  for (const auto& [texture, s] : stages) {
+    for (const uint32_t word : {s.color, s.alpha, s.colorOp, s.alphaOp, s.inputs}) {
+      Put32(out, word);
+    }
+  }
+  for (uint32_t i = 0; i < count; ++i) {
+    Put32(out, i << 8 | i);
+  }
+  Put32(out, count);
+  for (uint32_t i = 0; i < count; ++i) {
+    Put32(out, reflects && i + 1 == count ? kSphereGen : kUvGen);
+  }
+  if (reflects) {
+    Put32(out, 8);
+    Put32(out, 1);
+    Put32(out, 0); // the sphere map
+  } else {
+    Put32(out, 4);
+    Put32(out, 0);
+  }
+  return out;
+}
+
+std::string Lower(std::string text) {
+  for (char& c : text) {
+    c = c >= 'A' && c <= 'Z' ? char(c + 32) : c;
+  }
+  return text;
+}
+
+// Prime's skeletons and Corruption's.
+struct Target {
+  const char* what;
+  uint64_t cmdl, cskr, cinf;
+  uint32_t toCmdl, toCskr, toCinf;
+  bool arm = false;
+};
+constexpr uint64_t kLowCinf = 0xC35192E8A235DB76, kHighCinf = 0xEF06E093948E1838, kArmCinf = 0xD66A002671D9511F;
+// Varia is Corruption's Varia Suit, Gravity the PED Suit and Phazon the PED Suit most corrupted. The
+// detailed Varia is the cutscene body; the PED Suit's is its in-game one everywhere.
+constexpr uint64_t kVaria = 0xC1778748BFD43AB6, kVariaSkin = 0x1D5606086B6D50B3;
+constexpr uint64_t kVariaLow = 0x61A7F23301C36C03, kVariaLowSkin = 0x3BDE0937138630C2;
+constexpr uint64_t kPed = 0xC38A544A62405984, kPedSkin = 0xBA6EBB1CADB67738;
+constexpr uint64_t kPed4 = 0xD1F33C3AAC152ACC, kPed4Skin = 0x85605413F458AFCC;
+constexpr Target kTargets[] = {
+    {"Varia Suit, cutscenes", kVaria, kVariaSkin, kHighCinf, 0x776C1A96, 0x1C43B540, 0x19C53902},
+    {"PED Suit, cutscenes", kPed, kPedSkin, kLowCinf, 0x57F5C930, 0x3CDA66E6, 0x19C53902},
+    {"corrupted PED Suit, cutscenes", kPed4, kPed4Skin, kLowCinf, 0x2782648E, 0x4CADCB58, 0x19C53902},
+    {"Varia Suit", kVariaLow, kVariaLowSkin, kLowCinf, 0xE449874A, 0x8F66289C, 0xA496DA02},
+    {"PED Suit", kPed, kPedSkin, kLowCinf, 0x57489AD3, 0x3C673505, 0xA496DA02},
+    {"corrupted PED Suit", kPed4, kPed4Skin, kLowCinf, 0x891E00FD, 0xE231AF2B, 0xA496DA02},
+    {"Varia Suit, pause screen", kVaria, kVariaSkin, kHighCinf, 0xA602C954, 0xCD2D6682, 0xF76E70A6},
+    {"PED Suit, pause screen", kPed, kPedSkin, kLowCinf, 0x11A5BC8A, 0x7A8A135C, 0xF76E70A6},
+    {"corrupted PED Suit, pause screen", kPed4, kPed4Skin, kLowCinf, 0x5644E7A1, 0x3D6B4877, 0xF76E70A6},
+    {"Varia left arm", 0x38137D8B2E1DFDE1, 0x956094C54E0A893E, kArmCinf, 0x00A6EC53, 0x6B894385, 0x516F4445, true},
+    {"PED left arm", 0xB5A47211DD8153A7, 0x3B85F60ED4CAB53E, kArmCinf, 0xCBFA3FF6, 0xA0D59020, 0x516F4445, true},
+    {"corrupted PED left arm", 0x2F171258C2709B15, 0xF6796B22B8DD30DC, kArmCinf, 0xD6FF0F4E, 0xBDD0A098, 0x516F4445,
+     true},
+};
+// By Prime's suit (CPlayerState::EPlayerSuit); its Spider Ball looks the same.
+struct Ball {
+  const char* what;
+  int suit;
+  uint64_t cmdl;
+};
+constexpr Ball kBalls[] = {
+    {"Varia Morph Ball", 2, 0x65625A4714720DFC},
+    {"PED Morph Ball", 1, 0xE1DBBAD2E3292BC7},
+    {"corrupted PED Morph Ball", 3, 0x90A9DEEA410B5580},
+};
+constexpr uint64_t kGun = 0xACF2E405F3E829CD, kGunSkin = 0x7A0C74817F41F528, kGunCinf3 = 0x9A0C67752D5F88E9;
+
+} // namespace
+
+bool ParsePak(const uint8_t* data, size_t size, std::vector<Resource>& out, size_t& needed) {
+  needed = 0x80;
+  if (size < needed) {
+    return false;
+  }
+  Reader r{data, size};
+  const uint32_t start = r.U32(4);
+  needed = 0;
+  if (r.U32(0) != 2 || start < 0x18 || start > 0x1000) {
+    return false;
+  }
+  const uint32_t sections = r.U32(start);
+  if (r.bad || sections == 0 || sections > 16) {
+    return false;
+  }
+  uint64_t at = (uint64_t(start) + 4 + sections * 8 + 63) & ~uint64_t(63);
+  uint64_t table = 0, tableSize = 0, contents = 0;
+  for (uint32_t i = 0; i < sections; ++i) {
+    const uint32_t type = r.U32(start + 4 + i * 8);
+    const uint32_t length = r.U32(start + 8 + i * 8);
+    if (type == FourCC("RSHD")) {
+      table = at;
+      tableSize = length;
+    } else if (type == FourCC("DATA")) {
+      contents = at;
+    }
+    at += length;
+  }
+  if (r.bad || table == 0 || contents == 0 || tableSize < 4) {
+    return false;
+  }
+  if (table + tableSize > size) {
+    needed = size_t(table + tableSize);
+    return false;
+  }
+  const uint32_t count = r.U32(size_t(table));
+  if (count > (tableSize - 4) / 24) {
+    return false;
+  }
+  for (uint32_t i = 0; i < count; ++i) {
+    const size_t p = size_t(table) + 4 + i * 24;
+    out.push_back({r.U32(p + 4), r.U64(p + 8), r.U32(p) != 0, contents + r.U32(p + 20), r.U32(p + 16)});
+  }
+  return true;
+}
+
+bool Decompress(const uint8_t* data, size_t size, std::vector<uint8_t>& out, std::string* error) {
+  Reader r{data, size};
+  const uint32_t blocks = r.U32(4);
+  if (r.bad || r.U32(0) != FourCC("CMPD") || blocks > size / 8) {
+    return Fail(error, "not a compressed resource");
+  }
+  out.clear();
+  size_t at = 8 + size_t(blocks) * 8;
+  for (uint32_t i = 0; i < blocks; ++i) {
+    const uint32_t packed = r.U32(8 + i * 8) & 0xFFFFFF;
+    const uint32_t length = r.U32(12 + i * 8);
+    if (r.bad || !r.Has(at, packed) || length > (64u << 20)) {
+      return Fail(error, "block cut short");
+    }
+    if (packed == length) {
+      out.insert(out.end(), data + at, data + at + packed);
+    } else {
+      // Echoes' form is the length, then the same segments.
+      Bytes whole, block;
+      Put32(whole, length);
+      whole.insert(whole.end(), data + at, data + at + packed);
+      if (!PortEchoesSuits::Decompress(whole.data(), whole.size(), block, error)) {
+        return false;
+      }
+      out.insert(out.end(), block.begin(), block.end());
+    }
+    at += packed;
+  }
+  return true;
+}
+
+bool ParseModel(const std::vector<uint8_t>& cmdl, const std::vector<uint8_t>& skin, Model& out, std::string* error) {
+  Reader r{cmdl.data(), cmdl.size()};
+  if (r.U32(0) != 0xDEADBABE || r.U32(4) != 5) {
+    return Fail(error, "not a version 5 model");
+  }
+  const uint32_t flags = r.U32(8);
+  const uint32_t count = r.U32(36), sets = r.U32(40);
+  if (r.bad || count < 7 || count > 4096 || sets == 0 || sets > 16) {
+    return Fail(error, "model header not understood");
+  }
+  std::vector<std::pair<size_t, size_t>> sections;
+  size_t at = (44 + size_t(count) * 4 + 31) & ~size_t(31);
+  for (uint32_t i = 0; i < count; ++i) {
+    sections.emplace_back(at, r.U32(44 + i * 4));
+    at += sections.back().second;
+  }
+  if (r.bad || at > cmdl.size()) {
+    return Fail(error, "model cut short");
+  }
+  out = {};
+  // The material sets, one after the other in the first section.
+  bool matrices = false;
+  at = sections[0].first;
+  for (uint32_t s = 0; s < sets; ++s) {
+    const uint32_t materials = r.U32(at);
+    at += 4;
+    if (r.bad || materials > 256) {
+      return Fail(error, "material set not understood");
+    }
+    auto& set = out.sets.emplace_back(materials);
+    for (Material& material : set) {
+      if (!ParseMaterial(r, at, material, matrices, error)) {
+        return false;
+      }
+    }
+  }
+  const auto floats = [&](size_t section, size_t stride, std::vector<float>& to) {
+    const auto [start, length] = sections[section];
+    for (size_t i = 0; i < length / (4 * stride) * stride; ++i) {
+      to.push_back(r.F32(start + i * 4));
+    }
+  };
+  floats(1, 3, out.positions);
+  if (flags & 0x2) {
+    for (size_t i = 0; i < sections[2].second / 6 * 3; ++i) {
+      out.normals.push_back(float(int16_t(r.U16(sections[2].first + i * 2))) / 16384.f);
+    }
+  } else {
+    floats(2, 3, out.normals);
+  }
+  floats(4, 2, out.uvs);
+
+  // The skin: groups of weights, then runs of ten groups that a surface's matrix slots pick from.
+  std::vector<uint32_t> slots;
+  if (matrices != !skin.empty()) {
+    return Fail(error, "skin and vertex layout disagree");
+  }
+  if (!skin.empty()) {
+    Reader k{skin.data(), skin.size()};
+    const uint32_t groups = k.U32(8);
+    if (k.bad || k.U32(0) != FourCC("SKIN") || k.U32(4) != 2 || groups > skin.size() / 8) {
+      return Fail(error, "skin not understood");
+    }
+    size_t p = 12;
+    for (uint32_t g = 0; g < groups; ++g) {
+      const uint32_t weights = k.U32(p);
+      if (k.bad || weights == 0 || weights > 64) {
+        return Fail(error, "skin group not understood");
+      }
+      auto& group = out.groups.emplace_back();
+      for (uint32_t w = 0; w < weights; ++w) {
+        group.push_back({k.U32(p + 4 + w * 8), k.F32(p + 8 + w * 8)});
+      }
+      p += 8 + size_t(weights) * 8;
+    }
+    const uint32_t total = k.U32(p);
+    for (uint32_t i = 0; i < total && !k.bad; ++i) {
+      slots.push_back(k.U16(p + 4 + i * 2));
+    }
+    if (k.bad) {
+      return Fail(error, "skin cut short");
+    }
+  }
+
+  const size_t vertexSize = matrices ? 8 : 6;
+  for (size_t s = 6; s < sections.size(); ++s) {
+    Reader d{cmdl.data() + sections[s].first, sections[s].second};
+    Surface& surface = out.surfaces.emplace_back();
+    for (int i = 0; i < 3; ++i) {
+      surface.centre[i] = d.F32(size_t(i) * 4);
+    }
+    surface.material = d.U32(12);
+    const uint32_t length = d.U32(16) & 0xFFFFFF;
+    const int run = int16_t(d.U16(44));
+    if (d.bad || length > d.size || surface.material >= out.sets[0].size()) {
+      return Fail(error, "surface header not understood");
+    }
+    size_t p = d.size - length;
+    while (p < d.size && d.data[p] != 0) {
+      auto& primitive = surface.primitives.emplace_back(uint8_t(d.data[p] & 0xF8), std::vector<Vertex>());
+      const uint32_t vertices = d.U16(p + 1);
+      p += 3;
+      if (d.bad || !d.Has(p, vertices * vertexSize)) {
+        return Fail(error, "display list cut short");
+      }
+      for (uint32_t v = 0; v < vertices; ++v, p += vertexSize) {
+        Vertex vertex;
+        const size_t q = p + (matrices ? 2 : 0);
+        vertex.position = d.U16(q);
+        vertex.normal = d.U16(q + 2);
+        vertex.uv = d.U16(q + 4);
+        if (matrices) {
+          const size_t slot = size_t(std::max(run, 0)) * 10 + d.data[p] / 3;
+          vertex.group = run >= 0 && slot < slots.size() ? int(slots[slot]) : -1;
+          if (vertex.group < 0 || size_t(vertex.group) >= out.groups.size()) {
+            return Fail(error, "vertex without weights");
+          }
+        }
+        if (size_t(vertex.position) * 3 + 2 >= out.positions.size() ||
+            size_t(vertex.normal) * 3 + 2 >= out.normals.size() || size_t(vertex.uv) * 2 + 1 >= out.uvs.size()) {
+          return Fail(error, "vertex index past its array");
+        }
+        primitive.second.push_back(vertex);
+      }
+    }
+  }
+  return !r.bad || Fail(error, "model cut short");
+}
+
+bool ParseHeads(const std::vector<uint8_t>& cinf, std::vector<std::vector<float>>& out) {
+  Reader r{cinf.data(), cinf.size()};
+  const uint32_t count = r.U32(0);
+  size_t at = 4;
+  for (uint32_t i = 0; i < count && !r.bad; ++i) {
+    out.push_back({r.F32(at + 8), r.F32(at + 12), r.F32(at + 16)});
+    at += 56 + size_t(r.U32(at + 52)) * 4;
+  }
+  return !r.bad;
+}
+
+bool Reskin(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& from,
+            const std::vector<std::vector<float>>& fromHeads, const PortDread::PrimeSkeleton& to, std::string* error) {
+  // Prime spells some of the fingers with a capital, and the shoulder pads' joints differently.
+  std::map<std::string, size_t> byName;
+  for (size_t i = 0; i < to.joints.size(); ++i) {
+    byName.emplace(Lower(to.joints[i].name), i);
+  }
+  const auto find = [&byName](const std::string& name) {
+    const std::string lower = Lower(name);
+    auto it = byName.find(lower);
+    if (it == byName.end() && (lower == "l_varia_sdk" || lower == "r_varia_sdk")) {
+      it = byName.find(lower.substr(0, 1) + "_varias2_sdk");
+    }
+    return it != byName.end() ? int(it->second) : -1;
+  };
+  std::map<uint32_t, size_t> index;
+  for (size_t i = 0; i < from.size(); ++i) {
+    index[from[i].id] = i;
+  }
+  if (from.size() != fromHeads.size()) {
+    return Fail(error, "skeleton not understood");
+  }
+  // The models are at the scale of their skeletons.
+  float scale = 1.f;
+  for (size_t i = 0; i < from.size(); ++i) {
+    const int joint = from[i].name == "Skeleton_Root" ? find(from[i].name) : -1;
+    if (joint >= 0 && fromHeads[i][2] > 0.5f) {
+      scale = to.joints[size_t(joint)].head[2] / fromHeads[i][2];
+    }
+  }
+  // Each joint, or its nearest ancestor Prime has: that joint, and how far it moves.
+  struct Move {
+    uint32_t joint = 0;
+    float offset[3] = {};
+  };
+  std::map<uint32_t, Move> moves;
+  for (size_t i = 0; i < from.size(); ++i) {
+    size_t walk = i;
+    int joint = find(from[walk].name);
+    for (size_t depth = 0; joint < 0 && depth < from.size(); ++depth) {
+      const auto parent = index.find(from[walk].parent);
+      if (parent == index.end()) {
+        break;
+      }
+      walk = parent->second;
+      joint = find(from[walk].name);
+    }
+    if (joint < 0) {
+      continue;
+    }
+    Move& move = moves[from[i].id];
+    move.joint = to.joints[size_t(joint)].id;
+    for (int k = 0; k < 3; ++k) {
+      move.offset[k] = to.joints[size_t(joint)].head[k] - scale * fromHeads[walk][size_t(k)];
+    }
+  }
+  // Positions are shared only by vertices of the same weights.
+  std::vector<int> moved(model.positions.size() / 3, -1);
+  for (const Surface& surface : model.surfaces) {
+    for (const auto& primitive : surface.primitives) {
+      for (const Vertex& vertex : primitive.second) {
+        moved[vertex.position] = std::max(moved[vertex.position], vertex.group);
+      }
+    }
+  }
+  for (size_t p = 0; p < moved.size(); ++p) {
+    if (moved[p] < 0) {
+      continue;
+    }
+    float offset[3] = {};
+    for (const Weight& weight : model.groups[size_t(moved[p])]) {
+      const auto move = moves.find(weight.joint);
+      if (move == moves.end()) {
+        return Fail(error, "weight on a joint Prime has nothing for");
+      }
+      for (int k = 0; k < 3; ++k) {
+        offset[k] += weight.weight * move->second.offset[k];
+      }
+    }
+    for (size_t k = 0; k < 3; ++k) {
+      model.positions[p * 3 + k] = model.positions[p * 3 + k] * scale + offset[k];
+    }
+  }
+  for (Surface& surface : model.surfaces) {
+    for (float& c : surface.centre) {
+      c *= scale;
+    }
+  }
+  for (auto& group : model.groups) {
+    std::vector<Weight> sums;
+    for (const Weight& weight : group) {
+      const uint32_t joint = moves[weight.joint].joint;
+      const auto same = std::find_if(sums.begin(), sums.end(), [joint](const Weight& w) { return w.joint == joint; });
+      if (same == sums.end()) {
+        sums.push_back({joint, weight.weight});
+      } else {
+        same->weight += weight.weight;
+      }
+    }
+    group = std::move(sums);
+  }
+  return true;
+}
+
+bool Write(const Model& model, const std::function<uint32_t(uint64_t id)>& texture, PortEchoesSuits::PrimeCmdl& cmdl,
+           std::vector<uint8_t>& cskr, std::string* error) {
+  cmdl = {};
+  cskr.clear();
+  const bool skinned = !model.groups.empty();
+  // Prime's skin counts vertices by group, over positions and normals alike: one of each per vertex.
+  std::map<std::tuple<int, uint32_t, uint32_t>, uint32_t> vertices;
+  for (const Surface& surface : model.surfaces) {
+    for (const auto& primitive : surface.primitives) {
+      for (const Vertex& v : primitive.second) {
+        vertices.emplace(std::make_tuple(v.group, v.position, v.normal), 0);
+      }
+    }
+  }
+  if (vertices.empty() || vertices.size() > 0xFFFF || model.uvs.size() / 2 > 0x10000) {
+    return Fail(error, "model has no vertices, or too many");
+  }
+  Bytes positions, normals, uvs;
+  float low[3] = {1e9f, 1e9f, 1e9f}, high[3] = {-1e9f, -1e9f, -1e9f};
+  uint32_t next = 0;
+  std::vector<std::pair<int, uint32_t>> runs;
+  for (auto& [key, index] : vertices) {
+    index = next++;
+    const auto [group, position, normal] = key;
+    if (runs.empty() || runs.back().first != group) {
+      runs.emplace_back(group, 0);
+    }
+    ++runs.back().second;
+    for (size_t k = 0; k < 3; ++k) {
+      const float value = model.positions[size_t(position) * 3 + k];
+      low[k] = std::min(low[k], value);
+      high[k] = std::max(high[k], value);
+      PutF(positions, value);
+      PutF(normals, model.normals[size_t(normal) * 3 + k]);
+    }
+  }
+  for (const float uv : model.uvs) {
+    PutF(uvs, uv);
+  }
+  if (skinned) {
+    // The arrays are padded to 32 bytes: eight whole entries fill three times that, so the last
+    // group covers the padding.
+    while (next % 8 != 0) {
+      for (int k = 0; k < 3; ++k) {
+        PutF(positions, 0.f);
+        PutF(normals, 0.f);
+      }
+      ++next;
+      ++runs.back().second;
+    }
+    Put32(cskr, uint32_t(runs.size()));
+    for (const auto& [group, count] : runs) {
+      const auto& weights = model.groups[size_t(group)];
+      Put32(cskr, uint32_t(weights.size()));
+      for (const Weight& weight : weights) {
+        Put32(cskr, weight.joint);
+        PutF(cskr, weight.weight);
+      }
+      Put32(cskr, count);
+    }
+    for (int i = 0; i < 2; ++i) {
+      Put32(cskr, 0xFFFFFFFF);
+      Put32(cskr, next);
+    }
+  }
+  Bytes colours(32, 0);
+  for (Bytes* array : {&positions, &normals, &colours, &uvs}) {
+    Pad32(*array);
+    cmdl.arrays.push_back(std::move(*array));
+  }
+
+  for (const auto& set : model.sets) {
+    std::vector<uint64_t> textures;
+    const auto index = [&textures](uint64_t id) {
+      const auto at = std::find(textures.begin(), textures.end(), id);
+      const uint32_t found = uint32_t(at - textures.begin());
+      if (at == textures.end()) {
+        textures.push_back(id);
+      }
+      return found;
+    };
+    std::vector<Bytes> materials;
+    for (const Material& material : set) {
+      if (material.color == 0 && material.glow == 0) {
+        return Fail(error, "material without a texture");
+      }
+      materials.push_back(MaterialBytes(material, index));
+    }
+    Bytes out;
+    Put32(out, uint32_t(textures.size()));
+    for (const uint64_t id : textures) {
+      Put32(out, texture(id));
+    }
+    Put32(out, uint32_t(materials.size()));
+    uint32_t end = 0;
+    for (const Bytes& material : materials) {
+      end += uint32_t(material.size());
+      Put32(out, end);
+    }
+    for (const Bytes& material : materials) {
+      out.insert(out.end(), material.begin(), material.end());
+    }
+    Pad32(out);
+    cmdl.materialSets.push_back(std::move(out));
+  }
+
+  for (const Surface& surface : model.surfaces) {
+    Bytes list;
+    for (const auto& [op, primitive] : surface.primitives) {
+      list.push_back(op);
+      Put16(list, uint32_t(primitive.size()));
+      for (const Vertex& v : primitive) {
+        const uint32_t vertex = vertices[std::make_tuple(v.group, v.position, v.normal)];
+        Put16(list, vertex);
+        Put16(list, vertex);
+        Put16(list, v.uv);
+      }
+    }
+    list.push_back(0);
+    Pad32(list);
+    Bytes out;
+    for (const float c : surface.centre) {
+      PutF(out, c);
+    }
+    Put32(out, surface.material);
+    Put32(out, 0x80000000u | uint32_t(list.size()));
+    Put32(out, 0);
+    Put32(out, 0);
+    Put32(out, 0); // no extra data
+    PutF(out, 0.f);
+    PutF(out, 0.f);
+    PutF(out, 1.f); // the reflection plane's normal
+    Pad32(out);
+    out.insert(out.end(), list.begin(), list.end());
+    cmdl.surfaces.push_back(std::move(out));
+  }
+
+  Put32(cmdl.header, 0xDEADBABE);
+  Put32(cmdl.header, 2);
+  Put32(cmdl.header, skinned ? 1 : 0);
+  for (const float v : low) {
+    PutF(cmdl.header, v);
+  }
+  for (const float v : high) {
+    PutF(cmdl.header, v);
+  }
+  Put32(cmdl.header, uint32_t(cmdl.materialSets.size() + cmdl.arrays.size() + 1 + cmdl.surfaces.size()));
+  Put32(cmdl.header, uint32_t(cmdl.materialSets.size()));
+  return true;
+}
+
+bool Import(const Io& io, Result& result, std::string& error) {
+  std::map<uint64_t, uint32_t> textures;
+  std::set<uint32_t> taken;
+  const auto texture = [&](uint64_t id) {
+    const auto known = textures.find(id);
+    if (known != textures.end()) {
+      return known->second;
+    }
+    uint32_t own = uint32_t(id >> 32) ^ uint32_t(id) ^ 0x4D503300; // "MP3"
+    while (own == 0 || own == 0xFFFFFFFF || io.retailId(own) || !taken.insert(own).second) {
+      ++own;
+    }
+    return textures[id] = own;
+  };
+  const auto read = [&](uint32_t type, uint64_t id, const char* what, Bytes& out) {
+    if (io.prime3(type, id, out)) {
+      return true;
+    }
+    error = "The disc has no " + std::string(what) + " (" + Hex16(id) + "): is it Metroid Prime 3 (USA) or Trilogy?";
+    return false;
+  };
+  const auto retail = [&](uint32_t type, uint32_t id, Bytes& out) {
+    if (io.retail(type, id, out)) {
+      return true;
+    }
+    error = "Prime's " + Hex8(id) + " is missing.";
+    return false;
+  };
+  const auto write = [&](uint32_t id, const char* type, const Bytes& data) {
+    if (io.write(Hex8(id) + "." + type, data)) {
+      return true;
+    }
+    error = "Could not write " + Hex8(id) + "." + type + ".";
+    return false;
+  };
+  const size_t total = std::size(kTargets) + std::size(kBalls) + 2;
+  size_t done = 0;
+  const auto step = [&] {
+    if (io.cancelled && io.cancelled()) {
+      error = "Cancelled.";
+      return false;
+    }
+    if (io.progress) {
+      io.progress(done, total);
+    }
+    ++done;
+    return true;
+  };
+  const auto log = [&](const std::string& line) {
+    if (io.log) {
+      io.log("prime3: " + line);
+    }
+  };
+  // A skinned model of the disc on a skeleton of Prime's, as Prime's files.
+  const auto convert = [&](const char* what, uint64_t cmdl, uint64_t cskr, uint64_t cinf, uint32_t toCinf,
+                           PortEchoesSuits::PrimeCmdl& outCmdl, Bytes& outCskr) {
+    Bytes model, skin, bones, primeBones;
+    std::vector<PortEchoesSuits::EchoesJoint> joints;
+    std::vector<std::vector<float>> heads;
+    PortDread::PrimeSkeleton prime;
+    Model parsed;
+    std::string why;
+    if (!read(kCMDL, cmdl, what, model) || !read(kCSKR, cskr, what, skin) || !read(kCINF, cinf, what, bones) ||
+        !retail(kCINF, toCinf, primeBones)) {
+      return false;
+    }
+    if (!PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) || !ParseHeads(bones, heads) ||
+        !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
+        !ParseModel(model, skin, parsed, &why) || !Reskin(parsed, joints, heads, prime, &why) ||
+        !Write(parsed, texture, outCmdl, outCskr, &why)) {
+      error = std::string(what) + ": " + why;
+      return false;
+    }
+    log(std::string(what) + ": " + std::to_string(outCmdl.arrays[0].size() / 12) + " vertices, " +
+        std::to_string(outCmdl.surfaces.size()) + " surfaces");
+    return true;
+  };
+
+  for (const Target& target : kTargets) {
+    PortEchoesSuits::PrimeCmdl cmdl;
+    Bytes cskr;
+    if (!step() || !convert(target.what, target.cmdl, target.cskr, target.cinf, target.toCinf, cmdl, cskr)) {
+      return false;
+    }
+    const Bytes model = PortEchoesSuits::WriteCmdl(cmdl);
+    if (!write(target.toCmdl, "CMDL", model) || !write(target.toCskr, "CSKR", cskr)) {
+      return false;
+    }
+    // The same bodies under a second id, as the other suit imports write them.
+    for (const auto& copy : PortEchoesSuits::kCopies) {
+      if ((copy.from == target.toCmdl && !write(copy.to, "CMDL", model)) ||
+          (copy.from == target.toCskr && !write(copy.to, "CSKR", cskr))) {
+        return false;
+      }
+    }
+    ++(target.arm ? result.arms : result.bodies);
+  }
+
+  for (const Ball& ball : kBalls) {
+    Bytes data, none;
+    Model parsed;
+    PortEchoesSuits::PrimeCmdl plain;
+    std::string why;
+    if (!step() || !read(kCMDL, ball.cmdl, ball.what, data)) {
+      return false;
+    }
+    if (!ParseModel(data, {}, parsed, &why)) {
+      error = std::string(ball.what) + ": " + why;
+      return false;
+    }
+    parsed.sets.resize(1); // the others are the multiplayer colours
+    if (!Write(parsed, texture, plain, none, &why)) {
+      error = std::string(ball.what) + ": " + why;
+      return false;
+    }
+    const Bytes low = PortEchoesSuits::WriteCmdl(plain);
+    for (const auto& target : PortDreadSamus::kBallTargets) {
+      if (target.suit != ball.suit) {
+        continue;
+      }
+      // Prime's ball character, its first model and skin after the name from byte 14.
+      Bytes ancs, retailSkin, cskr;
+      if (!retail(kANCS, target.ancs, ancs)) {
+        return false;
+      }
+      size_t at = 14;
+      while (at < ancs.size() && ancs[at] != 0) {
+        ++at;
+      }
+      ++at;
+      Reader a{ancs.data(), ancs.size()};
+      const uint32_t skin = a.U32(at + 4);
+      if (a.bad || a.U32(at) != target.cmdl || !retail(kCSKR, skin, retailSkin)) {
+        error = "Prime's ball " + Hex8(target.ancs) + " is not the one this importer knows.";
+        return false;
+      }
+      const uint32_t modelId = PortModelVariant::Id(target.cmdl, ball.suit);
+      const uint32_t skinId = PortModelVariant::Id(skin, ball.suit);
+      const uint32_t ancsId = PortModelVariant::Id(target.ancs, ball.suit);
+      const uint32_t lowId = PortModelVariant::Id(target.low, ball.suit);
+      for (const uint32_t id : {modelId, skinId, ancsId, lowId}) {
+        if (io.retailId(id)) {
+          error = std::string(ball.what) + ": output id " + Hex8(id) + " is a Prime resource.";
+          return false;
+        }
+      }
+      PortEchoesSuits::PrimeCmdl model = plain;
+      uint32_t joint = 0;
+      if (!PortEchoesSuits::MainJoint(retailSkin, joint, &why) ||
+          !PortEchoesSuits::RigidSkin(model, joint, cskr, &why)) {
+        error = std::string(ball.what) + ": " + why;
+        return false;
+      }
+      Set32(ancs, at, modelId);
+      Set32(ancs, at + 4, skinId);
+      if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(model)) || !write(skinId, "CSKR", cskr) ||
+          !write(lowId, "CMDL", low) || !write(ancsId, "ANCS", ancs)) {
+        return false;
+      }
+      ++result.balls;
+    }
+  }
+
+  // The arm cannon, under the ids the Echoes one has (PortEchoesSuits::Cannon); its hologram stays
+  // Prime's. Corruption's gun has five looks, as Prime has five beams.
+  if (!step()) {
+    return false;
+  }
+  {
+    const auto& gun = PortEchoesSuits::kGuns[0];
+    const auto& hologram = PortEchoesSuits::kGuns[1];
+    PortEchoesSuits::PrimeCmdl cmdl;
+    Bytes cskr, holoCmdl, holoCskr;
+    if (!convert("arm cannon", kGun, kGunSkin, kGunCinf3, PortEchoesSuits::kGunCinf, cmdl, cskr) ||
+        !retail(kCMDL, hologram.cmdl, holoCmdl) || !retail(kCSKR, hologram.cskr, holoCskr)) {
+      return false;
+    }
+    if (cmdl.materialSets.size() != std::size(PortEchoesSuits::kBeamAncs)) {
+      error = "The arm cannon has " + std::to_string(cmdl.materialSets.size()) + " looks, not five.";
+      return false;
+    }
+    if (!write(PortEchoesSuits::Cannon(gun.cmdl), "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) ||
+        !write(PortEchoesSuits::Cannon(gun.cskr), "CSKR", cskr) ||
+        !write(PortEchoesSuits::Cannon(hologram.cmdl), "CMDL", holoCmdl) ||
+        !write(PortEchoesSuits::Cannon(hologram.cskr), "CSKR", holoCskr)) {
+      return false;
+    }
+    for (const uint32_t id : PortEchoesSuits::kBeamAncs) {
+      Bytes ancs;
+      std::string why;
+      if (!retail(kANCS, id, ancs)) {
+        return false;
+      }
+      if (!PortEchoesSuits::PatchGunAncs(ancs, &why)) {
+        error = "Prime's gun " + Hex8(id) + ": " + why;
+        return false;
+      }
+      if (!write(PortEchoesSuits::Cannon(id), "ANCS", ancs)) {
+        return false;
+      }
+      ++result.guns;
+    }
+  }
+
+  if (!step()) {
+    return false;
+  }
+  for (const auto& [id, own] : textures) {
+    Bytes data;
+    if (!read(kTXTR, id, "texture", data) || !write(own, "TXTR", data)) {
+      return false;
+    }
+    ++result.textures;
+  }
+  if (io.progress) {
+    io.progress(total, total);
+  }
+  return true;
+}
+
+} // namespace PortPrime3Suits

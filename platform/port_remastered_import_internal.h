@@ -139,6 +139,8 @@ int DefaultThreads();
 bool ApplyPendingDreadImport();
 // The same for the Echoes suits import, into <mods>/echoes-suits (port_echoes_suits_import.cpp).
 bool ApplyPendingEchoesImport();
+// The same for the Prime 3 suits import, into <mods>/prime3-suits (port_prime3_suits_import.cpp).
+bool ApplyPendingPrime3Import();
 void SetMessage(const std::string& message);
 void SetStepProgress(size_t done, size_t total);
 void AddLine(const std::string& line);

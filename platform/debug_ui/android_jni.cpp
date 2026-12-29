@@ -489,6 +489,8 @@ Java_org_metroidprime_port_MetroidPrimeActivity_nativeRemasteredPicked(JNIEnv* e
       PortDebug::sEchoesPick = chars;
     } else if (which == PortDebug::kTrilogyPick) {
       PortDebug::sTrilogyPick = chars;
+    } else if (which == PortDebug::kPrime3Pick) {
+      PortDebug::sPrime3Pick = chars;
     } else {
       PortDebug::sRemasteredPicks.emplace_back(int(which), chars);
     }

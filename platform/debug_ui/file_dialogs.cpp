@@ -5,6 +5,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_prime3_suits_mod.h"
 #include "port_debug.h"
 #include "port_graphics_backend.h"
 #include "port_gyro_motion.h"
@@ -748,6 +749,7 @@ std::string sFlaahgraPick;
 std::string sDreadPick;
 std::string sEchoesPick;
 std::string sTrilogyPick;
+std::string sPrime3Pick;
 
 #if defined(__ANDROID__)
 // Not SDL_ShowOpenFileDialog: Android often kills the game behind the picker
@@ -807,6 +809,8 @@ void OpenRemasteredDialog(int which) {
         sEchoesPick = files[0];
       } else if (which == kTrilogyPick) {
         sTrilogyPick = files[0];
+      } else if (which == kPrime3Pick) {
+        sPrime3Pick = files[0];
       } else {
         sRemasteredPicks.emplace_back(which, files[0]);
       }
@@ -915,7 +919,7 @@ bool StartRemasteredImport(const std::string& image, const std::string& keys) {
   return true;
 }
 
-// A started Dread or Echoes import: its old files are replaced at the end, so nothing of the mods
+// A started Dread, Echoes or Prime 3 import: its old files are replaced at the end, so nothing of the mods
 // may be open meanwhile.
 static void WatchModImport(const char* modName) {
   sImportModName = modName;
@@ -941,6 +945,14 @@ bool StartEchoesSuitsImport(const std::string& image) {
     return false;
   }
   WatchModImport(PortEchoesSuits::kModName);
+  return true;
+}
+
+bool StartPrime3SuitsImport(const std::string& image) {
+  if (!PortRemastered::StartPrime3SuitsImport(image)) {
+    return false;
+  }
+  WatchModImport(PortPrime3Suits::kModName);
   return true;
 }
 

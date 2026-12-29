@@ -4,6 +4,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_prime3_suits_mod.h"
 #include "port_debug.h"
 #include "port_pointer.h"
 #include "port_mods.h"
@@ -609,6 +610,77 @@ void DrawTrilogyHudImport() {
     if (state.ok) {
       DrawModReloadMessage();
     }
+  }
+}
+
+// The Prime 3 suits import (port_prime3_suits.h): the Varia and PED Suits from the player's own
+// Metroid Prime 3: Corruption or Metroid Prime Trilogy disc into the prime3-suits mod.
+void DrawPrime3SuitsImport() {
+  static bool sStarted = false;
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+#if defined(__ANDROID__)
+    // A pick the previous process never saw (the game was killed behind the picker).
+    static bool sTookFile = false;
+    if (!sTookFile) {
+      sTookFile = true;
+      std::ifstream in(RemasteredPickFile(kPrime3Pick));
+      std::string uri;
+      if (std::getline(in, uri) && !uri.empty()) {
+        sPrime3Pick = uri;
+      }
+    }
+#endif
+    picked.swap(sPrime3Pick);
+  }
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  if (!picked.empty()) {
+#if defined(__ANDROID__)
+    std::remove(RemasteredPickFile(kPrime3Pick).c_str());
+#endif
+    sStarted = StartPrime3SuitsImport(picked) || !state.running;
+  }
+  ImGui::TextWrapped(
+      "Puts Samus's Varia Suit, PED Suit and corrupted PED Suit from your own Metroid Prime 3: Corruption or Metroid "
+      "Prime Trilogy disc image in place of Prime's Varia, Gravity and Phazon Suits, with their left arms, Morph "
+      "Balls and arm cannon; the Power Suit stays. It is the prime3-suits mod.");
+  // They all replace the same bodies: the last loaded wins.
+  for (const PortMods::ModInfo& mod : PortMods::CurrentStatus().mods) {
+    if (mod.enabled && (mod.name == PortDreadSamus::kModName || mod.name == PortEchoesSuits::kModName)) {
+      ImGui::TextColored(ThemeWarnColor(), "%s replaces the same suits: switch it off.", mod.name.c_str());
+    }
+  }
+  const std::string trilogyDisc = PortDisc::IsTrilogy(PortDisc::Current()) ? PortDiscVerify::ImagePath() : "";
+  ImGui::BeginDisabled(state.running);
+  if (!trilogyDisc.empty()) {
+    if (ImGui::Button("Import##prime3")) {
+      sStarted = StartPrime3SuitsImport(trilogyDisc) || !state.running;
+    }
+  } else if (ImGui::Button("Load Prime 3 or Trilogy disc image")) {
+    OpenRemasteredDialog(kPrime3Pick);
+  }
+  ImGui::EndDisabled();
+  if (!sStarted) {
+    return;
+  }
+  if (state.running) {
+    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
+    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.cancelling ? "Cancelling..." : state.message.c_str());
+    ImGui::BeginDisabled(state.cancelling || state.installing);
+    if (ImGui::Button("Cancel##prime3")) {
+      PortRemastered::CancelImport();
+    }
+    ImGui::EndDisabled();
+  } else if (state.finished && state.ok) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)));
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    DrawModReloadMessage();
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeBadColor());
+    ImGui::TextWrapped("The import did not finish: %s", state.message.c_str());
+    ImGui::PopStyleColor();
   }
 }
 

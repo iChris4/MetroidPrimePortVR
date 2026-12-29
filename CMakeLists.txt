@@ -525,6 +525,8 @@ set(MP_PORT_SOURCES
     platform/port_remastered_import_remastered.cpp
     platform/port_dread_samus_import.cpp
     platform/port_dread_samus.cpp
+    platform/port_prime3_suits_import.cpp
+    platform/port_prime3_suits.cpp
     platform/port_echoes_suits_import.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
@@ -1975,6 +1977,12 @@ if(MP_BUILD_TESTS)
     mp_port_test(port_echoes_suits_tests
         SOURCES tests/port_echoes_suits.cpp platform/port_echoes_suits.cpp platform/port_dread_reskin.cpp
             platform/port_dread_bcmdl.cpp
+        INCLUDES platform/include
+        LIBRARIES ZLIB::ZLIB)
+    # The Prime 3 suits conversion: PAK table, blocks, passes, skin slots and joints on hand-built data.
+    mp_port_test(port_prime3_suits_tests
+        SOURCES tests/port_prime3_suits.cpp platform/port_prime3_suits.cpp platform/port_echoes_suits.cpp
+            platform/port_dread_reskin.cpp platform/port_dread_bcmdl.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
     # Every port_settings.ini key reads back as written (platform/debug_ui/settings.cpp,
