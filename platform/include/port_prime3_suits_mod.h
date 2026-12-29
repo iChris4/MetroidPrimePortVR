@@ -14,13 +14,15 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 2: the characters.
 // 3: cutout textures with the right format (they stopped the game).
 // 4: eyes stay in their face.
-inline constexpr int kVersion = 4;
+// 5: Rundas and Ghor.
+inline constexpr int kVersion = 5;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
 // every suit body of that skeleton, as it does Echoes' Dark Samus (PortEchoesSuits::kDarkBodies).
 inline constexpr const char* kCharacters[] = {"Dark Samus",         "Zero Suit Samus", "Gandrayda",
-                                              "Federation Trooper", "PED Trooper",     "Admiral Dane"};
+                                              "Federation Trooper", "PED Trooper",     "Admiral Dane",
+                                              "Rundas",             "Ghor"};
 inline constexpr int kCharacterCount = int(sizeof(kCharacters) / sizeof(kCharacters[0]));
 constexpr uint32_t CharacterId(int character, uint32_t cinf) {
   return PortModelVariant::Id(cinf, 0x50330000 + character * 2);

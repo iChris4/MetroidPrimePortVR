@@ -356,7 +356,8 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
   with their left arms and Morph Balls. The Power Suit and the right arms stay Prime's.
 - **Character** (`prime3_character`, 0 for Samus) puts one of Corruption's people in place of every
   suit's body, in third person, cutscenes and the pause screen, from the next mod reload: 1 Dark
-  Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane.
+  Samus, 2 Zero Suit Samus, 3 Gandrayda, 4 a Federation Trooper, 5 a PED Trooper, 6 Admiral Dane,
+  7 Rundas, 8 Ghor (out of his armour).
   Prime's cannon is not drawn on them. The first-person arms and the Morph Ball stay the suit's;
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
   off).
