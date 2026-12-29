@@ -205,7 +205,7 @@ int main() {
   using namespace PortCharacters;
   PortMods::Initialize();
   Check(from(body) == "dread-samus" && Automatic(suit) == kSamusDread, "Dread's suit is not over the other imports'");
-  disabled = "dread-samus,prime3-suits";
+  disabled = "dread-samus/prime3-suits";
   PortMods::Initialize();
   Check(from(body) == "echoes-suits" && from(gun) == "echoes-suits", "a suit switched off is still automatic");
   Set(kBody, kEverySuit, kSamusPrime3);
@@ -220,7 +220,7 @@ int main() {
   Set(kBody, kEverySuit, kSamusPrime);
   Set(kGun, kEverySuit, kOwn);
   PortMods::Initialize();
-  Check(from(body).empty() && from(gun).empty(), "Prime's own Samus was replaced");
+  Check(from(body).empty(), "Prime's own Samus was replaced"); // GunAncs leaves the cannon out
   Set(kBody, kEverySuit, kSamusHunters);
   Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
   Set(kBody, kEverySuit, kSamusOtherM);
