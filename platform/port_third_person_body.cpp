@@ -1485,7 +1485,8 @@ void PumpBeam(const CStateManager& mgr) {
     s.beam = beam;
     s.beamData.reset();
     s.beamModel.reset();
-    const CAssetId id = PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam)));
+    const CAssetId id = PortPrime3Suits::HandWeapon(
+        gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(beam)), PortDreadSamus::CutsceneBody(s.loadedChar));
     if (gpSimplePool->HasObject(SObjectTag('CMDL', id))) {
       s.beamModel.reset(new TToken<CModel>(gpSimplePool->GetObj(SObjectTag('CMDL', id))));
       s.beamModel->Lock();

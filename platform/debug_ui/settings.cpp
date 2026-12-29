@@ -6,6 +6,7 @@
 
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
+#include "port_character_arms_mod.h"
 #include "port_env.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -544,6 +545,8 @@ const SettingKey kSettingKeys[] = {
     {"prime3_federation_weapon",
      [](const std::string& value) { PortPrime3Suits::SetWeaponShown(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortPrime3Suits::WeaponShown()); }, false, "0", "1"},
+    {"character_arms", [](const std::string& value) { PortArms::SetOn(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortArms::On()); }, false, "0", "1"},
     {"prime_pirate", [](const std::string& value) { PortPrimePirates::SetForm(std::atoi(value.c_str())); },
      [](std::ostream& out) { out << PortPrimePirates::Form(); }, false, "0", "1"},
     {"prime3_character", [](const std::string& value) { PortPrime3Suits::SetCharacter(std::atoi(value.c_str())); },

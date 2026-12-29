@@ -66,7 +66,7 @@ def builtin_bodies():
     prime = body[body.index('if (ImGui::CollapsingHeader("Prime Remastered"))'):]
     prime = prime[prime.index("\n") + 1:prime.index('if (StartSection("Mods", "Metroid Dread"))')]
     dread = body[body.index('if (ImGui::CollapsingHeader("Metroid Dread"))'):]
-    dread = dread[dread.index("\n") + 1:dread.index('if (StartSection("Mods", "Metroid Prime 2: Echoes"))')]
+    dread = dread[dread.index("\n") + 1:dread.index('if (StartSection("Mods", "Metroid Prime Trilogy"))')]
     return text, body, prime, dread
 
 
@@ -78,10 +78,10 @@ def echoes_body():
 
 
 def prime3_body():
-    """The Metroid Prime 3: Corruption body, up to the Metroid Prime Trilogy section."""
+    """The Metroid Prime 3: Corruption body, up to the Prime Remastered section."""
     body = builtin_bodies()[1]
     prime3 = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption"))'):]
-    return prime3[prime3.index("\n") + 1:prime3.index('if (StartSection("Mods", "Metroid Prime Trilogy"))')]
+    return prime3[prime3.index("\n") + 1:prime3.index('if (StartSection("Mods", "Prime Remastered"))')]
 
 
 def trilogy_body():

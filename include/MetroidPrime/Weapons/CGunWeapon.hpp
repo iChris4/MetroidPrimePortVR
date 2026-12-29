@@ -285,6 +285,8 @@ protected:
   // xb0_suitArmModelData holds the Dread cannon (port_dread_samus_mod.h): it is drawn in place
   // of the gun model, which it carries along with the arm.
   bool mPortDreadCannon = false;
+  // The gun is a character's whole forearm (port_character_arms_mod.h): no suit arm with it.
+  bool mPortGunHasArm = false;
   // Separate owning locks survive retail Load/Unload, but end with this gun.
   void PortPinResource(const CToken& token);
   std::vector<CToken> mPortResidentResources, mPortResidentModelsPending;

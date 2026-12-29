@@ -12,11 +12,13 @@ inline constexpr const char* kModName = "prime-pirates";
 inline constexpr const char* kStampName = ".prime-pirates-version";
 // Bump when the output changes.
 // 2: the Power Trooper's yellow.
-inline constexpr int kVersion = 2;
+// 3: their arms, and the Shadow Pirate.
+inline constexpr int kVersion = 3;
 
 // By the setting prime_pirate.
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
                                          "Ice Trooper", "Wave Trooper", "Plasma Trooper",
+                                         "Shadow Pirate",
                                          "A pirate for each suit"};
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
 // The last one: by suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest, each near its

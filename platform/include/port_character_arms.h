@@ -1,0 +1,49 @@
+#pragma once
+
+#include "port_dread_reskin.h"
+#include "port_echoes_suits.h"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+// The first-person arms of the bodies the Prime 3, Echoes and Prime pirate imports write: cut from
+// the body itself, on Prime's cutscene skeleton (CINF 19C53902).
+namespace PortCharacterArms {
+
+// The body as written: CMDL with float normals, its CSKR and Prime's skeleton with the joints where
+// the body has them.
+struct Body {
+  PortEchoesSuits::PrimeCmdl cmdl;
+  std::vector<uint8_t> cskr;
+  PortDread::PrimeSkeleton own;
+};
+struct Io {
+  std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> retail;
+  std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
+  // A texture of the body by the id its materials have.
+  std::function<bool(uint32_t id, std::vector<uint8_t>& out)> picture;
+};
+enum Gun {
+  kGun_Own,    // its right forearm, with the weapon that is part of it
+  kGun_Pistol, // the same arm holding the port's own sidearm
+  kGun_None,   // the left arm alone
+};
+// Writes the left arm (PortArms::LeftId and the like) and the gun of `body`, whose CMDL id is `bodyId`.
+bool WriteArms(const Io& io, uint32_t bodyId, const Body& body, Gun gun, std::string* error);
+
+// The sidearm by itself, at the hand with its barrel along +X, as CMDL `id`.
+bool WritePistol(const Io& io, uint32_t id, std::string* error);
+
+// `gun` with a material set for each beam: the textures that glow, and with `blue` the blue of the
+// others, in the beam's colour (Power, Ice, Wave, Plasma, Phazon).
+bool BeamSets(const Io& io, PortEchoesSuits::PrimeCmdl& gun, bool blue, std::string* error);
+
+// Prime's gun ANCS `ancs` with its solid gun on the CMDL and CSKR given.
+bool PatchGun(std::vector<uint8_t>& ancs, uint32_t cmdl, uint32_t cskr, std::string* error);
+
+// Each block's end colours of a CMPR texture through `change`. False for another format.
+bool Recolour(std::vector<uint8_t>& texture, const std::function<void(float (&rgb)[3])>& change);
+
+} // namespace PortCharacterArms

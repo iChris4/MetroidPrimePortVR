@@ -333,9 +333,15 @@ otherwise.
 Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
 the disc being played, as the mod `prime-pirates`. **Play as a pirate** (`prime_pirate`, 0 for Samus)
 puts one in place of every suit's body from the next mod reload, over the other games' characters: 1
-the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers, 6 one for each suit: the common one,
-Power, Wave and Plasma from the Power Suit to the Phazon. Each has a skeleton of its own and
+the common one, 2 to 5 the Power, Ice, Wave and Plasma Troopers, 6 the Shadow Pirate, 7 one for each suit: the
+common one, Power, Wave and Plasma from the Power Suit to the Phazon. Each has a skeleton of its own and
 fires from the weapon it carries.
+
+**The character's own arms in first person** (`character_arms`, on by default) goes for the characters of
+Prime, Echoes and Corruption alike: the left arm is cut from the body and laid on Prime's arm skeleton,
+the gun is its right forearm with the weapon that is part of it, and its lights take the beam's colour.
+Those with free hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port.
+It applies when the mods reload; the gun, from the next beam selected.
 
 ### Metroid Dread Samus models
 
@@ -370,8 +376,8 @@ Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (i
   Shield Pirate; 13 is a pirate for each suit: 9, 10, 12 and 11 from the Power Suit to the Phazon. A suit can have its own (`prime3_character_power`, `prime3_character_varia`,
   `prime3_character_gravity`, `prime3_character_phazon`; -1, the default, for the same).
 - "Federation weapon instead of the cannon" (`prime3_federation_weapon`, off by default) shows the PED
-  Troopers' arm weapon in first person, and in third person on characters 2 to 6. It has one look, so
-  shots and doors keep the game's colours with it.
+  Troopers' arm weapon in first person, and in third person on characters 2 to 6. Its lights take
+  the beam's colour; shots and doors keep the game's.
   Prime's cannon is not drawn on them. They and the suits keep their own proportions: each body comes
   with a skeleton of its own (a CINF, `SkeletonId`), which Prime's animations are carried over to. The first-person arms and the Morph Ball stay the suit's;
   Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or

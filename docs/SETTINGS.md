@@ -1192,7 +1192,8 @@
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
   (`MODS.md`); the Metroid Prime section's "Play as a pirate"
-  (`prime_pirate`, 0 for Samus; `MODS.md`); the Metroid Dread section's "Dread arm cannon in first person"
+  (`prime_pirate`, 0 for Samus; `MODS.md`) and "The character's own arms in first person"
+  (`character_arms`, on by default, for the characters of all three games); the Metroid Dread section's "Dread arm cannon in first person"
   (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
   `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
   first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm

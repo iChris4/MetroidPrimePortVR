@@ -19,6 +19,8 @@
 #include "Kyoto/Graphics/CCubeModel.hpp"
 #ifdef TARGET_PC
 #include "port_dread_samus_mod.h"
+#include "port_echoes_suits_mod.h"
+#include "port_prime3_suits_mod.h"
 #endif
 #include "rstl/math.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
@@ -72,7 +74,14 @@ static bool PortDreadDoll(int suit) {
 }
 // Whether that body has its own cannon too (Dread, Dark Samus), so the beam model is not drawn.
 static bool PortDollHasCannon(int suit) {
-  return PortDreadSamus::HasOwnCannon(PortDreadSamus::DollBody(suit));
+  const uint body = PortDreadSamus::DollBody(suit);
+  return PortDreadSamus::HasOwnCannon(body) && !PortPrime3Suits::HoldsWeapon(body);
+}
+// The beam's model, or the weapon the character holds in its place.
+static SObjectTag PortDollBeam(const char* name, int suit) {
+  const SObjectTag* tag = gpResourceFactory->GetResourceIdByName(name);
+  return SObjectTag(tag->GetType(),
+                    PortPrime3Suits::HandWeapon(tag->GetId(), PortDreadSamus::DollBody(suit)));
 }
 #endif
 
@@ -123,7 +132,11 @@ CSamusDoll::CSamusDoll(const CDependencyGroup& suitDgrp, const CDependencyGroup&
                                       : CMorphBall::skBallGlowColorIdx[suit])
 #endif
 , x1ec_itemScreenSamus(gpSimplePool->GetObj("ANCS_ItemScreenSamus"))
+#ifdef TARGET_PC
+, x1f4_invBeam(gpSimplePool->GetObj(PortDollBeam(skBeamModels[beam], suit)))
+#else
 , x1f4_invBeam(gpSimplePool->GetObj(skBeamModels[beam]))
+#endif
 , x200_invVisor(gpSimplePool->GetObj(skVisorModels[suit]))
 , x20c_invGrappleBeam(gpSimplePool->GetObj(skGrappleModel))
 , x218_invFins(gpSimplePool->GetObj(skFinModels[suit]))
@@ -485,6 +498,15 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
       if (i < x118_suitModel1and2.size()) {
         xc8_suitModel0->AnimationData()->SubstituteModelData(x118_suitModel1and2[i]);
       }
+#ifdef TARGET_PC
+      // A body whose inside shows: the depth of its skin, drawn first below, would hide it.
+      if (drawAlpha > 0.99f && PortEchoesSuits::SeeThrough(PortDreadSamus::DollBody(x44_suit))) {
+        xc8_suitModel0->Render(CModelData::kWM_Normal, CTransform4f::Identity(),
+                               x24c_actorLights.get(), CModelFlags::Normal());
+        xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);
+        continue;
+      }
+#endif
       xc8_suitModel0->MultiLightingDraw(CModelData::kWM_Normal, CTransform4f::Identity(),
                                         x24c_actorLights.get(),
                                         CColor::White().WithAlphaOf(drawAlpha),

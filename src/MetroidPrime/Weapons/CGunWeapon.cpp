@@ -55,6 +55,7 @@
 
 #include "port_beam_colours.h"
 #include "port_dread_samus_mod.h"
+#include "port_character_arms_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_model_variant.h"
 #endif
@@ -166,7 +167,8 @@ void CGunWeapon::LoadGunModels(CStateManager& mgr) {
   }
 #ifdef TARGET_PC
   // Echoes' arm cannon (echoes-suits mod): the beam's ANCS with Echoes' gun and hologram.
-  const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId);
+  const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
+  mPortGunHasArm = PortArms::GunHasArm(ancsId);
   x10_solidModelData = CAnimRes(ancsId, 0, x4_scale, defaultAnim, false);
   x60_holoModelData = CAnimRes(ancsId, 1, x4_scale, defaultAnim, false);
 #else
@@ -581,7 +583,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     }
 
 #ifdef TARGET_PC
-    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon) {
+    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon && !mPortGunHasArm) {
 #else
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
@@ -648,7 +650,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     }
 
 #ifdef TARGET_PC
-    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon) {
+    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon && !mPortGunHasArm) {
 #else
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
@@ -681,7 +683,7 @@ void CGunWeapon::PortDrawDepth(const bool drawSuitArm, const CStateManager& mgr,
     return;
   }
   x10_solidModelData->Render(mgr, xf, nullptr, flags);
-  if (drawSuitArm && xb0_suitArmModelData) {
+  if (drawSuitArm && xb0_suitArmModelData && !mPortGunHasArm) {
     xb0_suitArmModelData->Render(
         mgr, xf * x10_solidModelData->GetScaledLocatorTransform(rstl::string_l(skElbowLocator)),
         nullptr, CModelFlags::Normal());
@@ -779,7 +781,7 @@ void CGunWeapon::PortDrawHologramTransition(const CStateManager& mgr, const CTra
   GXSetClipPlane(GX_FALSE, NULL);
 
   // The Dread cannon (mPortDreadCannon) went with the solid gun, below the plane.
-  if (!xb0_suitArmModelData || mPortDreadCannon)
+  if (!xb0_suitArmModelData || mPortDreadCannon || mPortGunHasArm)
     return;
   const CTransform4f armXf =
       xf * x10_solidModelData->GetScaledLocatorTransform(rstl::string_l(skElbowLocator));

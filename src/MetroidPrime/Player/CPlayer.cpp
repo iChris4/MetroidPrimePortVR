@@ -452,7 +452,9 @@ CPlayer::CPlayer(TUniqueId uid, const CTransform4f& xf, const CAABox& aabb, CAss
 , xa30_samusExhaustedVoiceTimer(4.f) {
   PortDebug::ResetMouseAim();
   CModelData ballTransitionBeamModelData(
-      CStaticRes(PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam)),
+      CStaticRes(PortPrime3Suits::HandWeapon(
+          gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam),
+          PortDreadSamus::InGameBody(x7cc_transitionSuit)),
                  playerScale));
   x7f0_ballTransitionBeamModel = ballTransitionBeamModelData.IsNull()
                                      ? nullptr
@@ -1184,7 +1186,9 @@ void CPlayer::Update(float dt, CStateManager& mgr) {
   if (x7ec_beam != newBeam) {
     x7ec_beam = newBeam;
     CModelData modelData(CStaticRes(
-        PortPrime3Suits::HandWeapon(gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam)),
+        PortPrime3Suits::HandWeapon(
+          gpTweakPlayerRes->GetBallTransitionBeamResId(x7ec_beam),
+          PortDreadSamus::InGameBody(x7cc_transitionSuit)),
         x7d0_animRes.GetScale()));
     x7f0_ballTransitionBeamModel = modelData.IsNull() ? nullptr : rs_new CModelData(modelData);
   }

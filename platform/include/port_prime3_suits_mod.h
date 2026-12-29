@@ -20,7 +20,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 8: every body keeps its own proportions, on a skeleton of its own (SkeletonId).
 // 9: Space Pirates, and the Federation's arm weapon.
 // 10: the weapon with its materials.
-inline constexpr int kVersion = 10;
+// 11: the characters' arms, the sidearm and the weapon's lights by beam.
+inline constexpr int kVersion = 11;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
@@ -67,8 +68,9 @@ constexpr uint32_t Weapon(uint32_t id) { return PortModelVariant::Id(id, 0x47574
 inline constexpr uint32_t kHandWeapon = PortModelVariant::Id(0x19AE626C, 0x475748);   // "GWH"
 void SetWeaponShown(bool shown);
 bool WeaponShown();
-// The model to draw at the hand for a beam's: kHandWeapon while it is shown, else that one.
-uint32_t HandWeapon(uint32_t beamCmdl);
+// The model to draw at the hand of a body for a beam's: kHandWeapon or the sidearm (PortArms::kPistol)
+// where the body holds one, else that one.
+uint32_t HandWeapon(uint32_t beamCmdl, uint32_t bodyCmdl);
 // Whether that body, a character's, has the weapon drawn on its arm.
 bool HoldsWeapon(uint32_t bodyCmdl);
 // Whether that body, a Space Pirate's, has a weapon of its own whose muzzle its GUN_LCTR is.

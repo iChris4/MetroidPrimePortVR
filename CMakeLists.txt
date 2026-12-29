@@ -529,6 +529,7 @@ set(MP_PORT_SOURCES
     platform/port_prime3_suits.cpp
     platform/port_echoes_suits_import.cpp
     platform/port_prime_pirates_import.cpp
+    platform/port_character_arms.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
     platform/port_dread_bcmdl.cpp
@@ -1983,6 +1984,7 @@ if(MP_BUILD_TESTS)
     # The Prime 3 suits conversion: PAK table, blocks, passes, skin slots and joints on hand-built data.
     mp_port_test(port_prime3_suits_tests
         SOURCES tests/port_prime3_suits.cpp platform/port_prime3_suits.cpp platform/port_echoes_suits.cpp
+            platform/port_character_arms.cpp
             platform/port_dread_reskin.cpp platform/port_dread_bcmdl.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)

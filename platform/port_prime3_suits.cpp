@@ -3,6 +3,8 @@
 #include "port_prime3_suits.h"
 
 #include "port_bytes.h"
+#include "port_character_arms.h"
+#include "port_character_arms_mod.h"
 #include "port_dread_samus.h"
 #include "port_model_variant.h"
 #include "port_prime_pirates_mod.h"
@@ -1247,6 +1249,23 @@ bool Import(const Io& io, Result& result, std::string& error) {
     ++(target.arm ? result.arms : result.bodies);
   }
 
+  // What the arms' conversion reads and writes.
+  PortCharacterArms::Io arms;
+  arms.retail = io.retail;
+  arms.write = io.write;
+  arms.picture = [&](uint32_t own, Bytes& out) {
+    for (const auto& [id, mine] : textures) {
+      if (mine != own) {
+        continue;
+      }
+      const auto cutout = cutouts.find(id);
+      Bytes color, clear;
+      return cutout == cutouts.end() ? io.prime3(kTXTR, id, out)
+                                     : io.prime3(kTXTR, cutout->second.first, color) &&
+                                           io.prime3(kTXTR, cutout->second.second, clear) && Cutout(color, clear, out);
+    }
+    return false;
+  };
   for (int person = 0; person < kCharacterCount; ++person) {
     if (!step()) {
       return false;
@@ -1265,6 +1284,20 @@ bool Import(const Io& io, Result& result, std::string& error) {
       }
       if (!write(modelId, "CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !write(skinId, "CSKR", cskr) ||
           !write(SkeletonId(modelId), "CINF", cinf)) {
+        return false;
+      }
+      if (skeleton != kSkeletons[0]) {
+        continue;
+      }
+      // Its arms in first person: the pistol for Zero Suit Samus, the Federation's weapon for those
+      // who carry it, and what the others have in their own.
+      PortCharacterArms::Body body{std::move(cmdl), std::move(cskr), {}};
+      std::string why;
+      const auto gun = person == 1 ? PortCharacterArms::kGun_Pistol
+                       : person >= 2 && person <= 5 ? PortCharacterArms::kGun_None : PortCharacterArms::kGun_Own;
+      if (!PortDread::ParseCinf(cinf.data(), cinf.size(), body.own, &why) ||
+          !PortCharacterArms::WriteArms(arms, modelId, body, gun, &why)) {
+        error = std::string(kCharacters[person]) + ", arms: " + why;
         return false;
       }
     }
@@ -1384,7 +1417,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
     }
   }
 
-  // The Federation's weapon: one look for the five beams.
+  // The Federation's weapon, its lights in each beam's colour.
   {
     Bytes data, none, retailSkin, cskr;
     Model parsed;
@@ -1398,14 +1431,14 @@ bool Import(const Io& io, Result& result, std::string& error) {
     if (made) {
       Model held = parsed;
       LayWeapon(parsed, false);
-      // A copy first: assign's value must not be the vector's own.
-      const std::vector<Material> look = parsed.sets.front();
-      parsed.sets.assign(std::size(PortEchoesSuits::kBeamAncs), look);
+      parsed.sets.resize(1);
       LayWeapon(held, true);
       held.sets.resize(1);
       made = Write(parsed, texture, cmdl, none, &why) && Write(held, texture, hand, none, &why) &&
              PortEchoesSuits::MainJoint(retailSkin, joint, &why) &&
-             PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why);
+             PortCharacterArms::BeamSets(arms, cmdl, true, &why) &&
+             PortEchoesSuits::RigidSkin(cmdl, joint, cskr, &why) &&
+             PortCharacterArms::WritePistol(arms, PortArms::kPistol, &why);
     }
     if (!made) {
       error = "Federation weapon: " + why;
@@ -1421,16 +1454,9 @@ bool Import(const Io& io, Result& result, std::string& error) {
       if (!retail(kANCS, id, ancs)) {
         return false;
       }
-      if (!PortEchoesSuits::PatchGunAncs(ancs, &why)) {
+      if (!PortCharacterArms::PatchGun(ancs, Weapon(gun.cmdl), Weapon(gun.cskr), &why)) {
         error = "Prime's gun " + Hex8(id) + ": " + why;
         return false;
-      }
-      Reader a{ancs.data(), ancs.size()};
-      for (size_t at = 0; at + 8 <= ancs.size(); ++at) {
-        if (a.U32(at) == PortEchoesSuits::Cannon(gun.cmdl) && a.U32(at + 4) == PortEchoesSuits::Cannon(gun.cskr)) {
-          Set32(ancs, at, Weapon(gun.cmdl));
-          Set32(ancs, at + 4, Weapon(gun.cskr));
-        }
       }
       if (!write(Weapon(id), "ANCS", ancs)) {
         return false;
@@ -1475,7 +1501,7 @@ struct Pirate {
 // By form, from PortPrimePirates' 1 and PortEchoesSuits::kFirstPirate on; most share a skeleton.
 constexpr Pirate kPrimePirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
-    {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A},
+    {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A}, {0x5D2E422C, 0x3601EDFA},
 };
 static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kBySuit));
 constexpr Pirate kEchoesPirates[] = {
@@ -1488,37 +1514,12 @@ static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_
 constexpr uint32_t kPowerLights[] = {0x2B688D6D, 0xEE6241CB, 0xC27C648E};
 constexpr uint32_t kPowerColour[3] = {253, 239, 86};
 
-// A CMPR texture times a colour, by its blocks' end colours. False for another format.
 bool Tint(Bytes& texture, const uint32_t (&colour)[3]) {
-  Reader r{texture.data(), texture.size()};
-  if (r.U32(0) != 10) {
-    return false;
-  }
-  for (size_t at = 12; at + 8 <= texture.size(); at += 8) {
-    const uint32_t before[2] = {r.U16(at), r.U16(at + 2)};
-    uint32_t after[2];
-    for (int e = 0; e < 2; ++e) {
-      after[e] = ((before[e] >> 11) * colour[0] / 255) << 11 | ((before[e] >> 5 & 63) * colour[1] / 255) << 5 |
-                 (before[e] & 31) * colour[2] / 255;
+  return PortCharacterArms::Recolour(texture, [&colour](float (&rgb)[3]) {
+    for (int k = 0; k < 3; ++k) {
+      rgb[k] *= float(colour[k]) / 255.f;
     }
-    // Which end is greater says how the two between are read: kept, by trading the ends.
-    const bool solid = before[0] > before[1];
-    uint32_t bits = r.U32(at + 4);
-    if (solid && after[0] == after[1]) {
-      bits = 0;
-    } else if (solid != (after[0] > after[1])) {
-      std::swap(after[0], after[1]);
-      for (int i = 0; i < 32; i += 2) {
-        const uint32_t pick = bits >> i & 3;
-        if (solid || pick < 2) {
-          bits ^= 1u << i;
-        }
-      }
-    }
-    Set32(texture, at, after[0] << 16 | after[1]);
-    Set32(texture, at + 4, bits);
-  }
-  return true;
+  });
 }
 
 // A Prime CMDL in its parts.
@@ -1648,6 +1649,15 @@ bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<Port
 }
 bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converted, std::string& error) {
   std::set<uint32_t> written; // textures, by their own ids
+  std::map<uint32_t, Bytes> pictures;
+  PortCharacterArms::Io arms;
+  arms.retail = io.retail;
+  arms.write = io.write;
+  arms.picture = [&pictures](uint32_t id, Bytes& out) {
+    const auto found = pictures.find(id);
+    out = found != pictures.end() ? found->second : Bytes();
+    return found != pictures.end();
+  };
   for (size_t i = 0; i < (echoes ? std::size(kEchoesPirates) : std::size(kPrimePirates)); ++i) {
     const Pirate& pirate = echoes ? kEchoesPirates[i] : kPrimePirates[i];
     const int form = (echoes ? PortEchoesSuits::kFirstPirate : 1) + int(i);
@@ -1706,6 +1716,7 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
           error = what + ": texture " + Hex8(id) + " is not of a known format.";
           return false;
         }
+        pictures[own] = picture;
         if (!io.write(Hex8(own) + ".TXTR", picture)) {
           error = "Could not write " + Hex8(own) + ".TXTR.";
           return false;
@@ -1736,6 +1747,12 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         error = "Could not write " + what + ".";
         return false;
       }
+      if (skeleton == kSkeletons[0] &&
+          !PortCharacterArms::WriteArms(arms, modelId, {std::move(body), std::move(weights), std::move(own)},
+                                        PortCharacterArms::kGun_Own, &why)) {
+        error = what + ", arms: " + why;
+        return false;
+      }
     }
     ++converted;
     if (io.log) {
@@ -1747,7 +1764,38 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
 } // namespace
 
 bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
-  return ConvertPirates(io, true, converted, error);
+  if (!ConvertPirates(io, true, converted, error)) {
+    return false;
+  }
+  // Dark Samus' arms in both her forms, whose bodies PortEchoesSuits::Import writes on Prime's skeleton.
+  PortCharacterArms::Io arms;
+  arms.retail = io.retail;
+  arms.write = io.write;
+  arms.picture = [&io](uint32_t id, Bytes& out) { return io.echoes(kTXTR, id, out); };
+  for (const auto& target : PortEchoesSuits::kTargets) {
+    for (int form = 1; form < PortEchoesSuits::kFirstPirate; ++form) {
+      if (target.cinf != kSkeletons[0] || target.cmdl != PortEchoesSuits::DarkSamusId(kSkeletons[0], form)) {
+        continue;
+      }
+      Bytes model, skin, bones, primeBones;
+      std::vector<uint32_t> ignored;
+      std::vector<PortEchoesSuits::EchoesJoint> joints;
+      PortCharacterArms::Body body;
+      std::string why;
+      if (!io.echoes(kCMDL, target.echoesCmdl, model) || !io.echoes(kCSKR, target.echoesCskr, skin) ||
+          !io.echoes(kCINF, target.echoesCinf, bones) || !io.retail(kCINF, target.cinf, primeBones) ||
+          !PortEchoesSuits::ParseCinf(bones.data(), bones.size(), joints, &why) ||
+          !PortDread::ParseCinf(primeBones.data(), primeBones.size(), body.own, &why) ||
+          !PortEchoesSuits::ConvertCmdl(model, body.cmdl, ignored, &why) ||
+          !PortEchoesSuits::FloatNormals(body.cmdl, &why) ||
+          !PortEchoesSuits::ConvertCskr(skin, joints, body.own, body.cskr, nullptr, &why) ||
+          !PortCharacterArms::WriteArms(arms, target.cmdl, body, PortCharacterArms::kGun_Own, &why)) {
+        error = std::string(PortEchoesSuits::kForms[form]) + ", arms: " + why;
+        return false;
+      }
+    }
+  }
+  return true;
 }
 bool ImportPrimePirates(const PortEchoesSuits::Io& io, size_t& converted, std::string& error) {
   return ConvertPirates(io, false, converted, error);

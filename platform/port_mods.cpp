@@ -20,6 +20,7 @@
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_prime3_suits_mod.h"
+#include "port_character_arms_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
@@ -112,6 +113,13 @@ std::set<uint32_t> sWeapons;
 std::set<uint32_t> sWeaponBodies;
 std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
 bool sHandWeapon = false;
+// The character's body for each suit (PortPrime3Suits::kSuitNames), by its id on the cutscene
+// skeleton (0: Samus'), and whether its arms are served (PortArms).
+uint32_t sSuitBody[PortPrime3Suits::kSuitCount] = {};
+bool sSuitArms[PortPrime3Suits::kSuitCount] = {};
+std::set<uint32_t> sArmGuns; // the PortArms::GunId ANCS served
+std::set<uint32_t> sPistolBodies, sSeeThrough;
+bool sArmsOn = true; // the setting character_arms
 // The setting prime_pirate, and the one served (PortPrimePirates).
 int sPirate = 0;
 int sPirateServed = 0;
@@ -561,26 +569,51 @@ bool sWeaponShown = false;
 }
 void PortPrime3Suits::SetWeaponShown(bool shown) { sWeaponShown = shown; }
 bool PortPrime3Suits::WeaponShown() { return sWeaponShown; }
-uint32_t PortPrime3Suits::HandWeapon(uint32_t beamCmdl) {
-  return sWeaponShown && PortMods::sHandWeapon ? kHandWeapon : beamCmdl;
+uint32_t PortPrime3Suits::HandWeapon(uint32_t beamCmdl, uint32_t bodyCmdl) {
+  if (!PortMods::sHandWeapon) {
+    return beamCmdl;
+  }
+  const bool holds = HoldsWeapon(bodyCmdl);
+  if (holds && !sWeaponShown && PortMods::sPistolBodies.count(bodyCmdl) != 0) {
+    return PortArms::kPistol;
+  }
+  return holds || sWeaponShown ? kHandWeapon : beamCmdl;
 }
 bool PortPrime3Suits::HoldsWeapon(uint32_t bodyCmdl) {
-  return sWeaponShown && PortMods::sHandWeapon && PortMods::sWeaponBodies.count(bodyCmdl) != 0;
+  return (sWeaponShown || PortMods::sArmsOn) && PortMods::sHandWeapon && PortMods::sWeaponBodies.count(bodyCmdl) != 0;
 }
+void PortArms::SetOn(bool on) { PortMods::sArmsOn = on; }
+bool PortArms::On() { return PortMods::sArmsOn; }
+bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
+bool PortEchoesSuits::SeeThrough(uint32_t bodyCmdl) { return PortMods::sSeeThrough.count(bodyCmdl) != 0; }
 bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
 void PortPrimePirates::SetForm(int form) { PortMods::sPirate = std::clamp(form, 0, kFormCount - 1); }
 int PortPrimePirates::Form() { return PortMods::sPirate; }
 int PortPrimePirates::FormServed() { return PortMods::sPirateServed; }
 bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
-uint32_t PortEchoesSuits::GunAncs(uint32_t ancs) {
+uint32_t PortEchoesSuits::GunAncs(uint32_t ancs, int suit) {
   if (sWeaponShown && PortMods::sWeapons.count(ancs) != 0) {
     return PortPrime3Suits::Weapon(ancs);
+  }
+  // The character's own gun, by CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
+  static constexpr int kSuits[] = {0, 2, 1, 3};
+  const int own = suit >= 0 && suit < 4 ? kSuits[suit] : -1;
+  if (own >= 0 && PortMods::sSuitArms[own]) {
+    const uint32_t gun = PortArms::GunId(ancs, PortMods::sSuitBody[own]);
+    if (PortMods::sArmGuns.count(gun) != 0) {
+      return gun;
+    }
+    if (PortMods::sWeapons.count(ancs) != 0) { // a trooper
+      return PortPrime3Suits::Weapon(ancs);
+    }
   }
   return sEchoesCannonShown && PortMods::sEchoesGuns.count(ancs) != 0 ? Cannon(ancs) : ancs;
 }
 int PortEchoesSuits::GunGame() {
   const bool dread = sDreadCannonShown && !PortMods::sDreadCannons.empty();
-  const bool weapon = sWeaponShown && !PortMods::sWeapons.empty(); // it glows the same for every beam
+  // The weapons' lights have Prime's colours for each beam.
+  const bool weapon = (sWeaponShown && !PortMods::sWeapons.empty()) ||
+                      std::any_of(std::begin(PortMods::sSuitArms), std::end(PortMods::sSuitArms), [](bool on) { return on; });
   return sEchoesCannonShown && !dread && !weapon ? PortMods::sGunGame : 0;
 }
 
@@ -771,6 +804,11 @@ void Initialize() {
   sMuzzleBodies.clear();
   sHandWeapon = false;
   sPirateServed = 0;
+  std::fill(std::begin(sSuitBody), std::end(sSuitBody), 0u);
+  std::fill(std::begin(sSuitArms), std::end(sSuitArms), false);
+  sArmGuns.clear();
+  sPistolBodies.clear();
+  sSeeThrough.clear();
   {
     std::lock_guard<std::mutex> lock(sEffectIdsMutex);
     sEffectIdMapPath.clear();
@@ -1113,6 +1151,10 @@ void Initialize() {
         if (echoes(0x43494E46u, cinf) != nullptr) { // 'CINF'
           sBodySkeletons[body.cmdl] = cinf;
         }
+        sSuitBody[PortPrime3Suits::kBodySuits[b]] = PortEchoesSuits::DarkSamusId(PortEchoesSuits::kDarkBodies[0].cinf, form);
+        if (form == 2) {
+          sSeeThrough.insert(body.cmdl);
+        }
         if (form >= PortEchoesSuits::kFirstPirate) {
           sMuzzleBodies.insert(body.cmdl);
         }
@@ -1184,6 +1226,11 @@ void Initialize() {
         }
         // Over an Echoes pirate's, whose body this one replaced.
         sMuzzleBodies.erase(body.cmdl);
+        sSeeThrough.erase(body.cmdl);
+        sSuitBody[suit] = PortPrime3Suits::CharacterId(character - 1, PortEchoesSuits::kDarkBodies[0].cinf);
+        if (character == 2) {
+          sPistolBodies.insert(body.cmdl);
+        }
         if (character >= 9) {
           sMuzzleBodies.insert(body.cmdl);
         }
@@ -1280,7 +1327,9 @@ void Initialize() {
         sDarkSamusBodies.insert(body.cmdl);
         sBodySkeletons[body.cmdl] = cinf;
         sWeaponBodies.erase(body.cmdl);
+        sSeeThrough.erase(body.cmdl);
         sMuzzleBodies.insert(body.cmdl);
+        sSuitBody[PortPrime3Suits::kBodySuits[b]] = PortPrimePirates::BodyId(PortEchoesSuits::kDarkBodies[0].cinf, form);
         ++served;
       }
     }
@@ -1288,6 +1337,32 @@ void Initialize() {
       sPirateServed = sPirate;
       PortLog::Write("mods: %s serves %s as %zu Samus body model(s)\n", PortPrimePirates::kModName,
                      PortPrimePirates::kForms[sPirate], served);
+    }
+  }
+
+  // The characters' own arms in first person (PortArms): the left one under each suit's, and the guns
+  // GunAncs picks.
+  for (int suit = 0; sArmsOn && suit < PortPrime3Suits::kSuitCount; ++suit) {
+    const uint32_t body = sSuitBody[suit];
+    const uint32_t left = PortArms::LeftId(body), cinf = PortPrime3Suits::SkeletonId(left);
+    const auto cmdl = loose.find({0x434D444Cu, left});                       // 'CMDL'
+    const auto cskr = loose.find({0x43534B52u, PortArms::LeftSkinId(body)}); // 'CSKR'
+    if (body == 0 || cmdl == loose.end() || cskr == loose.end() || loose.count({0x43494E46u, cinf}) == 0) { // 'CINF'
+      continue;
+    }
+    LooseResource model = cmdl->second, skin = cskr->second;
+    model.id = PortArms::kLeftArms[suit].cmdl;
+    skin.id = PortArms::kLeftArms[suit].cskr;
+    loose[{model.type, model.id}] = std::move(model);
+    loose[{skin.type, skin.id}] = std::move(skin);
+    sBodySkeletons[PortArms::kLeftArms[suit].cmdl] = cinf;
+    sSuitArms[suit] = true;
+    if (HasMaterials(loose, PortArms::GunId(PortEchoesSuits::kGuns[0].cmdl, body))) {
+      for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+        if (loose.count({0x414E4353u, PortArms::GunId(ancs, body)}) != 0) { // 'ANCS'
+          sArmGuns.insert(PortArms::GunId(ancs, body));
+        }
+      }
     }
   }
 
