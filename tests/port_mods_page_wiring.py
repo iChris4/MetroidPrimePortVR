@@ -71,10 +71,17 @@ def builtin_bodies():
 
 
 def echoes_body():
-    """The Metroid Prime 2: Echoes body, the last section of DrawBuiltinMods."""
+    """The Metroid Prime 2: Echoes body, up to the Metroid Prime Trilogy section."""
     body = builtin_bodies()[1]
     echoes = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes"))'):]
-    return echoes[echoes.index("\n") + 1:]
+    return echoes[echoes.index("\n") + 1:echoes.index('if (StartSection("Mods", "Metroid Prime Trilogy"))')]
+
+
+def trilogy_body():
+    """The Metroid Prime Trilogy body, the last section of DrawBuiltinMods."""
+    body = builtin_bodies()[1]
+    trilogy = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime Trilogy"))'):]
+    return trilogy[trilogy.index("\n") + 1:]
 
 
 class Wiring(WiringCase):
@@ -188,7 +195,7 @@ class Wiring(WiringCase):
         mods = MODS.read_text()
         # No header inside either section: the import controls and the gallery are drawn straight
         # into the indented body, which ends before the next top-level header.
-        for body_text in (prime, dread, echoes_body()):
+        for body_text in (prime, dread, echoes_body(), trilogy_body()):
             self.assertNotIn("CollapsingHeader", body_text)
             self.assertIn("ImGui::Indent();", body_text)
             self.assertIn("ImGui::Unindent();", body_text)
