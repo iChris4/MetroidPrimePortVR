@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -30,6 +31,7 @@ std::mutex sMutex;
 State sState;
 
 fs::path ModFolder() { return PortUtf8::FromUtf8(PortMods::Folder()) / kModName; }
+fs::path MenuFolder() { return PortUtf8::FromUtf8(PortMods::Folder()) / kMenuModName; }
 
 void SetMessage(const std::string& message) {
   std::lock_guard lock(sMutex);
@@ -130,6 +132,30 @@ public:
     return 0;
   }
 
+  // A file of the image, whole. False when it has none, or it could not be written.
+  bool Copy(const std::string& name, const fs::path& to) const {
+    u32 size = 0;
+    const s32 index = aurora_disc_image_find(m_image, name.c_str(), &size);
+    void* handle = index >= 0 ? aurora_disc_image_file_open(m_image, u32(index)) : nullptr;
+    if (handle == nullptr) {
+      return false;
+    }
+    std::ofstream out(to, std::ios::binary | std::ios::trunc);
+    std::vector<uint8_t> block(1u << 20);
+    uint64_t done = 0;
+    while (out && done < size) {
+      const int64_t got = aurora_dvd_base_read(handle, block.data(), std::min<uint64_t>(block.size(), size - done));
+      if (got <= 0) {
+        break;
+      }
+      out.write(reinterpret_cast<const char*>(block.data()), std::streamsize(got));
+      done += uint64_t(got);
+    }
+    aurora_dvd_base_close(handle);
+    out.flush();
+    return bool(out) && size != 0 && done == size;
+  }
+
   uint32_t Type(uint32_t id) const {
     const auto found = m_types.find(id);
     return found != m_types.end() ? found->second : 0;
@@ -196,6 +222,30 @@ private:
   std::map<std::string, Named> m_names;
 };
 
+// The main menu's movies, beside the HUD's mod so they can be turned off alone.
+bool ImportMenu(const Wii& wii) {
+  SetMessage("Copying the main menu's videos");
+  const fs::path staging = PortUtf8::FromUtf8(PortMods::Folder()) / (std::string(".") + kMenuModName + ".importing");
+  std::error_code ec;
+  fs::remove_all(staging, ec);
+  fs::create_directories(staging / "Video", ec);
+  bool ok = !ec;
+  for (const Movie& movie : kMovies) {
+    ok = ok && wii.Copy(std::string("fe/Video/mp1/") + movie.trilogy, staging / "Video" / movie.name);
+  }
+  if (ok) {
+    fs::remove_all(MenuFolder(), ec);
+    ec.clear();
+    fs::rename(staging, MenuFolder(), ec);
+    ok = !ec;
+  }
+  if (!ok) {
+    PortLog::Write("trilogy hud: the main menu's videos could not be copied\n");
+    fs::remove_all(staging, ec);
+  }
+  return ok;
+}
+
 bool Import(const std::string& path, std::string& message) {
   if (PortMods::Folder().empty()) {
     message = "There is no mods folder to write to.";
@@ -213,6 +263,11 @@ bool Import(const std::string& path, std::string& message) {
       return false;
     }
     wanted.push_back({root.type, id, root.id});
+  }
+  for (const Root& root : kScanRoots) {
+    if (const uint32_t id = wii.Find(root.name, root.type); id != 0) {
+      wanted.push_back({root.type, id, root.id});
+    }
   }
   SetMessage("Reading this disc");
   PortDiscReader disc;
@@ -255,8 +310,9 @@ bool Import(const std::string& path, std::string& message) {
     fs::remove_all(staging, ec);
     return false;
   }
-  message = "Added Trilogy's HUD and radial menus (" + std::to_string(files) + " files). Use Reload mods or restart the "
-            "game. For the radial menus, bind Beam menu and Visor menu (F1 > Controls > Remap).";
+  const bool menu = ImportMenu(wii);
+  message = "Added Trilogy's HUD and radial menus (" + std::to_string(files) + " files)" +
+            (menu ? " and its main menu videos" : "") + ". Restart the game. For the radial menus, bind Beam menu and Visor menu (F1 > Controls > Remap).";
   // The image has French, German, Italian and Spanish text too, on the USA disc as well.
   if (PortPalLanguages::Installed() == 0 && PortPalLanguages::Start(path)) {
     message += " Its languages are being added: F1 > Game > Language.";
@@ -301,6 +357,33 @@ bool Installed() {
   return fs::is_directory(ModFolder(), ec);
 }
 
+bool Complete() {
+  char name[16];
+  std::snprintf(name, sizeof(name), "%08X.CMDL", unsigned(kScanRoots[0].id));
+  std::error_code ec;
+  return Installed() && fs::exists(ModFolder() / name, ec);
+}
+
+bool MenuInstalled() {
+  if (PortMods::Folder().empty()) {
+    return false;
+  }
+  std::error_code ec;
+  return fs::is_directory(MenuFolder(), ec);
+}
+
+bool IsMenuMovie(const char* path) {
+  const std::vector<PortMods::ModInfo>& mods = PortMods::CurrentStatus().mods;
+  if (std::none_of(mods.begin(), mods.end(),
+                   [](const PortMods::ModInfo& mod) { return mod.enabled && mod.name == kMenuModName; })) {
+    return false;
+  }
+  const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
+  return std::any_of(std::begin(kMovies), std::end(kMovies), [&name](const Movie& movie) {
+    return name == movie.name;
+  });
+}
+
 bool Remove() {
   {
     std::lock_guard lock(sMutex);
@@ -311,6 +394,9 @@ bool Remove() {
   }
   std::error_code ec;
   fs::remove_all(ModFolder(), ec);
+  if (!ec) {
+    fs::remove_all(MenuFolder(), ec);
+  }
   return !ec;
 }
 

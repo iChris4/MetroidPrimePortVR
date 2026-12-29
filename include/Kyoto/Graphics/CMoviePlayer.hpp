@@ -79,6 +79,7 @@ public:
   // as on the console; a mod's movie in another size fills the view instead,
   // keeping its shape.
   void PortGetMargins(int vpWidth, int vpHeight, int& xMargin, int& yMargin) const;
+  bool xPortWiiMenu = false; // Trilogy's menu movie, from the trilogy-menu mod
 #endif
   bool CanDrawVideo() const { return xac_indexLoad.null(); }
   bool PumpIndexLoad();

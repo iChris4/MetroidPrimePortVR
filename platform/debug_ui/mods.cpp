@@ -608,6 +608,30 @@ void DrawTrilogyHudImport() {
   }
   ImGui::Unindent();
   ImGui::EndDisabled();
+  if (installed && !PortTrilogyHud::Complete()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+    ImGui::TextWrapped("Imported by an older version: load the disc image again for the scan visor's reticle and the "
+                       "main menu videos.");
+    ImGui::PopStyleColor();
+  }
+  std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
+  const auto menuOff = std::find(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName);
+  int videos = menuOff == disabled.end() ? 1 : 0;
+  const bool menuInstalled = PortTrilogyHud::MenuInstalled();
+  if (!menuInstalled) {
+    videos = 0;
+  }
+  ImGui::BeginDisabled(!menuInstalled);
+  if (ImGui::Combo("Main menu videos", &videos, "GameCube\0Trilogy\0")) {
+    if (videos == 1) {
+      disabled.erase(std::remove(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName), disabled.end());
+    } else if (menuOff == disabled.end()) {
+      disabled.push_back(PortTrilogyHud::kMenuModName);
+    }
+    SetModsDisabled(PortMods::JoinDisabled(disabled));
+  }
+  ImGui::EndDisabled();
+  ItemHelp("The title screen and file select behind the menu, from the next start.");
   bool radial = sInput.radialMenus;
   ImGui::BeginDisabled(!installed);
   if (ImGui::Checkbox("Use the radial menus", &radial)) {

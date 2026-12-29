@@ -130,6 +130,9 @@ private:
   static TUniqueId PortTriResolveScanTarget(TUniqueId id, const CStateManager& mgr);
   void PortTriDrawScan(const CMatrix3f& rot, const CStateManager& mgr) const;
   bool xPortTri = false;
+  // On a GameCube disc: the trilogy-hud mod has them, and the scan visor is Trilogy's.
+  bool xPortTriScan = false;
+  bool PortTriScanOnly() const;
   TCachedToken< CModel > x3e0_scanRing;
   TCachedToken< CModel > x3ec_scanBracket;
   TCachedToken< CModel > x3f8_scanProgress;

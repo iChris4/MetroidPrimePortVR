@@ -37,6 +37,7 @@
 #ifdef TARGET_PC
 #include "port_debug.h"
 #include "port_disc.h"
+#include "port_trilogy_hud.h"
 #include "port_room_env.h"
 
 #include "Kyoto/Graphics/CCubeMaterial.hpp"
@@ -730,7 +731,7 @@ void CPlayerVisor::DrawScanEffect(const CStateManager& mgr,
   void* buffer = CGraphics::GetDolphinSpareBuffer();
 #ifdef TARGET_PC
   // Trilogy copies and draws the window only while it is open, at the open factor's alpha.
-  const bool trilogy = PortDisc::IsTrilogy(PortDisc::Current());
+  const bool trilogy = PortTrilogyHud::ScanVisor();
   const float windowOpen = PortScanWindowOpen();
   const bool windowOn = !trilogy || !(fabsf(windowOpen) < 0.00001f);
   const float windowAlpha = trilogy ? windowOpen * transFactor : transFactor;

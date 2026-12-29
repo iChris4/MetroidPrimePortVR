@@ -120,6 +120,10 @@ static bool PortImported(const char* name) {
 
 bool PortTrilogyHud::Shown() { return sPortTrilogyHud; }
 bool PortTrilogyHud::VisorShown() { return sPortTrilogyVisor; }
+bool PortTrilogyHud::ScanVisor() {
+  return PortDisc::IsTrilogy(PortDisc::Current()) ||
+         (sPortTrilogyReady && PortDebug::TrilogyHudPart(PortTrilogyHud::kPart_Scan));
+}
 
 // Whether that part of the HUD is to be Trilogy's. A Trilogy disc has no other.
 static bool PortWantsTrilogy(int part) {

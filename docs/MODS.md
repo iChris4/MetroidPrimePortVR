@@ -358,6 +358,10 @@ gets an id of its own, so the rest of the game is unchanged.
   GameCube's. Below it, each visor's HUD, the Morph Ball's and the helmet with the beam and visor menus
   are picked one by one (`trilogy_hud_parts`). A visor's changes at once; the helmet and menus with
   the next game loaded, or **Apply**.
+- **Scan Visor** also picks Trilogy's lens and its ring and brackets round what is pointed at, in place
+  of the GameCube's window and lines (the frames themselves are alike on both).
+- **Main menu videos** are Trilogy's title and file select ones, in the mod `trilogy-menu` (its longer
+  demo videos are not copied).
 - The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
   Remote's. An import made before this needs importing again.
 - **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and

@@ -19,6 +19,7 @@
 #ifdef TARGET_PC
 #include "port_debug.h"
 #include "port_disc.h"
+#include "port_trilogy_hud.h"
 #endif
 
 #include "dolphin/gx/GXGeometry.h"
@@ -193,6 +194,9 @@ CMoviePlayer::CMoviePlayer(const char* path, const float preLoadSeconds, const b
 , xf4_27_fieldFlip(false)
 , xf8_cachedBytes(0)
 , xfc_fieldIndex(0) {
+#ifdef TARGET_PC
+  xPortWiiMenu = PortTrilogyHud::IsMenuMovie(path);
+#endif
 
   static bool sThpInitialized = false;
   if (!sThpInitialized) {
@@ -695,7 +699,8 @@ void CMoviePlayer::PortGetMargins(int vpWidth, int vpHeight, int& xMargin, int& 
                          : static_cast< float >(vpWidth) / static_cast< float >(vpHeight);
   // Trilogy's 640x448 movies are anamorphic 16:9 (the Wii front end's and its re-encoded
   // endings); drawn with square pixels they come out squeezed.
-  const bool anamorphic = width == 640 && height == 448 && PortDisc::IsTrilogy(PortDisc::Current());
+  const bool anamorphic =
+      width == 640 && height == 448 && (xPortWiiMenu || PortDisc::IsTrilogy(PortDisc::Current()));
   const float movie =
       anamorphic ? 16.f / 9.f : static_cast< float >(width) / static_cast< float >(height);
   int drawnWidth = vpWidth;
