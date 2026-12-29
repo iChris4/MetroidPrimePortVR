@@ -240,7 +240,7 @@ void TestCutout() {
   };
   Bytes out;
   REQUIRE(Cutout(texture(0xFFFF, 0xFFFF), texture(0xFFFF, 0), out));
-  REQUIRE(Get32(out, 0) == 5 && Get32(out, 4) == 0x00080008 && Get32(out, 8) == 1 && out.size() == 12 + 128);
+  REQUIRE(Get32(out, 0) == 8 && Get32(out, 4) == 0x00080008 && Get32(out, 8) == 1 && out.size() == 12 + 128);
   REQUIRE(Get32(out, 12) == 0x0FFF0FFF && Get32(out, 12 + 32) == 0xFFFFFFFF); // clear, then solid
   Bytes other = texture(0, 0);
   other[3] = 1;

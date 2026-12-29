@@ -12,7 +12,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // Bump when the output changes.
 // 1: the suits, left arms, Morph Balls and arm cannon.
 // 2: the characters.
-inline constexpr int kVersion = 2;
+// 3: cutout textures with the right format (they stopped the game).
+inline constexpr int kVersion = 3;
 
 // Corruption's people to play as, in the order of the setting prime3_character (0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under

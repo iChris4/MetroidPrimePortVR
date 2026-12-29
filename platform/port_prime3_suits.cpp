@@ -923,7 +923,7 @@ bool Cutout(const std::vector<uint8_t>& color, const std::vector<uint8_t>& cutou
     }
   }
   out.clear();
-  Put32(out, 5); // RGB5A3
+  Put32(out, 8); // RGB5A3 (CTexture's kTF_RGB5A3, not GX's 5: a 5 is C8, whose palette is read next)
   Put16(out, width);
   Put16(out, height);
   Put32(out, 0);
