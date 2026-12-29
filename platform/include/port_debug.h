@@ -669,8 +669,6 @@ bool TrilogyHud();
 void SetTrilogyHud(bool enabled);
 // Which parts of it (PortTrilogyHud::Part), all by default. A visor's changes at once.
 bool TrilogyHudPart(int part);
-// Picks a part; the HUD is the GameCube's when none is left Trilogy's.
-void SetTrilogyHudPart(int part, bool trilogy);
 // The beam shift's bindings (read by PortInputDevices, which pairs each with the D-pad
 // into the beam chords): slots 0 and 1 are keys
 // or mouse buttons (scancode or PAD_KEY_MOUSE_*), slot 2 a controller button

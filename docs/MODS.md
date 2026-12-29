@@ -384,13 +384,9 @@ has their code; the import copies their frames, the HUD's text and the models, t
 they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
 gets an id of its own, so the rest of the game is unchanged.
 
-- **HUD style** picks the GameCube or the Trilogy HUD (`trilogy_hud`).
-  The pause screen and the crosshair stay the
-  GameCube's. Below it, each visor's HUD, the Morph Ball's and the helmet with the beam and visor menus
-  are picked one by one (`trilogy_hud_parts`). A visor's changes at once; the helmet and menus with
-  the next game loaded, or **Apply**.
-- **Scan Visor** also picks Trilogy's lens and its ring and brackets round what is pointed at, in place
-  of the GameCube's window and lines (the frames themselves are alike on both).
+- **HUD style** picks the GameCube or the Trilogy HUD, all of it (`trilogy_hud`), with Trilogy's scan
+  lens and reticle. The pause screen and the crosshair stay the GameCube's. The visors change at once;
+  the helmet and menus with the next game loaded, or **Apply**.
 - **Main menu videos** are Trilogy's title and file select ones, in the mod `trilogy-menu` (its longer
   demo videos are not copied).
 - The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
