@@ -20,5 +20,7 @@ inline constexpr struct {
 
 // Whether the gun of a beam's ANCS is a character's whole forearm: the suit's arm is not drawn.
 bool GunHasArm(uint32_t ancs);
+// The CMDL of that gun when it is one of these, or 0.
+uint32_t GunModel(uint32_t ancs);
 
 } // namespace PortArms

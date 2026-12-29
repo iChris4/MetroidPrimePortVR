@@ -144,8 +144,19 @@ CVelocityInfo::~CVelocityInfo() {}
 CGunWeapon::~CGunWeapon() {
 #ifdef TARGET_PC
   PortUnlockStackTokens();
+  PortRestGun();
 #endif
 }
+
+#ifdef TARGET_PC
+// The gun's model is shared: it is not left with the points mPortGunMoves has.
+void CGunWeapon::PortRestGun() {
+  if (mPortGunMoves.Loaded() && x10_solidModelData) {
+    x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal).PortSetShape(nullptr, nullptr);
+  }
+  mPortGunMoves = PortGunMoves();
+}
+#endif
 
 const SWeaponInfo& CGunWeapon::GetWeaponInfo() const {
   return gpTweakPlayerGun->GetBeamInfo(x200_beamId);
@@ -171,6 +182,7 @@ void CGunWeapon::LoadGunModels(CStateManager& mgr) {
   const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
   mPortGunHasArm = PortArms::GunHasArm(ancsId);
   mPortGunAncs = ancsId;
+  mPortGunMoves.Load(PortArms::GunModel(ancsId));
   x10_solidModelData = CAnimRes(ancsId, 0, x4_scale, defaultAnim, false);
   x60_holoModelData = CAnimRes(ancsId, 1, x4_scale, defaultAnim, false);
 #else
@@ -269,6 +281,9 @@ void CGunWeapon::PlayAnim(NWeaponTypes::EGunAnimType type, bool loop) {
   }
   CAnimData& animData = *x10_solidModelData->AnimationData();
   animData.EnableLooping(loop);
+#ifdef TARGET_PC
+  mPortGunMoves.Play(type, loop);
+#endif
 
   const CAnimPlaybackParms parms(skAnimTypeList[type], -1, 1.f, true);
   animData.SetAnimation(parms, false);
@@ -288,6 +303,12 @@ void CGunWeapon::Reset(CStateManager& mgr) {
 void CGunWeapon::Update(float dt, CStateManager& mgr) {
   if (x218_26_loaded) {
     x10_solidModelData->AdvanceAnimation(dt, mgr, kInvalidAreaId, true);
+#ifdef TARGET_PC
+    if (mPortGunMoves.Loaded()) {
+      mPortGunMoves.Update(dt);
+      mPortGunMoves.Apply(x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal));
+    }
+#endif
     x100_gunController->Update(dt, mgr);
     if (x218_28_suitArmLocked) {
       LoadSuitArm(mgr);
@@ -984,6 +1005,9 @@ void CGunWeapon::Fire(const bool underwater, const float dt,
   animData.EnableLooping(false);
   CAnimPlaybackParms parms(skShootAnim[chargeState], -1, 1.f, true);
   animData.SetAnimation(parms, false);
+#ifdef TARGET_PC
+  mPortGunMoves.Play(chargeState == CPlayerState::kCS_Normal ? NWeaponTypes::kGAT_Shoot : NWeaponTypes::kGAT_ChargeShoot, false);
+#endif
 }
 
 void CGunWeapon::ReturnToDefault(CStateManager& mgr) {
@@ -1069,6 +1093,9 @@ void CGunWeapon::Unload(CStateManager& mgr) {
   UnlockTokens();
   x210_loadFlags = 0;
   x204_frozenEffect = kFFT_None;
+#ifdef TARGET_PC
+  PortRestGun();
+#endif
   x10_solidModelData = rstl::optional_object_null();
   x60_holoModelData = rstl::optional_object_null();
   xb0_suitArmModelData = rstl::optional_object_null();

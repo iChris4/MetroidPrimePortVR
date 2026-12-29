@@ -535,6 +535,16 @@ bool PortDreadSamus::ReplacesFirstPersonCannon(int suit) {
   return gun == PortCharacters::kSamusDread || (gun == PortCharacters::kSamus && sDreadCannonShown && PortMods::sDreadOn);
 }
 bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
+uint32_t PortArms::GunModel(uint32_t ancs) {
+  for (const uint32_t body : PortMods::sSuitGun) {
+    for (const uint32_t beam : PortEchoesSuits::kBeamAncs) {
+      if (body != 0 && GunId(beam, body) == ancs) {
+        return GunId(PortEchoesSuits::kGuns[0].cmdl, body);
+      }
+    }
+  }
+  return 0;
+}
 bool PortEchoesSuits::SeeThrough(uint32_t bodyCmdl) { return PortMods::sSeeThrough.count(bodyCmdl) != 0; }
 void PortHunters::SetSmooth(bool on) { PortMods::sHuntersSmooth = on; }
 bool PortHunters::Smooth() { return PortMods::sHuntersSmooth; }

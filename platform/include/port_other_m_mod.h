@@ -12,8 +12,8 @@ inline constexpr const char* kModName = "other-m";
 inline constexpr const char* kStampName = ".other-m-version";
 // Bump when the output changes.
 // 2: left hands where Prime's is. 3: smaller sizes of every texture, the armour's shine and relief, the
-// pistol by itself.
-inline constexpr int kVersion = 3;
+// pistol by itself. 4: no shadow shape under Samus' armour, the soldiers' visors reflect, Melissa armed.
+inline constexpr int kVersion = 4;
 // Zero Suit Samus' pistol as PortCharacterArms::Io::pistol takes it, for Corruption's too.
 constexpr uint32_t PistolId() { return PortModelVariant::Id(0x4F54484D, 0xFFFF); }
 

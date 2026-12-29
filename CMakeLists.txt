@@ -530,6 +530,8 @@ set(MP_PORT_SOURCES
     platform/port_echoes_suits_import.cpp
     platform/port_prime_pirates_import.cpp
     platform/port_alt_form.cpp
+    platform/port_gun_moves.cpp
+    platform/port_gun_moves_draw.cpp
     platform/port_hunters.cpp
     platform/port_hunters_import.cpp
     platform/port_other_m.cpp
@@ -1994,6 +1996,10 @@ if(MP_BUILD_TESTS)
             platform/port_dread_reskin.cpp platform/port_dread_bcmdl.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
+    # The moving parts of a gun from another game: clips, the way between them, a damaged file.
+    mp_port_test(port_gun_moves_tests
+        SOURCES tests/port_gun_moves.cpp platform/port_gun_moves.cpp
+        INCLUDES platform/include)
     # Every port_settings.ini key reads back as written (platform/debug_ui/settings.cpp,
     # kSettingKeys); the game binary checks itself and exits before starting.
     add_test(NAME port_settings_roundtrip COMMAND metroid_prime_port --settings-selftest)

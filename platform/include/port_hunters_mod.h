@@ -13,7 +13,8 @@ inline constexpr const char* kModName = "hunters";
 inline constexpr const char* kStampName = ".hunters-version";
 // Bump when the output changes.
 // 2: left hands where Prime's is. 3: the guns as they are held, the alternate forms move, no flat glows.
-inline constexpr int kVersion = 3;
+// 4: Trace and Weavel walk forwards, the guns move (PortGunMoves).
+inline constexpr int kVersion = 4;
 
 // By number, from 1 (PortCharacters).
 inline constexpr const char* kNames[] = {"Kanden", "Noxus", "Samus (Hunters)", "Spire", "Sylux", "Trace", "Weavel"};

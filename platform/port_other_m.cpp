@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <set>
 #include <tuple>
@@ -93,6 +94,7 @@ struct Part {
   std::string texture; // the first of its material, empty for none
   std::string shine, relief; // and the others: laid by the normals over it, and its slopes
   bool bothSides = false;
+  bool shadow = false; // a plain body, its texture on every layer, which only casts the shadow
 };
 struct Source {
   std::vector<Bone> bones;
@@ -322,6 +324,7 @@ bool ReadModel(const Bytes& data, const std::string& name, Source& out, std::str
           };
           part.shine = other(1);
           part.relief = other(2);
+          part.shadow = r.U32(m + 0x2C) > 1 && part.shine.empty();
         }
         part.bothSides = r.U32(m + 0x18) == 0;
         out.parts.push_back(std::move(part));
@@ -378,13 +381,13 @@ bool ReadTexture(const Bytes& data, const std::string& name, Bytes& out, bool& c
   return false;
 }
 
-// Each texel of the first level of a CMPR or RGB5A3 TXTR.
+// Each texel of the first level of a CMPR, RGB565 or RGB5A3 TXTR.
 bool ReadTexels(const Bytes& txtr, PortRemastered::Image& out) {
   const Reader r{txtr};
   const uint32_t format = r.U32(0);
   out.width = int(r.U16(4));
   out.height = int(r.U16(6));
-  if ((format != 10 && format != 8) || out.width < 4 || out.height < 4) {
+  if ((format != 10 && format != 8 && format != 7) || out.width < 4 || out.height < 4) {
     return false;
   }
   out.rgba.assign(size_t(out.width) * size_t(out.height) * 4, 255);
@@ -395,12 +398,13 @@ bool ReadTexels(const Bytes& txtr, PortRemastered::Image& out) {
   };
   const auto wide = [](uint32_t v, uint32_t top) { return uint8_t((v & top) * 255 / top); };
   size_t at = 12;
-  if (format == 8) {
+  if (format != 10) {
     for (int y = 0; y < out.height; y += 4) {
       for (int x = 0; x < out.width; x += 4) {
         for (int i = 0; i < 16; ++i, at += 2) {
           const uint32_t v = r.U16(at);
-          put(x + i % 4, y + i / 4, (v & 0x8000) != 0 ? std::array<uint8_t, 4>{wide(v >> 10, 31), wide(v >> 5, 31), wide(v, 31), 255}
+          put(x + i % 4, y + i / 4, format == 7 ? std::array<uint8_t, 4>{wide(v >> 11, 31), wide(v >> 5, 63), wide(v, 31), 255}
+                                    : (v & 0x8000) != 0 ? std::array<uint8_t, 4>{wide(v >> 10, 31), wide(v >> 5, 31), wide(v, 31), 255}
                                                       : std::array<uint8_t, 4>{wide(v >> 8, 15), wide(v >> 4, 15), wide(v, 15), wide(v >> 12, 7)});
         }
       }
@@ -560,11 +564,11 @@ constexpr Character kCharacters[] = {
     {"13", "base_soldier_adam", true, ",SDW,gf_freeze_gun,gf_machine_gun_hold,"},
     {"11", "base_soldier_m", true, ",SDW,gf_freeze_gun,gf_machine_gun,"},
     {"12", "base_soldier_l", true, ",SDW,gf_freeze_gun,"},
-    {"17", "mb", false, ",SDW,"},
+    {"17", "mb", true, ",SDW,"}, // with Zero Suit Samus' right hand and pistol
     {"70", "zebes_cyborg", false, ",SDW,"},
 };
 static_assert(std::size(kCharacters) == size_t(kCount));
-// Samus' arm cannon is a model of its own, at her right hand; without the missile launcher's jaws.
+// Samus' arm cannon is a model of its own, from her right elbow on; without the missile launcher's jaws.
 constexpr const char *kCannonFile = "673", *kCannon = "samus_rifle";
 constexpr const char* kCannonHide = ",m_01,m_02,m_03,m_04,sm_01,sm_02,sm_03,sm_04,polymsh398,polymsh399,";
 
@@ -574,10 +578,14 @@ class Builder {
 public:
   Builder(const Io& io, int number) : m_io(io), m_number(number) { model.sets.resize(1); }
   Model model;
+  std::function<void(const std::string& texture, uint8_t* rgb)> tint; // changes the textures read
 
   // `source`'s parts, Z up and +Y forward. `held`: all of it on that bone's group, moved by `shift`.
+  // `only`: just the parts of those bones. `leave`: the triangles not to take, by their part's bone and where
+  // they are.
   bool Add(const Bytes& data, const Source& source, const std::string& hide, int held, const float (&shift)[3],
-           std::string* error) {
+           std::string* error, const std::string& only = "",
+           const std::function<bool(const std::string& bone, const float* place)>& leave = {}) {
     std::map<uint32_t, int> byMatrix;
     for (size_t i = 0; i < source.bones.size(); ++i) {
       byMatrix.emplace(source.bones[i].matrix, int(i));
@@ -586,7 +594,8 @@ public:
     std::map<std::tuple<int, uint32_t, int>, uint32_t> positions, normals;
     std::map<std::pair<int, uint32_t>, uint32_t> uvs;
     for (const Part& part : source.parts) {
-      if (part.texture.empty() || part.uvs < 0 || part.triangles.empty() || Hidden(hide, part.bone)) {
+      if (part.texture.empty() || part.uvs < 0 || part.triangles.empty() || part.shadow || Hidden(hide, part.bone) ||
+          (!only.empty() && !Hidden(only, part.bone))) {
         continue;
       }
       const auto from = source.positions.find(part.positions), ways = source.normals.find(part.normals), maps = source.uvs.find(part.uvs);
@@ -670,6 +679,9 @@ public:
             return Fail(error, "a vertex is not understood");
           }
         }
+        if (leave && leave(part.bone, &model.positions[size_t(v[0].position) * 3])) {
+          continue;
+        }
         // As Prime's own: counterclockwise from where the normals point.
         const auto at = [&](int c, size_t k) { return model.positions[size_t(v[c].position) * 3 + k]; };
         float along = 0.f;
@@ -743,6 +755,15 @@ private:
     if (!part.relief.empty() && !ReadTexture(data, part.relief, relief, ignored)) {
       relief.clear();
     }
+    if (tint) {
+      PortRemastered::Image image;
+      if (ReadTexels(picture, image)) {
+        for (size_t i = 0; i + 3 < image.rgba.size(); i += 4) {
+          tint(texture, &image.rgba[i]);
+        }
+        picture = WriteRgb5A3(std::move(image));
+      }
+    }
     FinishTexture(picture, relief);
     const uint32_t id = PortModelVariant::Id(0x4F54484D, m_number << 8 | int(m_materials.size())); // "OTHM"
     if (m_io.retailId(id) || !m_io.write(Hex8(id) + ".TXTR", picture)) {
@@ -772,6 +793,21 @@ private:
         }
       }
     }
+    // A visor is nothing but what it reflects: that picture by the normals, on black.
+    if (texture.find("baiza_kankyo") != std::string::npos) {
+      const uint32_t dark = PortModelVariant::Id(0x4F54484D, m_number << 8 | 0x40 | int(m_materials.size()));
+      const uint32_t whole = PortModelVariant::Id(0x4F54484D, m_number << 8 | 0x80 | int(m_materials.size()));
+      m_pictures[dark] = Grey(28);
+      m_pictures[whole] = Grey(235);
+      if (m_io.retailId(dark) || m_io.retailId(whole) || !m_io.write(Hex8(dark) + ".TXTR", m_pictures[dark]) ||
+          !m_io.write(Hex8(whole) + ".TXTR", m_pictures[whole])) {
+        return Fail(error, "could not write the visor");
+      }
+      material = {};
+      material.color = dark;
+      material.mask = whole;
+      material.reflection = id;
+    }
     out = m_materials[key] = uint32_t(model.sets[0].size());
     model.sets[0].push_back(material);
     return true;
@@ -784,7 +820,7 @@ private:
 
 bool Convert(const Io& io, int number, std::string* error) {
   const Character& character = kCharacters[number - 1];
-  Bytes data, cannonData;
+  Bytes data, cannonData, handData;
   Source source, cannon;
   if (!io.file(character.file, data)) {
     return Fail(error, std::string("there is no file ") + character.file);
@@ -794,7 +830,10 @@ bool Convert(const Io& io, int number, std::string* error) {
   }
   Builder body(io, number);
   constexpr float kNone[3] = {};
-  if (!body.Add(data, source, character.hide, -1, kNone, error)) {
+  // Melissa's right hand gives way to one that holds a pistol.
+  const bool lent = number == 7;
+  const auto rightHand = [](const std::string& bone, const float* place) { return bone == "mb_hand" && place[0] > 0.f; };
+  if (!body.Add(data, source, character.hide, -1, kNone, error, "", lent ? rightHand : std::function<bool(const std::string&, const float*)>())) {
     return false;
   }
   int wrist = -1, elbow = -1;
@@ -813,8 +852,60 @@ bool Convert(const Io& io, int number, std::string* error) {
       return Fail(error, "there is no arm cannon");
     }
     const int group = int(model.groups.size());
+    // Made around the elbow, it is the forearm too.
+    model.groups.push_back({{uint32_t(elbow), 1.f}});
+    if (!body.Add(cannonData, cannon, kCannonHide, group, source.bones[size_t(elbow)].at, error)) {
+      return false;
+    }
+  }
+
+  if (lent) {
+    Source zero;
+    if (!io.file(kCharacters[2].file, handData) || !ReadModel(handData, kCharacters[2].model, zero, error)) {
+      return Fail(error, "there is no hand for the pistol");
+    }
+    const auto from = std::find_if(zero.bones.begin(), zero.bones.end(), [](const Bone& bone) {
+      const char* const name = PrimeName(bone.name);
+      return name != nullptr && std::strcmp(name, "R_wrist") == 0;
+    });
+    if (from == zero.bones.end() || wrist < 0) {
+      return Fail(error, "no right hand");
+    }
+    // Its glove in the colour of her skin, by how light each spot of it is.
+    float skin[3] = {}, count = 0.f;
+    Bytes picture;
+    bool clear = false;
+    PortRemastered::Image image;
+    if (!ReadTexture(data, "mb_hand", picture, clear) || !ReadTexels(picture, image)) {
+      return Fail(error, "no skin");
+    }
+    const auto light = [](const uint8_t* c) { return 0.3f * float(c[0]) + 0.59f * float(c[1]) + 0.11f * float(c[2]); };
+    for (size_t i = 0; i + 3 < image.rgba.size(); i += 4) {
+      if (light(&image.rgba[i]) > 90.f && image.rgba[i] > image.rgba[i + 2] + 12) {
+        for (size_t k = 0; k < 3; ++k) {
+          skin[k] += float(image.rgba[i + k]);
+        }
+        count += 1.f;
+      }
+    }
+    if (count > 0.f) {
+      body.tint = [&](const std::string& texture, uint8_t* rgb) {
+        if (texture != "zero_body_all") {
+          return;
+        }
+        const float shade = std::clamp(0.62f + 0.38f * light(rgb) / 118.f, 0.f, 1.12f);
+        for (size_t k = 0; k < 3; ++k) {
+          rgb[k] = uint8_t(std::clamp(skin[k] / count * shade, 0.f, 255.f));
+        }
+      };
+    }
+    const int group = int(model.groups.size());
     model.groups.push_back({{hand, 1.f}});
-    if (!body.Add(cannonData, cannon, kCannonHide, group, source.bones[hand].at, error)) {
+    const float* const at = source.bones[hand].at;
+    const float shift[3] = {at[0] - from->at[0], at[1] - from->at[1], at[2] - from->at[2]};
+    const bool added = body.Add(handData, zero, "", group, shift, error, ",zero_hand_gun,zero_gun,");
+    body.tint = {};
+    if (!added) {
       return false;
     }
   }
@@ -957,7 +1048,7 @@ bool Convert(const Io& io, int number, std::string* error) {
     for (int pass = 0; pass < 2; ++pass) {
       for (size_t i = 0; i < groupOf.size(); ++i) {
         const float* const p = &model.positions[i * 3];
-        if (share(groupOf[i], hand) < 0.99f) {
+        if (share(groupOf[i], character.ball != nullptr ? uint32_t(elbow) : hand) < 0.99f) {
           continue;
         }
         if (pass == 0) {

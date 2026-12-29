@@ -1,6 +1,7 @@
 // Metroid Prime Hunters' models as Prime's. See port_hunters.h.
 
 #include "port_hunters.h"
+#include "port_gun_moves.h"
 
 #include "port_bytes.h"
 #include "port_character_arms.h"
@@ -797,8 +798,91 @@ struct Hunter {
 };
 // Kanden's crawls in the game's code.
 constexpr Hunter kHunters[] = {{"Kanden"},      {"Nox", false, 0},      {"Samus"},         {"Spire"},
-                               {"Sylux", true, 0}, {"Trace", false, 0, 2}, {"Weavel", true, 0, 2}};
-constexpr int kGunIdle = 2; // of every gun's animations
+                               {"Sylux", true, 0}, {"Trace", false, 0, 3}, {"Weavel", true, 0, 3}}; // 2, 4 and 5 are to the sides and back
+constexpr int kGunIdle = 2; // of every gun's animations: its charging, which starts at rest
+// Those for Prime's (NWeaponTypes::EGunAnimType, from Shoot on): a shot, charging, charged, a charged shot,
+// closing after the missiles, opening for them, a missile.
+constexpr uint32_t kGunMoves[PortGunMoves::kClips] = {47, 2, 0, 1, 42, 43, 44};
+
+// The gun's nodes in each of those, for its model as it is written: PortGunMoves::Load has the layout.
+// `out(v)` = (lay(v) - tip) * scale + to is how a point of the game's became one of the model's.
+bool WriteGunMoves(const Io& io, const Bytes& moves, const Model& gun, const Source& rest,
+                   const std::function<bool(const Poses&, Source&)>& posed, const float (&tip)[3], float scale,
+                   const float (&to)[3], uint32_t cmdlId, std::string* error) {
+  Bytes out;
+  const auto put32 = [&out](uint32_t v) {
+    for (int k = 0; k < 4; ++k) {
+      out.push_back(uint8_t(v >> (8 * k)));
+    }
+  };
+  // In the order PortPrime3Suits::Write gives them: one point and normal for each pair, by group.
+  std::set<std::tuple<int, uint32_t, uint32_t>> pairs;
+  for (const auto& surface : gun.surfaces) {
+    for (const auto& primitive : surface.primitives) {
+      for (const Vertex& vertex : primitive.second) {
+        pairs.emplace(vertex.group, vertex.position, vertex.normal);
+      }
+    }
+  }
+  std::vector<uint8_t> ofPoint;
+  for (const auto& pair : pairs) {
+    ofPoint.push_back(uint8_t(std::max(std::get<0>(pair), 0)));
+  }
+  const std::vector<uint8_t> ofNormal = ofPoint;
+  for (const uint32_t v : {PortGunMoves::kMagic, uint32_t(ofPoint.size()), uint32_t(ofNormal.size()), uint32_t(rest.nodes.size())}) {
+    put32(v);
+  }
+  out.insert(out.end(), ofPoint.begin(), ofPoint.end());
+  out.insert(out.end(), ofNormal.begin(), ofNormal.end());
+  for (const uint32_t which : kGunMoves) {
+    std::vector<Poses> frames;
+    if (!ParseAnimation(moves, which, rest.nodes.size(), frames, error)) {
+      return false;
+    }
+    put32(uint32_t(frames.size()));
+    for (const Poses& frame : frames) {
+      Source now;
+      if (!posed(frame, now) || now.nodes.size() != rest.nodes.size()) {
+        return Fail(error, "gun not understood");
+      }
+      for (size_t i = 0; i < now.nodes.size(); ++i) {
+        // From where the node rests to where it is, `turn` and `way`; then as the model lies: x' = -x, y' = z, z' = y.
+        const Matrix &a = rest.nodes[i].world, &b = now.nodes[i].world;
+        float turn[9], way[3], laid[9], moved[3];
+        for (size_t r = 0; r < 3; ++r) {
+          for (size_t c = 0; c < 3; ++c) {
+            turn[r * 3 + c] = b.turn[r * 3] * a.turn[c * 3] + b.turn[r * 3 + 1] * a.turn[c * 3 + 1] + b.turn[r * 3 + 2] * a.turn[c * 3 + 2];
+          }
+          way[r] = b.at[r];
+          for (size_t c = 0; c < 3; ++c) {
+            way[r] -= turn[r * 3 + c] * a.at[c];
+          }
+        }
+        static constexpr size_t kFrom[3] = {0, 2, 1};
+        static constexpr float kSign[3] = {-1.f, 1.f, 1.f};
+        for (size_t r = 0; r < 3; ++r) {
+          moved[r] = kSign[r] * way[kFrom[r]] - tip[r];
+          for (size_t c = 0; c < 3; ++c) {
+            laid[r * 3 + c] = kSign[r] * kSign[c] * turn[kFrom[r] * 3 + kFrom[c]];
+            moved[r] += laid[r * 3 + c] * tip[c];
+          }
+          moved[r] = moved[r] * scale + to[r];
+          for (size_t c = 0; c < 3; ++c) {
+            moved[r] -= laid[r * 3 + c] * to[c];
+          }
+        }
+        for (size_t r = 0; r < 3; ++r) {
+          for (const float v : {laid[r * 3], laid[r * 3 + 1], laid[r * 3 + 2], moved[r]}) {
+            uint32_t bits;
+            std::memcpy(&bits, &v, 4);
+            put32(bits);
+          }
+        }
+      }
+    }
+  }
+  return io.write(PortGunMoves::FileName(cmdlId), out) || Fail(error, "could not write the gun's animations");
+}
 static_assert(std::size(kHunters) == size_t(kCount));
 
 bool ConvertHunter(const Io& io, int hunter, std::string* error) {
@@ -927,6 +1011,7 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
     for (size_t i = 0; i < gun.positions.size(); ++i) {
       gun.positions[i] = (gun.positions[i] - tip[i % 3]) * scale + (i % 3 == 1 ? kMuzzle : 0.f);
     }
+    const Model grouped = gun;
     gun.groups.clear();
     PortEchoesSuits::PrimeCmdl cmdl;
     Bytes retailSkin, cskr, none;
@@ -946,6 +1031,11 @@ bool ConvertHunter(const Io& io, int hunter, std::string* error) {
     }
     if (!io.write(Hex8(cmdlId) + ".CMDL", PortEchoesSuits::WriteCmdl(cmdl)) || !io.write(Hex8(cskrId) + ".CSKR", cskr)) {
       return Fail(error, "could not write the gun");
+    }
+    const float to[3] = {0.f, kMuzzle, 0.f};
+    const auto posed = [&](const Poses& poses, Source& out) { return open(local, name + "Gun_Model.bin", out, &poses); };
+    if (!WriteGunMoves(io, moves, grouped, source, posed, tip, scale, to, cmdlId, error)) {
+      return false;
     }
     for (const uint32_t id : PortEchoesSuits::kBeamAncs) {
       Bytes ancs;

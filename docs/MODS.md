@@ -380,7 +380,8 @@ already taken apart, as the mod `hunters`. No keys are needed. Each body stands 
 first-person gun is the game's own model of it, its lights in the beam's colour; and the alternate form takes the
 place of the suit's Morph Ball: Samus' and Spire's roll, the others stand on the ground facing the way they go, with
 the game's own animations: Trace's and Weavel's walk, Sylux' turns and Noxus' spins, opening its blades with its
-speed. Kanden's, which the game moves by its code, waves along its body. They are the game's shapes: only how the
+speed. Kanden's, which the game moves by its code, waves along its body. Their guns move as well: they open for the
+missiles, kick with each shot and work as they charge. They are the game's shapes: only how the
 textures look can change.
 
 "Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) shows them without the DS' pixels, from
@@ -390,7 +391,8 @@ the next mod reload. Both versions are in the mod.
 
 Under F1 > Mods > Built-in mods > Metroid: Other M: eight of its characters to play as (Select a character, 501 to
 508), from your own disc image (`R3O`), as the mod `other-m`. The two suits have Samus' arm cannon and bring their
-Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too when it is imported after this; Adam and the soldiers carry their rifles, the hand turned so that
+Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too when it is imported after this; Melissa has a
+  pistol too, in Zero Suit Samus' hand with her own skin; Adam and the soldiers carry their rifles, the hand turned so that
 these stand upright. Melissa Bergman and the Cyborg Zebesian have their bare right arm. The Gravity Suit is left out:
 in Other M it is the Varia Suit in a purple glow the game adds.
 

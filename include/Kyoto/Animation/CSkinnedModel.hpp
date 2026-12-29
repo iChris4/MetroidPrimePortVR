@@ -44,6 +44,14 @@ public:
   void Draw(const float* positions, const float* normals, const CModelFlags& flags) const;
   void Draw(TDrawFunc func, void* data);
   void PostDrawFunc() const;
+#ifdef TARGET_PC
+  // Port: a model on a single bone drawn with these in place of its own points and normals (native floats,
+  // the caller's), or null for its own. PortGunMoves.
+  void PortSetShape(const float* positions, const float* normals) {
+    mPortPositions = positions;
+    mPortNormals = normals;
+  }
+#endif
 
   float* AllocateNewWorkspace(float** vertOut);
 
@@ -82,6 +90,10 @@ private:
   mutable rstl::auto_ptr< float[] > x30_normalWorkspace;
   bool x38_owned;
   bool x39_disableWorkspaces;
+#ifdef TARGET_PC
+  const float* mPortPositions = nullptr;
+  const float* mPortNormals = nullptr;
+#endif
 };
 
 class CSkinnedModelWithAvgNormals {

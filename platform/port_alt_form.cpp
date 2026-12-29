@@ -52,7 +52,7 @@ const CModelData* PortAltForm::Get(float speed) {
   }
   const int set = speed > 0.8f && !m_sets[1].empty() ? 1 : 0;
   // What walks steps as far as it goes; Kanden's body waves by its speed too.
-  const float rate = set == 1 ? std::clamp(speed / 9.f, 0.35f, 1.5f) : m_hunter == 1 ? std::clamp(speed / 9.f, 0.2f, 1.5f) : 1.f;
+  const float rate = set == 1 ? std::clamp(speed / 5.f, 0.35f, 2.2f) : m_hunter == 1 ? std::clamp(speed / 9.f, 0.2f, 1.5f) : 1.f;
   const float count = float(m_sets[set].size());
   m_at[set] = std::fmod(m_at[set] + passed * PortHunters::kFrameRate * rate, count);
   return m_sets[set][std::min(size_t(m_at[set]), m_sets[set].size() - 1)].get();
