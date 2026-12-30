@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trilogy_hud.h"
+#endif
 #include "MetroidPrime/Player/CPlayer.hpp"
 
 #include "MetroidPrime/CStateManager.hpp"
@@ -613,7 +616,7 @@ void CPlayer::UpdateOrbitZone(CStateManager& mgr) {
 #ifdef TARGET_PC
 // @ fn_8019BDFC
 float CPlayer::PortTriOrbitFade() const {
-  if (!PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (!PortTrilogyHud::Aim()) {
     return 0.f;
   }
   return PortTriOrbit::FadeRatio(m_triOrbitFadeTimer, x304_orbitState != kOS_NoOrbit,
@@ -623,7 +626,7 @@ float CPlayer::PortTriOrbitFade() const {
 
 void CPlayer::UpdateOrbitModeTimer(float dt) {
 #ifdef TARGET_PC
-  m_triOrbitFadeTimer = PortDisc::IsTrilogy(PortDisc::Current())
+  m_triOrbitFadeTimer = PortTrilogyHud::Aim()
                             ? PortTriOrbit::FadeTimerStep(m_triOrbitFadeTimer,
                                                           x304_orbitState != kOS_NoOrbit, dt,
                                                           gpTweakPlayer->GetOrbitModeTimer())
@@ -759,7 +762,7 @@ bool CPlayer::WithinOrbitScreenEllipse(const CVector3f& screenCoords, EPlayerZon
     return false;
   }
 #ifdef TARGET_PC
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::Aim()) {
     const PortTriZone z = PortTriOrbitZone(zone);
     const float x = CMath::AbsF(screenCoords.GetX() - z.cx);
     const float y = CMath::AbsF(screenCoords.GetY() - z.cy);
@@ -792,7 +795,7 @@ bool CPlayer::WithinOrbitScreenBox(const CVector3f& screenCoords, EPlayerZoneInf
     const float sx = OrbitZoneScaleX();
     const float sy = OrbitZoneScaleY();
 #ifdef TARGET_PC
-    if (PortDisc::IsTrilogy(PortDisc::Current())) {
+    if (PortTrilogyHud::Aim()) {
       const PortTriZone z = PortTriOrbitZone(zone);
       if (z.pointer && zone == kZI_Scan) {
         // Only what is on screen can be picked through the pointer.

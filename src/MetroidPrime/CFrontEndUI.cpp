@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trilogy_hud.h"
+#endif
 #include "MetroidPrime/CFrontEndUI.hpp"
 
 #include "GameVersions.h"
@@ -2135,6 +2138,12 @@ CFrontEndUI::CFrontEndUI()
     }
     ++xc0_attractCount;
   }
+#ifdef TARGET_PC
+  // Port: Trilogy has two, and the disc's others are the GameCube's.
+  if (xc0_attractCount > 2 && PortTrilogyHud::IsMenuMovie("Video/attract1.thp")) {
+    xc0_attractCount = 2;
+  }
+#endif
 }
 
 CFrontEndUI::~CFrontEndUI() {

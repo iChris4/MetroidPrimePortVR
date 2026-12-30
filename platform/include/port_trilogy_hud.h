@@ -44,21 +44,43 @@ inline constexpr Root kScanRoots[] = {
     {"CMDL_ScanReticleBracket", FourCC("CMDL"), FourCC("PRR1")},
     {"CMDL_ScanReticleProgress", FourCC("CMDL"), FourCC("PRR2")},
 };
-// Trilogy's main menu movies, each under the GameCube one's name in a mod of their own.
+// The aiming cursor and the lock-on's rings, in CCompoundTargetReticle's order (port_trilogy_hud's Aim).
+inline constexpr Root kAimRoots[] = {
+    {"CMDL_CombatAimingCenter", FourCC("CMDL"), FourCC("PRA0")}, {"CMDL_CombatAimingArm", FourCC("CMDL"), FourCC("PRA1")},
+    {"CMDL_OrbitLockArm", FourCC("CMDL"), FourCC("PRA2")},       {"CMDL_OrbitLockTech", FourCC("CMDL"), FourCC("PRA3")},
+    {"CMDL_OrbitLockBrackets", FourCC("CMDL"), FourCC("PRA4")},  {"CMDL_OrbitLockBase", FourCC("CMDL"), FourCC("PRA5")},
+    {"CMDL_OffScreen", FourCC("CMDL"), FourCC("PRA6")},
+};
+// The pause screen's console, which is a Wii (RS5.pak has it under the GameCube's id), and its panels.
+inline constexpr Root kConsole = {"CMDL_GameCube", FourCC("CMDL"), FourCC("PRW0")};
+inline constexpr Root kPause = {"FRME_PauseScreen", FourCC("FRME"), FourCC("PRP0")};
+// Trilogy's movies, each under the GameCube one's name in a mod of their own.
 inline constexpr const char* kMenuModName = "trilogy-menu";
 struct Movie {
   const char* name;    // the GameCube's, in Video/
-  const char* trilogy; // in fe/Video/mp1/
+  const char* trilogy; // on the image
 };
 inline constexpr Movie kMovies[] = {
-    {"00_first_start.thp", "Mp1_wii_Titles_To_Logo.thp"},
-    {"01_startloop.thp", "Mp1_wii_Logo_Loop.thp"},
-    {"02_start_fileselect_A.thp", "Mp1_wii_Logo_To_Main.thp"},
-    {"03_fileselectloop.thp", "Mp1_wii_Main_Menu_Loop.thp"},
-    {"04_fileselect_playgame_A.thp", "Mp1_wii_Main_To_Game.thp"},
-    {"06_fileselect_GBA.thp", "Mp1_wii_Main_Menu_Loop.thp"},
-    {"07_GBAloop.thp", "Mp1_wii_Main_Menu_Loop.thp"},
-    {"08_GBA_fileselect.thp", "Mp1_wii_Main_Menu_Loop.thp"},
+    {"00_first_start.thp", "fe/Video/mp1/Mp1_wii_Titles_To_Logo.thp"},
+    {"01_startloop.thp", "fe/Video/mp1/Mp1_wii_Logo_Loop.thp"},
+    {"02_start_fileselect_A.thp", "fe/Video/mp1/Mp1_wii_Logo_To_Main.thp"},
+    {"03_fileselectloop.thp", "fe/Video/mp1/Mp1_wii_Main_Menu_Loop.thp"},
+    {"04_fileselect_playgame_A.thp", "fe/Video/mp1/Mp1_wii_Main_To_Game.thp"},
+    {"06_fileselect_GBA.thp", "fe/Video/mp1/Mp1_wii_Main_Menu_Loop.thp"},
+    {"07_GBAloop.thp", "fe/Video/mp1/Mp1_wii_Main_Menu_Loop.thp"},
+    {"08_GBA_fileselect.thp", "fe/Video/mp1/Mp1_wii_Main_Menu_Loop.thp"},
+    {"attract0.thp", "fe/Video/mp1/Attract01.thp"},
+    {"attract1.thp", "fe/Video/mp1/Attract02.thp"},
+    // Its own endings and game over; the credits' and the gallery's movies are the disc's.
+    {"AfterCredits.thp", "MP1/Video/AfterCredits.thp"},
+    {"SpecialEnding.thp", "MP1/Video/SpecialEnding.thp"},
+    {"losegame.thp", "MP1/Video/losegame.thp"},
+    {"win_bad_begin.thp", "MP1/Video/win_bad_begin.thp"},
+    {"win_bad_loop.thp", "MP1/Video/win_bad_loop.thp"},
+    {"win_bad_end.thp", "MP1/Video/win_bad_end.thp"},
+    {"win_good_begin.thp", "MP1/Video/win_good_begin.thp"},
+    {"win_good_loop.thp", "MP1/Video/win_good_loop.thp"},
+    {"win_good_end.thp", "MP1/Video/win_good_end.thp"},
 };
 // The root of that name; null when there is none.
 const Root* FindRoot(const char* name);
@@ -75,7 +97,12 @@ bool VisorShown();
 // Whether the scan visor is Trilogy's: its lens in place of the dark surround, and no window until
 // something is scanned.
 bool ScanVisor();
-// Whether the movie at that path is one of the loaded trilogy-menu mod's: 640x448, to be shown 16:9.
+// Whether the crosshair, the lock-on and its zones are Trilogy's: a Trilogy disc, or the import with the
+// setting on when the game's reticle was made (CTargetReticles.cpp).
+bool Aim();
+// Whether the import has that one.
+bool Has(const Root& root);
+// Whether the movie at that path is one of the loaded trilogy-menu mod's; its 640x448 ones are shown 16:9.
 bool IsMenuMovie(const char* path);
 
 // A PAK's named resources ("FRME_BeamSelect" -> type and id). False when the header is cut short.

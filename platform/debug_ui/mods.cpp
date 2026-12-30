@@ -564,6 +564,7 @@ void DrawTrilogyHudImport() {
     std::remove(RemasteredPickFile(kTrilogyPick).c_str());
 #endif
     if (PortTrilogyHud::Start(picked)) {
+      SetTrilogyHud(true);
       SetRadialMenus(true);
     }
   }
@@ -572,50 +573,41 @@ void DrawTrilogyHudImport() {
       "text to the GameCube game, from your own Trilogy disc image. It is the trilogy-hud mod.");
   const PortTrilogyHud::State state = PortTrilogyHud::Status();
   const bool installed = PortTrilogyHud::Installed();
-  // One choice for all of it; the parts a setting file mixes go with the Combat Visor's.
-  int hud = TrilogyHudPart(PortTrilogyHud::kPart_Combat) ? 1 : 0;
-  if (installed && sInput.trilogyHud && sInput.trilogyHudParts != 0x3f) {
-    SetTrilogyHud(hud == 1);
-  }
-  ImGui::BeginDisabled(!installed);
-  if (ImGui::Combo("HUD style", &hud, "GameCube\0Trilogy\0")) {
-    SetTrilogyHud(hud == 1);
-  }
-  ItemHelp("Which HUD the game draws. The visors' change as soon as the game goes on; the helmet and the beam and "
-           "visor menus, from the next game loaded or Apply. The pause screen and the crosshair stay the GameCube's.");
-  // The helmet and menus are made with the game.
-  if (installed && StateManager() != nullptr && PortTrilogyHud::Shown() != TrilogyHudPart(PortTrilogyHud::kPart_Base)) {
-    if (ImGui::Button("Apply##trilogy-hud")) {
-      PortSaveState::RequestModReload();
-    }
-    ImGui::SameLine();
-    ImGui::TextDisabled("The helmet and menus change when the game is loaded again.");
-  }
-  ImGui::EndDisabled();
-  if (installed && !PortTrilogyHud::Complete()) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
-    ImGui::TextWrapped("Imported by an older version: load the disc image again for the scan visor's reticle and the "
-                       "main menu videos.");
-    ImGui::PopStyleColor();
-  }
+  // One choice for all of it, the HUD's parts and the videos' mod.
   std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
   const auto menuOff = std::find(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName);
-  int videos = menuOff == disabled.end() ? 1 : 0;
-  const bool menuInstalled = PortTrilogyHud::MenuInstalled();
-  if (!menuInstalled) {
-    videos = 0;
-  }
-  ImGui::BeginDisabled(!menuInstalled);
-  if (ImGui::Combo("Main menu videos", &videos, "GameCube\0Trilogy\0")) {
-    if (videos == 1) {
+  int look = TrilogyHudPart(PortTrilogyHud::kPart_Combat) ? 1 : 0;
+  const bool mixed = installed && ((sInput.trilogyHud && sInput.trilogyHudParts != 0x3f) ||
+                                   (menuOff == disabled.end()) != (look == 1));
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Combo("Look", &look, "Classic (GameCube)\0Trilogy (Wii)\0") || mixed) {
+    SetTrilogyHud(look == 1);
+    if (look == 1) {
       disabled.erase(std::remove(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName), disabled.end());
     } else if (menuOff == disabled.end()) {
       disabled.push_back(PortTrilogyHud::kMenuModName);
     }
     SetModsDisabled(PortMods::JoinDisabled(disabled));
   }
+  ItemHelp("The game as on its GameCube disc, or as the port shows it from a Trilogy one: the HUD, the scan visor, the "
+           "crosshair and lock-on, the beam and visor menus, the pause screen with its Wii, the map's legend and the "
+           "widescreen videos. The visors change at once; the rest with Apply, and the title's videos from the next start.");
+  // The helmet, the menus and the crosshair are made with the game.
+  if (installed && StateManager() != nullptr &&
+      PortTrilogyHud::Shown() != TrilogyHudPart(PortTrilogyHud::kPart_Base)) {
+    if (ImGui::Button("Apply##trilogy-hud")) {
+      PortSaveState::RequestModReload();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Part of it changes when the game is loaded again.");
+  }
   ImGui::EndDisabled();
-  ItemHelp("The title screen and file select behind the menu, from the next start.");
+  if (installed && !PortTrilogyHud::Complete()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+    ImGui::TextWrapped("Imported by an older version: import the disc again for the crosshair and lock-on, the pause "
+                       "screen's Wii and the rest of the videos.");
+    ImGui::PopStyleColor();
+  }
   bool radial = sInput.radialMenus;
   ImGui::BeginDisabled(!installed);
   if (ImGui::Checkbox("Use the radial menus", &radial)) {
