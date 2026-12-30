@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "MetroidPrime/Weapons/CGunWeapon.hpp"
 #ifdef TARGET_PC
 #include "port_log.h"
@@ -658,6 +661,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
       const CModelData& gunData = mPortDreadCannon ? *xb0_suitArmModelData : *x10_solidModelData;
       const CModel* gunModel = PortRenderedModel(gunData, mgr);
       const bool tint = gunModel != nullptr && mgr.GetThermalDrawFlag() == kTD_Bypass;
+      PortTrooperLights::SetGun(x200_beamId);
       if (tint) {
         CCubeModel::PortSetBeamGlow(gunModel->GetCubeModel(), x200_beamId,
                                     gunModel->PortBeamGlowMask());

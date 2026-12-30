@@ -255,6 +255,7 @@ uint32_t SkinId(int character, uint32_t cinf) {
 }
 
 void SetArmed(int character) { sArmed = character; }
+int Armed() { return sArmed; }
 bool BluePowerBeam() { return sArmed == 109 || sArmed == 201 || sArmed == 202 || sArmed == 301; }
 
 void SetTrooperLights(bool byBeam) { sTrooperLights = byBeam; }

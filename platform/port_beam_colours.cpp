@@ -255,8 +255,16 @@ bool GunMatrix(int beam, float rows[3][3]) {
     TurnBright(kBeams[beam].reference, kBluePower, rows);
     return true;
   }
-  if (beam < 0 || beam >= kBeamCount || !sPicks[beam] || *sPicks[beam] == kBeams[beam].reference ||
-      PortDebug::OriginalExperience()) {
+  if (beam < 0 || beam >= kBeamCount || PortDebug::OriginalExperience()) {
+    return false;
+  }
+  // A character's weapon has its lights in Prime's colours: they follow the shots'. A Samus' has her game's.
+  if (const uint32_t shot = GameLook(beam, &Look::shot);
+      !sPicks[beam] && shot != 0 && !PortCharacters::IsSamus(PortCharacters::Armed())) {
+    TurnBright(kBeams[beam].reference, shot, rows);
+    return true;
+  }
+  if (!sPicks[beam] || *sPicks[beam] == kBeams[beam].reference) {
     return false;
   }
   Turn(kBeams[beam].reference, *sPicks[beam], rows);

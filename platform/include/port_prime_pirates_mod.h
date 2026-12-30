@@ -23,7 +23,8 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 9: the troopers' lights in a colour given as they are drawn, fire in the Shadow
 // Pirate's eyes too.
 // 10: none in the troopers', as in the game; one Trooper, not one for each beam.
-inline constexpr int kVersion = 10;
+// 11: their weapon's lights in a colour given as it is drawn too.
+inline constexpr int kVersion = 11;
 
 // By number (PortCharacters).
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Trooper",

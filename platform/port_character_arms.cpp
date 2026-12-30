@@ -923,6 +923,12 @@ bool BeamSets(const Io& io, PrimeCmdl& gun, bool blue, std::string* error) {
   if (gun.materialSets.empty() || !SplitSet(gun.materialSets[0], plain)) {
     return Fail(error, "materials not understood");
   }
+  // One whose lights are coloured as it is drawn is the same for every beam.
+  if (io.left) {
+    io.left(gun);
+    gun.materialSets.assign(5, Bytes(gun.materialSets[0]));
+    return true;
+  }
   std::vector<Bytes> sets;
   for (int beam = 0; beam < 5; ++beam) {
     Set set = plain;

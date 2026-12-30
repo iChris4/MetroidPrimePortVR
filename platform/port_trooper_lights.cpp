@@ -18,7 +18,7 @@
 namespace {
 CColor Colour(uint32_t rgb) { return CColor(uchar(rgb >> 16), uchar(rgb >> 8), uchar(rgb), uchar(255)); }
 
-void Set(int character) {
+void Set(int character, int held = -1) {
   if (PortCharacters::Game(character) != 1 || !PortPrimePirates::Trooper(PortCharacters::Number(character))) {
     return;
   }
@@ -29,7 +29,8 @@ void Set(int character) {
   int beam = number == 9 ? kPhazon : 0;
   uint32_t colour = kColours[beam];
   if (PortCharacters::TrooperLights() && gpGameState != nullptr) {
-    beam = std::clamp(int(gpGameState->GetPlayerState()->GetCurrentBeam()), 0, PortBeamColours::kBeamCount - 1);
+    beam = std::clamp(held >= 0 ? held : int(gpGameState->GetPlayerState()->GetCurrentBeam()), 0,
+                      PortBeamColours::kBeamCount - 1);
     // The Phazon Trooper's Power Beam is blue, whoever holds the gun.
     colour = PortBeamColours::ShownColour(beam).value_or(number == 9 && beam == 0 ? kColours[kPhazon] : kColours[beam]);
   }
@@ -47,6 +48,8 @@ void SetLeftArm(int suit) {
     Set(PortCharacters::Loaded(PortCharacters::kLeftArm, kOrder[suit]));
   }
 }
+
+void SetGun(int beam) { Set(PortCharacters::Armed(), beam); }
 
 Enemy::Enemy(int beam, uint32_t cmdl, const CCubeModel* model) {
   const std::optional<uint32_t> colour =

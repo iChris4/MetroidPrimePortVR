@@ -109,6 +109,7 @@ bool TrooperLights();
 // Whose weapon the first person has, as the gun last loaded (PortEchoesSuits::GunAncs). Dark Samus' and the
 // Phazon Trooper's Power Beam is blue (port_beam_colours.h).
 void SetArmed(int character);
+int Armed();
 bool BluePowerBeam();
 
 } // namespace PortCharacters

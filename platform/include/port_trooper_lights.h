@@ -14,6 +14,8 @@ namespace PortTrooperLights {
 void SetBody(uint32_t cmdl);
 // Before the left arm is, with a CPlayerState::EPlayerSuit.
 void SetLeftArm(int suit);
+// Before the gun of a beam is, when it is a trooper's.
+void SetGun(int beam);
 
 // While an enemy trooper draws: its lights in the colour chosen for the beam that hurts it, when there is one
 // and the setting is on. `beam` is that beam, `cmdl` its model's id.

@@ -370,7 +370,7 @@ from the imports of all the games in one list. Each choice is for every suit, an
 
 - "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default) gives the enemy
   troopers' lights the colour chosen for the beam that hurts them, in Video > Display > Beam colours or Shots and
-  doors, and a trooper played as, on the body and the left arm, that of the beam selected. Off, each keeps its own.
+  doors, and a trooper played as, on the body and both arms, that of the beam selected. Off, each keeps its own.
   Prime's pirates but the troopers have the fire of their eyes, in the third person, cutscenes and the pause screen.
 
 They apply when the mods reload; the gun, from the next beam selected. Console: `character [body|left|gun]
