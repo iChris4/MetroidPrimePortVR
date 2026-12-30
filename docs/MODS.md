@@ -352,9 +352,9 @@ from the imports of all the games in one list. Each choice is for every suit, an
   while that is imported too, whichever came first. Dark Samus' and the Phazon Trooper's Power Beam is blue, unless a
   colour is picked for it.
 - For a suit, `_power`, `_varia`, `_gravity` or `_phazon` after the name; -1, the default, is as every suit.
-- The numbers: 0 to 7 Samus, as above. Prime's Space Pirates: 101 the common one, 102 to 105 the Power, Ice, Wave and Plasma
-  Troopers, 106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate, 109 the Phazon Trooper (the Ice
-  Trooper with blue lights, made for the port). Echoes: 201 Dark Samus, 202 her
+- The numbers: 0 to 7 Samus, as above. Prime's Space Pirates: 101 the common one, 102 the Trooper,
+  106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate, 109 the Phazon Trooper
+  (made for the port). Echoes: 201 Dark Samus, 202 her
   last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
   Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
   307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
@@ -368,10 +368,10 @@ from the imports of all the games in one list. Each choice is for every suit, an
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
 
-- "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default) gives Prime's troopers' lights, on
-  the body and the left arm, the colour of the beam selected: the one picked in Video > Display > Beam colours, or
-  Shots and doors' when there is one. Off, each keeps its own. Every one of Prime's pirates has the fire of the Space
-  Pirate's eyes, in the third person, cutscenes and the pause screen.
+- "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default) gives the enemy
+  troopers' lights the colour chosen for the beam that hurts them, in Video > Display > Beam colours or Shots and
+  doors, and a trooper played as, on the body and the left arm, that of the beam selected. Off, each keeps its own.
+  Prime's pirates but the troopers have the fire of their eyes, in the third person, cutscenes and the pause screen.
 
 They apply when the mods reload; the gun, from the next beam selected. Console: `character [body|left|gun]
 [power|varia|gravity|phazon] [number]`. The settings of before (`prime_pirate`, `echoes_dark_samus`,

@@ -43,6 +43,12 @@ int GameColours();
 std::optional<uint32_t> DoorColour(int beam);
 // The colour a beam's shots show now when it is not Prime's own: picked, a game's, or the blue Power Beam.
 std::optional<uint32_t> ShownColour(int beam);
+// The same without the blue Power Beam, which is only a character's.
+std::optional<uint32_t> ChosenColour(int beam);
+// Prime's troopers' lights by the beam that hurts them (CSpacePirate's x8cc_trooperColor), and what a Scope
+// takes for one: kTrooper + the beam.
+inline constexpr uint32_t kTrooperColours[] = {0xFDEF56, 0xFFFFFF, 0xC60EFF, 0xFE0028};
+inline constexpr int kTrooper = 16;
 // What a Scope takes for a door's shield: kDoor + the beam. DoorOfModel and DoorOfTexture find it by
 // the shield's CMDL and by the force field's colour texture; -1 = no beam door.
 inline constexpr int kDoor = 8;

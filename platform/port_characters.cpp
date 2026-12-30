@@ -97,7 +97,7 @@ int SameArm(int part, int character) {
   // Those that differ in colour at most: the Troopers' of Prime, its Flying and Aqua Pirates', Echoes'
   // pirates' with their dark ones', Corruption's with the armoured ones'. The Federation's weapon is one.
   static constexpr Same kSame[] = {
-      {102, 105, 102, kPartCount}, {109, 109, 102, kPartCount}, {107, 108, 107, kPartCount}, {203, 204, 203, kPartCount},
+      {109, 109, 102, kPartCount}, {107, 108, 107, kPartCount}, {203, 204, 203, kPartCount},
       {205, 206, 205, kPartCount}, {311, 311, 309, kPartCount}, {312, 312, 310, kPartCount},
       {303, 306, 304, kGun},       {304, 305, 304, kLeftArm},   {506, 506, 504, kGun},
       {505, 506, 505, kLeftArm}};
@@ -123,6 +123,8 @@ const char* ArmName(int part, int character) {
 
 void Set(Part part, int suit, int character) {
   character = character == kSamusPrime ? int(kSamus) : character;
+  // Once a trooper for each beam.
+  character = Game(character) == 1 && PortPrimePirates::SameTrooper(Number(character)) ? 102 : character;
   Choice& choice = sChoices[part];
   const bool own = character == kOwn && part != kBody;
   if (suit < 0) {

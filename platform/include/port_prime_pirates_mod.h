@@ -20,14 +20,18 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 6: left hands where Prime's is, the Shadow Pirate armed, the Flying Pirates' feet the right way round.
 // 7: the Phazon Trooper.
 // 8: the fire in their eyes, the Aqua Pirate's arms solid, his lights and the Flying Pirate's their own.
-// 9: the troopers' lights in a colour given as they are drawn, fire in every pirate's eyes.
-inline constexpr int kVersion = 9;
+// 9: the troopers' lights in a colour given as they are drawn, fire in the Shadow
+// Pirate's eyes too.
+// 10: none in the troopers', as in the game; one Trooper, not one for each beam.
+inline constexpr int kVersion = 10;
 
 // By number (PortCharacters).
-inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
+inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Trooper",
                                          "Ice Trooper", "Wave Trooper", "Plasma Trooper",
                                          "Shadow Pirate", "Flying Pirate", "Aqua Pirate",
-                                         "Phazon Trooper"}; // the Ice Trooper with blue lights, not of the game
+                                         "Phazon Trooper"}; // not of the game
+// The Power Trooper is the one there is to play as: the lights follow the beam, and these are the same but for theirs.
+constexpr bool SameTrooper(int form) { return form >= 3 && form <= 5; }
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
 // A pirate for each suit (PortPrime3Suits::kSuitNames).
 inline constexpr int kSuitForms[] = {1, 6, 8, 9};
@@ -39,8 +43,7 @@ inline constexpr int kFlying = 7;
 constexpr uint32_t BodyId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310000 + form * 2); }
 constexpr uint32_t SkinId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310001 + form * 2); }
 
-// The Power, Ice, Wave, Plasma and Phazon Troopers.
-constexpr bool Trooper(int form) { return (form >= 2 && form <= 5) || form == 9; }
+constexpr bool Trooper(int form) { return form == 2 || form == 9; }
 
 // Beside a body, the fire in its eyes: the PART, the joint, where from it in the rest pose, its size, and 1 when only
 // what makes it moves with the head, 2 when all of it does.

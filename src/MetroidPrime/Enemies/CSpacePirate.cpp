@@ -1,5 +1,10 @@
 #include "MetroidPrime/Enemies/CSpacePirate.hpp"
 
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#include <optional>
+#endif
+#include "Kyoto/Graphics/CModel.hpp"
 #include "Kyoto/Animation/CCharLayoutInfo.hpp"
 #include "Kyoto/Animation/CInt32POINode.hpp"
 #include "Kyoto/Animation/CPASAnimParmData.hpp"
@@ -2702,6 +2707,19 @@ void CSpacePirate::Render(const CStateManager& mgr) const {
   float time = IsAlive() ? CGraphics::GetSecondsMod900() : 0.f;
   CTimeProvider provider(time);
   gpRender->SetGXRegister1Color(x8cc_trooperColor);
+#ifdef TARGET_PC
+  std::optional< PortTrooperLights::Enemy > lights;
+  if (x636_24_trooper && HasAnimation()) {
+    const CAnimData& anim = *GetModelData()->GetAnimationData();
+    // By the colour the constructor gave it.
+    const uint rgb = uint(x8cc_trooperColor.GetRedu8()) << 16 | uint(x8cc_trooperColor.GetGreenu8()) << 8 | x8cc_trooperColor.GetBlueu8();
+    for (int beam = 0; beam < 4; ++beam) {
+      if (rgb == PortBeamColours::kTrooperColours[beam]) {
+        lights.emplace(beam, anim.GetCharacterInfo().GetModelId(), anim.GetModelData()->GetModel()->GetCubeModel());
+      }
+    }
+  }
+#endif
   CPatterned::Render(mgr);
 }
 

@@ -1977,6 +1977,9 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
   for (size_t i = 0; i < (echoes ? std::size(kEchoesPirates) : std::size(kPrimePirates)); ++i) {
     const Pirate& pirate = echoes ? kEchoesPirates[i] : kPrimePirates[i];
     const int form = (echoes ? PortEchoesSuits::kFirstPirate : 1) + int(i);
+    if (!echoes && PortPrimePirates::SameTrooper(form)) {
+      continue;
+    }
     const std::string what = echoes ? PortEchoesSuits::kForms[form] : PortPrimePirates::kForms[form];
     const auto& read = echoes ? io.echoes : io.retail;
     if (io.cancelled && io.cancelled()) {
@@ -2071,7 +2074,8 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       }
     }
     if (trooper) {
-      // The second texture of each material is its light. Power's and Ice's are grey as the disc has them.
+      // The second texture of each material is its light, grey as the disc has it (the Power Trooper's and the
+      // Ice Trooper's, which the Phazon Trooper is).
       const Bytes& set = model.materialSets.front();
       Reader r{set.data(), set.size()};
       const uint32_t textures = r.U32(0);
@@ -2090,35 +2094,7 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         if (!written.insert(light).second) {
           continue;
         }
-        const bool grey = form != 4 && form != 5;
-        // Wave's and Plasma's have some of the light's colour under it too, in the first texture.
-        if (const uint32_t first = r.U32(at + 8); !grey && first < textures) {
-          const uint32_t under = r.U32(4 + size_t(first) * 4), plain = PortModelVariant::Id(originals[under], 0x50494C);
-          Bytes metal, before;
-          if (!read(kTXTR, originals[under], metal)) {
-            error = what + ": texture " + Hex8(under) + " is missing.";
-            return false;
-          }
-          before = metal;
-          PortCharacterArms::Recolour(metal, [](float (&rgb)[3]) {
-            const float top = std::max({rgb[0], rgb[1], rgb[2]}), least = std::min({rgb[0], rgb[1], rgb[2]});
-            if (top - least > top * 0.2f) {
-              rgb[0] = rgb[1] = rgb[2] = (top + least) / 2.f;
-            }
-          });
-          if (metal != before) {
-            lights[under] = plain;
-            if (!io.write(Hex8(plain) + ".TXTR", metal)) {
-              error = "Could not write " + Hex8(plain) + ".TXTR.";
-              return false;
-            }
-          }
-        }
         if (!read(kTXTR, id, picture) ||
-            (!grey && !PortCharacterArms::Recolour(picture,
-                                                   [](float (&rgb)[3]) {
-                                                     rgb[0] = rgb[1] = rgb[2] = std::max({rgb[0], rgb[1], rgb[2]});
-                                                   })) ||
             !io.write(Hex8(light) + ".TXTR", picture)) {
           error = what + ": light " + Hex8(id) + " could not be made.";
           return false;
@@ -2166,8 +2142,8 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         error = "Could not write " + what + ".";
         return false;
       }
-      if (!echoes && !eyes.joint.empty()) {
-        // The Shadow Pirate and the troopers have none in the game: the Space Pirate's.
+      if (!echoes && !eyes.joint.empty() && !trooper) {
+        // The Shadow Pirate has none in the game: the Space Pirate's.
         const bool flying = pirate.cinf == kFlyingBones;
         char text[128];
         std::snprintf(text, sizeof(text), "%08X %s %.5f %.5f %.5f %.4f %d\n",

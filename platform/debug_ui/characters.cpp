@@ -7,6 +7,7 @@
 #include "port_characters_mod.h"
 #include "port_hunters_mod.h"
 #include "port_mods.h"
+#include "port_prime_pirates_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_savestate.h"
 
@@ -87,7 +88,7 @@ std::string Note(int character) {
   }
   switch (character) {
   case 100: return "Space Pirate, Shadow Pirate; Flying Pirate with the Space Jump; Aqua Pirate, Phazon Trooper";
-  case 109: return "the Ice Trooper in blue, blue Power Beam";
+  case 102: return TrooperLights() ? "its lights follow the beam" : "";
   case 201:
   case 202: return "her Morph Ball, blue Power Beam";
   case 301: return "blue Power Beam; her Morph Ball needs Prime 2's";
@@ -191,6 +192,9 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
       const int character = game * 100 + number;
       // Hunters' and Other M's Samus are in her group, and arms that are the same are listed once.
       const bool samus = character == 403 || character == 501 || character == 502;
+      if (game == 1 && PortPrimePirates::SameTrooper(number)) {
+        continue;
+      }
       if (!samus && (part == kBody || SameArm(part, character) == character)) {
         pick(character, ListName(part, character), part == kBody ? Note(character) : "");
       }
@@ -287,8 +291,8 @@ void DrawCharacters(const PortMods::Status& status) {
     SetTrooperLights(lights);
     MarkDirty();
   }
-  ItemHelp("Prime's troopers as you play them: their lights take the colour of the beam you hold, the one picked in "
-           "Video > Display > Beam colours or in Shots and doors when there is one. Off, each keeps its own.");
+  ItemHelp("The enemy troopers' lights take the colour chosen for the beam that hurts them, in Video > Display > Beam "
+           "colours or in Shots and doors; the trooper you play as, that of the beam you hold. Off, each keeps its own.");
   bool smooth = PortHunters::Smooth();
   if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
     PortHunters::SetSmooth(smooth);

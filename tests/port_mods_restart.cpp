@@ -298,7 +298,7 @@ int main() {
   Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
   Set(kBody, kEverySuit, kSamusOtherM);
   Check(Wanted(kBody, 0) == 501 && Wanted(kBody, 1) == 502, "Other M's Samus");
-  Check(SameArm(kGun, 105) == 102 && SameArm(kGun, 306) == 304 && SameArm(kLeftArm, 303) == 303 &&
+  Check(SameArm(kGun, 109) == 102 && SameArm(kGun, 306) == 304 && SameArm(kLeftArm, 303) == 303 &&
         SameArm(kLeftArm, 504) == 504 && SameArm(kGun, 312) == 310, "arms that are the same");
   fs::remove_all(root); // only this test's fixture
   return 0;

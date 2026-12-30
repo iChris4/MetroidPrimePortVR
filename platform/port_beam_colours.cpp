@@ -169,6 +169,17 @@ uint32_t GameLook(int beam, uint32_t Look::*part) {
   return sGame != kPrime && beam >= 0 && beam < kBeamCount ? kLooks[sGame - 1][beam].*part : 0;
 }
 
+// What is grey has no hue to turn: its brightness takes the colour.
+void Paint(uint32_t colour, float rows[3][3]) {
+  const Rgb rgb = Unpack(colour);
+  const double channels[3] = {rgb.r, rgb.g, rgb.b};
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      rows[i][j] = float(channels[i] / 3.0);
+    }
+  }
+}
+
 bool DoorMatrix(int beam, float rows[3][3]) {
   const std::optional<uint32_t> colour = DoorColour(beam);
   const auto door = std::find_if(std::begin(kDoors), std::end(kDoors), [beam](const Door& d) { return d.beam == beam; });
@@ -179,13 +190,19 @@ bool DoorMatrix(int beam, float rows[3][3]) {
     TurnBright(door->reference, *colour, rows);
     return true;
   }
-  // The Ice doors are grey, with no hue to turn: their brightness takes the colour.
-  const Rgb rgb = Unpack(*colour);
-  const double channels[3] = {rgb.r, rgb.g, rgb.b};
-  for (int i = 0; i < 3; ++i) {
-    for (int j = 0; j < 3; ++j) {
-      rows[i][j] = float(channels[i] / 3.0);
-    }
+  Paint(*colour, rows); // the Ice doors
+  return true;
+}
+
+bool TrooperMatrix(int beam, float rows[3][3]) {
+  const std::optional<uint32_t> colour = ChosenColour(beam);
+  if (!colour || beam >= int(std::size(kTrooperColours))) {
+    return false;
+  }
+  if (kTrooperColours[beam] == 0xFFFFFF) {
+    Paint(*colour, rows);
+  } else {
+    TurnBright(kTrooperColours[beam], *colour, rows);
   }
   return true;
 }
@@ -201,14 +218,15 @@ std::optional<uint32_t> DoorColour(int beam) {
 }
 
 std::optional<uint32_t> ShownColour(int beam) {
+  return BlueNow(beam) ? std::optional<uint32_t>(kBluePower) : ChosenColour(beam);
+}
+
+std::optional<uint32_t> ChosenColour(int beam) {
   if (beam < 0 || beam >= kBeamCount || PortDebug::OriginalExperience()) {
     return std::nullopt;
   }
   if (sPicks[beam]) {
     return sPicks[beam];
-  }
-  if (BlueNow(beam)) {
-    return kBluePower;
   }
   const uint32_t shot = GameLook(beam, &Look::shot);
   return shot != 0 ? std::optional<uint32_t>(shot) : std::nullopt;
@@ -246,6 +264,9 @@ bool GunMatrix(int beam, float rows[3][3]) {
 }
 
 bool Matrix(int beam, float rows[3][3]) {
+  if (beam >= kTrooper) {
+    return TrooperMatrix(beam - kTrooper, rows);
+  }
   if (beam >= kDoor) {
     return DoorMatrix(beam - kDoor, rows);
   }
