@@ -5,6 +5,8 @@
 
 #include "port_other_m.h"
 #include "port_other_m_mod.h"
+#include "port_prime3_suits.h"
+#include "port_prime3_suits_mod.h"
 #include "port_utf8_path.h"
 
 #include <aurora/dvd.h>
@@ -149,7 +151,9 @@ void RunOtherM(std::string imagePath, fs::path mods) {
     SetMessage("Converting the characters (" + std::to_string(done) + " of " + std::to_string(total) + ")");
   };
   size_t converted = 0;
-  bool done = PortOtherM::Import(io, converted, error);
+  bool done = PortOtherM::Import(io, converted, error) &&
+              PortPrime3Suits::WithOtherMPistol(
+                  {FilesOf(mods / PortPrime3Suits::kModName), FilesOf(staging), io.retail, io.write}, error);
   if (done) {
     const std::string stamp =
         std::to_string(PortOtherM::kVersion) + "\n" + std::string(MP_BUILD_REVISION) + "\n";

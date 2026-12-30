@@ -46,7 +46,7 @@ std::string FullName(Part part, int character) {
 // In its group of the list: without the game, which stands above.
 std::string ListName(Part part, int character) {
   std::string name = part == kBody || IsSet(character) ? Name(character) : ArmName(part, SameArm(part, character));
-  if (character != kSamus && IsSamus(character)) { // "Samus (Dread)"
+  if (character > kSamusPrime && IsSamus(character)) { // "Samus (Dread)"
     name = name.substr(name.find('(') + 1);
     name.pop_back();
   } else if (const size_t at = name.find(" (Other M)"); at != std::string::npos) {
@@ -58,11 +58,19 @@ std::string ListName(Part part, int character) {
 // What there is to know of it: the suits a Samus has, or who a set puts in each.
 std::string Note(int character) {
   static constexpr const char* kSuits[kSamusCount] = {
-      "the suits as they are", "Prime's own, over any mod",      "Varia, Dark and Light",
+      "the game's own suits",   "",                              "Varia, Dark and Light",
       "Varia, PED, corrupted", "one suit",                       "Power and Varia",
       "Power, Varia, Gravity, Metroid", "Remastered's, over any mod"};
   if (IsSamus(character)) {
     return kSuits[character];
+  }
+  switch (character) {
+  case 109: return "the Ice Trooper in blue, blue Power Beam";
+  case 201:
+  case 202: return "her Morph Ball, blue Power Beam";
+  case 301: return "blue Power Beam; her Morph Ball needs Prime 2's";
+  case 302: return "a pistol, Other M's if that is imported";
+  default: break;
   }
   std::string note, last;
   for (int suit = 0; IsSet(character) && suit < PortPrime3Suits::kSuitCount; ++suit) {
@@ -132,6 +140,9 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
   Heading(GameName(0));
   std::string missing;
   for (int samus = kSamus; samus < kSamusCount; ++samus) {
+    if (samus == kSamusPrime) {
+      continue;
+    }
     if (*SamusMod(samus) == '\0' || there(SamusMod(samus))) {
       pick(samus, ListName(part, samus), part == kBody ? Note(samus) : "");
     } else {
@@ -158,7 +169,7 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
       // Hunters' and Other M's Samus are in her group, and arms that are the same are listed once.
       const bool samus = character == 403 || character == 501 || character == 502;
       if (!samus && (part == kBody || SameArm(part, character) == character)) {
-        pick(character, ListName(part, character), "");
+        pick(character, ListName(part, character), part == kBody ? Note(character) : "");
       }
     }
   }
@@ -175,8 +186,8 @@ void DrawCharacters(const PortMods::Status& status) {
   DrawCharacterCombo("Character", kBody, kEverySuit, status);
   ItemHelp("The body in place of every suit's, in third person, cutscenes and the pause screen. The Morph Ball is "
            "Prime's, but Dark Samus rolls as hers once the Echoes suits are imported. Samus of a game wears its "
-           "suits and always rolls in its balls; where that game has no such suit, Prime's. Normal is the game as "
-           "it is, with Remastered's suits if that mod is on.");
+           "suits and always rolls in its balls; where that game has no such suit, Prime's. Prime 1 (Normal) is "
+           "the game as it is, with Remastered's suits if that mod is on.");
   DrawCharacterCombo("Left arm", kLeftArm, kEverySuit, status);
   ItemHelp("In first person, for the scan and the grapple.");
   DrawCharacterCombo("Weapon arm", kGun, kEverySuit, status);

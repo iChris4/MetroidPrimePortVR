@@ -135,6 +135,15 @@ extern ImportState sState;
 extern std::thread sThread;
 void Finish(bool ok, const std::string& message);
 int DefaultThreads();
+// Reads the files of one mod's folder.
+inline std::function<bool(const std::string& name, std::vector<uint8_t>& out)> FilesOf(const std::filesystem::path& folder) {
+  return [folder](const std::string& name, std::vector<uint8_t>& out) {
+    std::ifstream in(folder / name, std::ios::binary);
+    out.assign(std::istreambuf_iterator<char>(in), {});
+    return !out.empty();
+  };
+}
+
 // A finished Dread Samus import still staged, moved into <mods>/dread-samus (port_dread_samus_import.cpp).
 bool ApplyPendingDreadImport();
 // The same for the Echoes suits import, into <mods>/echoes-suits (port_echoes_suits_import.cpp).

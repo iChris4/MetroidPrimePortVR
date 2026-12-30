@@ -2,6 +2,7 @@
 
 #include "port_beam_colours.h"
 
+#include "port_characters_mod.h"
 #include "port_debug.h"
 
 #include <dolphin/gx/GXExtra.h>
@@ -158,6 +159,12 @@ constexpr Door kDoors[] = {
 
 int sGame = kPrime;
 
+// Dark Samus' and the Phazon Trooper's Power Beam, with no colour picked for it.
+constexpr uint32_t kBluePower = 0x3C96FF;
+bool BlueNow(int beam) {
+  return beam == 0 && !sPicks[0] && PortCharacters::BluePowerBeam() && !PortDebug::OriginalExperience();
+}
+
 uint32_t GameLook(int beam, uint32_t Look::*part) {
   return sGame != kPrime && beam >= 0 && beam < kBeamCount ? kLooks[sGame - 1][beam].*part : 0;
 }
@@ -212,6 +219,10 @@ int DoorOfTexture(uint32_t txtr) {
 }
 
 bool GunMatrix(int beam, float rows[3][3]) {
+  if (BlueNow(beam)) {
+    TurnBright(kBeams[beam].reference, kBluePower, rows);
+    return true;
+  }
   if (beam < 0 || beam >= kBeamCount || !sPicks[beam] || *sPicks[beam] == kBeams[beam].reference ||
       PortDebug::OriginalExperience()) {
     return false;

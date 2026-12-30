@@ -24,7 +24,8 @@ inline constexpr const char* kStampName = ".prime3-suits-version";
 // 12: the characters' weapons straight before the eyes, Zero Suit Samus' hand on a grip.
 // 13: left hands where Prime's is, the weapons part of the bodies.
 // 14: Zero Suit Samus with Other M's pistol, when that was imported.
-inline constexpr int kVersion = 14;
+// 15: the sidearm again, and what WithOtherMPistol needs.
+inline constexpr int kVersion = 15;
 
 // Corruption's people to play as, by number (PortCharacters; 0: Samus). Each is
 // fit to Prime's three skeletons under ids of its own; the loader serves the chosen one's under
@@ -34,6 +35,9 @@ inline constexpr const char* kCharacters[] = {"Dark Samus",         "Zero Suit S
                                               "Rundas",             "Ghor",            "Space Pirate",
                                               "Phazon Space Pirate", "Armored Space Pirate", "Shield Pirate"};
 inline constexpr int kCharacterCount = int(sizeof(kCharacters) / sizeof(kCharacters[0]));
+inline constexpr int kZeroSuit = 1; // of them
+// An id of hers in the files that have Other M's pistol in its place.
+constexpr uint32_t PistolId(uint32_t id) { return PortModelVariant::Id(id, 0x505354); } // "PST"
 constexpr uint32_t CharacterId(int character, uint32_t cinf) {
   return PortModelVariant::Id(cinf, 0x50330000 + character * 2);
 }

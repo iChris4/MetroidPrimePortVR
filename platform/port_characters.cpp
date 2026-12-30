@@ -23,6 +23,7 @@ struct Choice {
 };
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
 bool sCloak = true;
+int sArmed = kSamus;
 std::set<uint32_t> sCloaked;
 } // namespace
 
@@ -45,7 +46,7 @@ int Count(int game) {
 const char* Name(int character) {
   if (IsSamus(character) || !Known(character)) {
     static constexpr const char* kSamusNames[] = {
-        "Normal", "Samus (Prime 1)", "Samus (Prime 2: Echoes)", "Samus (Prime 3: Corruption)",
+        "Prime 1 (Normal)", "Prime 1 (Normal)", "Samus (Prime 2: Echoes)", "Samus (Prime 3: Corruption)",
         "Samus (Hunters)",   "Samus (Other M)", "Samus (Dread)",           "Samus (Prime Remastered)"};
     return Known(character) ? kSamusNames[character] : kSamusNames[0];
   }
@@ -118,6 +119,7 @@ const char* ArmName(int part, int character) {
 }
 
 void Set(Part part, int suit, int character) {
+  character = character == kSamusPrime ? int(kSamus) : character;
   Choice& choice = sChoices[part];
   const bool own = character == kOwn && part != kBody;
   if (suit < 0) {
@@ -235,6 +237,9 @@ uint32_t SkinId(int character, uint32_t cinf) {
   default: return 0;
   }
 }
+
+void SetArmed(int character) { sArmed = character; }
+bool BluePowerBeam() { return sArmed == 109 || sArmed == 201 || sArmed == 202 || sArmed == 301; }
 
 void SetCloak(bool on) { sCloak = on; }
 bool Cloak() { return sCloak; }

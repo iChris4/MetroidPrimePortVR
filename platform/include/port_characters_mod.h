@@ -12,8 +12,8 @@ namespace PortCharacters {
 // pirate, a hunter or a character of that game for each suit.
 // Samus' own suits, by the game they are of: her bodies, Morph Balls, left arms and arm cannon.
 enum ESamus {
-  kSamus = 0, // the game's, as Remastered's mod has them when it is on
-  kSamusPrime = 1,
+  kSamus = 0,      // Prime's, as Remastered's mod has them when it is on
+  kSamusPrime = 1, // the same: an old setting
   kSamusEchoes = 2,
   kSamusPrime3 = 3,
   kSamusHunters = 4, // one of PortHunters' characters
@@ -85,5 +85,10 @@ bool Cloak();
 void ClearCloaked();
 void AddCloaked(uint32_t id); // a body's CMDL or a gun's ANCS
 float CloakAlpha(uint32_t id, float seconds);
+
+// Whose weapon the first person has, as the gun last loaded (PortEchoesSuits::GunAncs). Dark Samus' and the
+// Phazon Trooper's Power Beam is blue (port_beam_colours.h).
+void SetArmed(int character);
+bool BluePowerBeam();
 
 } // namespace PortCharacters

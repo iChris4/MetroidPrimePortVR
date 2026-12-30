@@ -335,11 +335,11 @@ from the imports of all the games in one list. Each choice is for every suit, an
 
 - **Character** (`character`) puts a body in place of the suit's, in third person, cutscenes and the pause
   screen. Each has a skeleton of its own, and a pirate fires from the weapon it carries.
-- **Samus** has an entry for each game: her suits, Morph Balls, left arms and arm cannon as Prime (1), Echoes (2),
+- **Samus** has an entry for each game: her suits, Morph Balls, left arms and arm cannon as Prime (0), Echoes (2),
   Corruption (3), Hunters (4), Other M (5), Dread (6) or Prime Remastered (7) has them. Every import can be there
   at once; what is picked is what shows, and a suit that game lacks is Prime's own (Echoes and Corruption have no
   Power Suit here). She rolls in that game's Morph Balls with the Spider Ball too; Hunters has one, Other M two. The
-  other characters roll in Prime's, but Dark Samus and the hunters. Normal (0, the default) is the game as it is,
+  other characters roll in Prime's, but Dark Samus and the hunters. Prime 1 (Normal) (0, the default; 1 is read as 0) is the game as it is,
   with Remastered's suits if that mod is on. The mods
   `prime-pirates`, `echoes-suits`, `prime3-suits`, `hunters` and `other-m` load whenever they are there, since
   nothing of theirs shows unless picked, and so does `dread-samus`. Echoes' and Corruption's arm
@@ -348,7 +348,9 @@ from the imports of all the games in one list. Each choice is for every suit, an
   character's own (-2, the default), one of Samus' or any other's; arms that are the same are listed once. The left arm is
   cut from the body and laid on Prime's arm skeleton, the hand where Prime's is. The gun is its right forearm with the weapon that is part of it, straight before the
   eyes with its muzzle where the arm cannon has its own, and its lights take the beam's colour. Those with free
-  hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port.
+  hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port, or her pistol of Other M
+  while that is imported too, whichever came first. Dark Samus' and the Phazon Trooper's Power Beam is blue, unless a
+  colour is picked for it.
 - For a suit, `_power`, `_varia`, `_gravity` or `_phazon` after the name; -1, the default, is as every suit.
 - The numbers: 0 to 7 Samus, as above. Prime's Space Pirates: 101 the common one, 102 to 105 the Power, Ice, Wave and Plasma
   Troopers, 106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate, 109 the Phazon Trooper (the Ice
@@ -395,7 +397,7 @@ the next mod reload. Both versions are in the mod.
 
 Under F1 > Mods > Built-in mods > Metroid: Other M: eight of its characters to play as (Select a character, 501 to
 508), from your own disc image (`R3O`), as the mod `other-m`. The two suits have Samus' arm cannon and bring their
-Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too when it is imported after this; Melissa has a
+Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too while this is there; Melissa has a
   pistol too, in Zero Suit Samus' hand with her own skin; Adam and the soldiers carry their rifles, the hand turned so that
 these stand upright. Melissa Bergman and the Cyborg Zebesian have their bare right arm. The Gravity Suit is left out:
 in Other M it is the Varia Suit in a purple glow the game adds.

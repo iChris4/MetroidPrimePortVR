@@ -204,11 +204,6 @@ void RunPrime3(std::string imagePath, fs::path mods) {
   io.write = [&staging](const std::string& name, const std::vector<uint8_t>& data) {
     return WriteFile(staging / FromUtf8(name), data);
   };
-  io.otherM = [](const std::string& name, std::vector<uint8_t>& out) {
-    std::ifstream in(FromUtf8(PortMods::Folder()) / PortOtherM::kModName / name, std::ios::binary);
-    out.assign(std::istreambuf_iterator<char>(in), {});
-    return !out.empty();
-  };
   io.log = [](const std::string& line) {
     PortLog::Write("%s\n", line.c_str());
     AddLine(line);
@@ -223,7 +218,8 @@ void RunPrime3(std::string imagePath, fs::path mods) {
     SetMessage("Converting Samus's suits (" + std::to_string(done) + " of " + std::to_string(total) + ")");
   };
   PortPrime3Suits::Result result;
-  if (!PortPrime3Suits::Import(io, result, error)) {
+  if (!PortPrime3Suits::Import(io, result, error) ||
+      !PortPrime3Suits::WithOtherMPistol({FilesOf(staging), FilesOf(mods / PortOtherM::kModName), io.retail, io.write}, error)) {
     fs::remove_all(staging, ec);
     fail(error);
     return;

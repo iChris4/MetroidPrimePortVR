@@ -552,14 +552,11 @@ int PortHunters::BallGlow(int suit, bool spider) {
   return found != PortMods::sBallGlows.end() ? found->second : 0;
 }
 bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
-namespace {
-int sGunNow = 0; // PortEchoesSuits::GunGame, of the gun last asked for
-}
 uint32_t PortEchoesSuits::GunAncs(uint32_t ancs, int suit) {
-  sGunNow = 0;
   // By CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
   static constexpr int kSuits[] = {0, 2, 1, 3};
   const int own = suit >= 0 && suit < 4 ? kSuits[suit] : 0;
+  PortCharacters::SetArmed(PortCharacters::Loaded(PortCharacters::kGun, own));
   const uint32_t gun = PortArms::GunId(ancs, PortMods::sSuitGun[own]);
   if (PortMods::sSuitGun[own] != 0 && PortMods::sArmGuns.count(gun) != 0) {
     return gun;
@@ -575,10 +572,8 @@ uint32_t PortEchoesSuits::GunAncs(uint32_t ancs, int suit) {
       PortDreadSamus::ReplacesFirstPersonCannon(suit)) {
     return ancs;
   }
-  sGunNow = PortMods::sGunGame;
   return Cannon(ancs);
 }
-int PortEchoesSuits::GunGame() { return sGunNow; }
 
 uint32_t PortDreadSamus::Skeleton(uint32_t bodyCmdl) {
   if (const auto own = PortMods::sBodySkeletons.find(bodyCmdl); own != PortMods::sBodySkeletons.end()) {
@@ -1174,20 +1169,36 @@ void Initialize() {
         continue; // as the other mods have it
       }
       const auto from = suitFiles.find(PortCharacters::SamusMod(samus));
-      if (samus != PortCharacters::kSamusPrime && from == suitFiles.end()) {
+      if (from == suitFiles.end()) {
         continue; // not imported
       }
       loose.erase(key);
       looseMod.erase(key);
       sResourceProviders.erase(key);
-      if (samus == PortCharacters::kSamusPrime) {
-        continue;
-      }
       if (const auto file = from->second.find(key); file != from->second.end()) {
         loose[key] = file->second.resource;
         looseMod[key] = file->second.mod;
         sResourceProviders[key] = file->second.folder;
       }
+    }
+  }
+
+  // Zero Suit Samus of Corruption holds Other M's pistol while that is imported too, whichever came first
+  // (PortPrime3Suits::WithOtherMPistol).
+  if (std::any_of(sStatus.mods.begin(), sStatus.mods.end(),
+                  [](const ModInfo& mod) { return mod.name == PortOtherM::kModName && mod.enabled; })) {
+    std::vector<std::pair<uint32_t, uint32_t>> hers;
+    for (const auto& [key, resource] : loose) {
+      if (resource.mod == PortPrime3Suits::kModName && loose.count({key.first, PortPrime3Suits::PistolId(key.second)}) != 0) {
+        hers.push_back(key);
+      }
+    }
+    for (const auto& key : hers) {
+      LooseResource armed = loose.find({key.first, PortPrime3Suits::PistolId(key.second)})->second;
+      armed.id = key.second;
+      armed.mod = PortPrime3Suits::kModName; // whose character she is
+      loose[key] = std::move(armed);
+      sResourceProviders[key] = std::string(sResourceProviders[{key.first, PortPrime3Suits::PistolId(key.second)}]);
     }
   }
 

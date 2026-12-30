@@ -1257,21 +1257,22 @@ bool GripPose(Model& model, const std::vector<PortEchoesSuits::EchoesJoint>& joi
 
 namespace {
 bool SplitCmdl(const Bytes& in, PortEchoesSuits::PrimeCmdl& out, std::string* error);
-bool OtherMPistol(const Io& io, PortEchoesSuits::PrimeCmdl& out, std::map<uint32_t, Bytes>& pictures) {
-  Bytes data;
-  std::string ignored;
-  if (!io.otherM || !io.otherM(Hex8(PortOtherM::PistolId()) + ".CMDL", data) || !SplitCmdl(data, out, &ignored) ||
-      out.materialSets.size() != 1) {
-    return false;
-  }
-  Reader set{out.materialSets[0].data(), out.materialSets[0].size()};
-  for (uint32_t i = 0; i < std::min(set.U32(0), 64u); ++i) {
-    const uint32_t id = set.U32(4 + size_t(i) * 4);
-    if (!io.otherM(Hex8(id) + ".TXTR", pictures[id]) || !io.write(Hex8(id) + ".TXTR", pictures[id])) {
-      return false;
-    }
-  }
-  return !set.bad;
+// The two ways Zero Suit Samus is in a body and in first person: `arms` has a pistol or the port's sidearm.
+bool ArmZeroSuit(const PortCharacterArms::Io& arms, uint32_t skeleton, PortCharacterArms::Body body, std::string* error) {
+  const uint32_t modelId = CharacterId(kZeroSuit, skeleton), skinId = CharacterSkinId(kZeroSuit, skeleton);
+  Bytes primeBones, cinf;
+  return (skeleton != kSkeletons[0] ||
+          PortCharacterArms::WriteArms(arms, modelId, body, PortCharacterArms::kGun_Pistol, error)) &&
+         PortCharacterArms::AttachPistol(arms, body, error) &&
+         (arms.retail(kCINF, skeleton, primeBones) || Fail(error, "Prime's skeleton is missing")) &&
+         PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), body.own, cinf, error) &&
+         ((arms.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(body.cmdl)) &&
+           arms.write(Hex8(skinId) + ".CSKR", body.cskr) && arms.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) ||
+          Fail(error, "could not write it"));
+}
+// Without either, for WithOtherMPistol to start from.
+std::string Unarmed(uint32_t skeleton, const char* extension) {
+  return "." + Hex8(CharacterId(kZeroSuit, skeleton)) + ".unarmed." + extension;
 }
 } // namespace
 
@@ -1404,21 +1405,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
   PortCharacterArms::Io arms;
   arms.retail = io.retail;
   arms.write = io.write;
-  // Other M's pistol and its textures, by their ids there, which this mod has too.
-  std::map<uint32_t, Bytes> pistolPictures;
-  PortEchoesSuits::PrimeCmdl pistol;
-  const bool hasPistol = OtherMPistol(io, pistol, pistolPictures);
-  if (hasPistol) {
-    arms.pistol = [&pistol](PortEchoesSuits::PrimeCmdl& out) {
-      out = pistol;
-      return true;
-    };
-  }
   arms.picture = [&](uint32_t own, Bytes& out) {
-    if (const auto found = pistolPictures.find(own); found != pistolPictures.end()) {
-      out = found->second;
-      return true;
-    }
     for (const auto& [id, mine] : textures) {
       if (mine != own) {
         continue;
@@ -1473,21 +1460,26 @@ bool Import(const Io& io, Result& result, std::string& error) {
         error = std::string(kCharacters[person]) + ": " + why;
         return false;
       }
-      // Its arms in first person: the pistol for Zero Suit Samus, the Federation's weapon for those
-      // who carry it, and what the others have in their own.
+      if (person == kZeroSuit) {
+        if (!io.write(Unarmed(skeleton, "CMDL"), PortEchoesSuits::WriteCmdl(body.cmdl)) ||
+            !io.write(Unarmed(skeleton, "CSKR"), body.cskr) || !io.write(Unarmed(skeleton, "CINF"), cinf) ||
+            !ArmZeroSuit(arms, skeleton, std::move(body), &why)) {
+          error = std::string(kCharacters[person]) + ": " + (why.empty() ? "could not write it" : why);
+          return false;
+        }
+        continue;
+      }
+      // Its arms in first person: the Federation's weapon for those who carry it, and what the others
+      // have in their own.
       const bool wears = person >= 2 && person <= 5;
-      const auto gun = person == 1 ? PortCharacterArms::kGun_Pistol
-                       : wears     ? PortCharacterArms::kGun_None
-                                   : PortCharacterArms::kGun_Own;
+      const auto gun = wears ? PortCharacterArms::kGun_None : PortCharacterArms::kGun_Own;
       if (skeleton == kSkeletons[0] && !PortCharacterArms::WriteArms(arms, modelId, body, gun, &why)) {
         error = std::string(kCharacters[person]) + ", arms: " + why;
         return false;
       }
       // The same weapon is part of the body, for every way it is drawn in.
       bool made = true;
-      if (person == 1) {
-        made = PortCharacterArms::AttachPistol(arms, body, &why);
-      } else if (wears) {
+      if (wears) {
         const int locator = body.own.Find("GUN_LCTR"), elbow = body.own.Find("R_elbow");
         made = locator >= 0 && elbow >= 0;
         if (made) {
@@ -1500,7 +1492,7 @@ bool Import(const Io& io, Result& result, std::string& error) {
                  PortCharacterArms::Attach(body, std::move(sleeve), muzzle, &why);
         }
       }
-      if (made && (person == 1 || wears)) {
+      if (made && wears) {
         Bytes primeBones;
         made = retail(kCINF, skeleton, primeBones) &&
                PortDread::PatchCinfHeads(primeBones.data(), primeBones.size(), body.own, cinf, &why);
@@ -2048,6 +2040,47 @@ bool ImportPirates(const PortEchoesSuits::Io& io, size_t& converted, std::string
         error = std::string(PortEchoesSuits::kForms[form]) + ", arms: " + why;
         return false;
       }
+    }
+  }
+  return true;
+}
+bool WithOtherMPistol(const PistolIo& io, std::string& error) {
+  Bytes data;
+  PortEchoesSuits::PrimeCmdl pistol;
+  if (!io.otherM(Hex8(PortOtherM::PistolId()) + ".CMDL", data) || !SplitCmdl(data, pistol, nullptr) ||
+      pistol.materialSets.size() != 1) {
+    return true;
+  }
+  PortCharacterArms::Io arms;
+  arms.retail = io.retail;
+  arms.pistol = [&pistol](PortEchoesSuits::PrimeCmdl& out) {
+    out = pistol;
+    return true;
+  };
+  arms.picture = [&io](uint32_t id, Bytes& out) {
+    const std::string name = Hex8(id) + ".TXTR";
+    return io.otherM(name, out) || io.prime3(name, out);
+  };
+  // Under ids of their own but the textures.
+  arms.write = [&io](const std::string& name, const Bytes& out) {
+    if (name.size() < 9 || name.compare(8, std::string::npos, ".TXTR") == 0) {
+      return io.write(name, out);
+    }
+    const uint32_t id = uint32_t(std::stoul(name.substr(0, 8), nullptr, 16));
+    return io.write(Hex8(PistolId(id)) + name.substr(8), out);
+  };
+  for (const uint32_t skeleton : kSkeletons) {
+    PortCharacterArms::Body body;
+    Bytes model, cinf;
+    std::string why;
+    if (!io.prime3(Unarmed(skeleton, "CMDL"), model) || !io.prime3(Unarmed(skeleton, "CSKR"), body.cskr) ||
+        !io.prime3(Unarmed(skeleton, "CINF"), cinf)) {
+      return true; // not imported, or by an older version
+    }
+    if (!SplitCmdl(model, body.cmdl, &why) || !PortDread::ParseCinf(cinf.data(), cinf.size(), body.own, &why) ||
+        !ArmZeroSuit(arms, skeleton, std::move(body), &why)) {
+      error = "Zero Suit Samus with Other M's pistol: " + why;
+      return false;
     }
   }
   return true;

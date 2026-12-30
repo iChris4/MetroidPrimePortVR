@@ -59,9 +59,6 @@ uint32_t GunAncs(uint32_t ancs, int suit);
 // Whether the body served there lets its inside show (Dark Samus' last form): it has no depth of its own
 // drawn first then.
 bool SeeThrough(uint32_t bodyCmdl);
-// Whose arm cannon first person shows that way: 0 Prime's (or Dread's, which covers it), 1 Echoes',
-// 2 Corruption's.
-int GunGame();
 
 // The Prime body CMDLs the mod writes (PortEchoesSuits::kTargets and kCopies): cutscene Varia,
 // Gravity, Phazon, the Tallon Phazon copy, in-game Varia, Gravity, Phazon, then the doll's Varia,

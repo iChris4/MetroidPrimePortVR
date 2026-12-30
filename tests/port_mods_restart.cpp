@@ -257,6 +257,28 @@ int main() {
     Set(kBody, kEverySuit, 102);
     Check(served().empty(), "a pirate in Dread's ball");
   }
+  // Zero Suit Samus' pistol is Other M's while that is there; the blue Power Beam goes with the weapon.
+  {
+    const uint32_t hers = PortPrime3Suits::CharacterId(PortPrime3Suits::kZeroSuit, PortEchoesSuits::kDarkBodies[0].cinf);
+    const auto file = [&](const char* name, uint32_t id) {
+      char text[16];
+      std::snprintf(text, sizeof(text), "%08X.CMDL", id);
+      fs::create_directories(root / name);
+      std::ofstream(root / name / text) << "fixture";
+    };
+    file("prime3-suits", hers);
+    file("other-m", PortPrime3Suits::PistolId(hers));
+    PortMods::Initialize();
+    Check(from(hers) == "other-m",
+          "Other M's pistol was not served");
+    fs::remove_all(root / "other-m");
+    PortMods::Initialize();
+    Check(from(hers) == "prime3-suits", "Other M's pistol without Other M");
+    SetArmed(301);
+    Check(BluePowerBeam(), "Dark Samus' beam");
+    SetArmed(102);
+    Check(!BluePowerBeam(), "a trooper's beam");
+  }
   // The sets: one for each suit.
   const auto set = [](int which, int a, int b, int c, int d) {
     Set(kBody, kEverySuit, which);

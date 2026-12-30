@@ -98,8 +98,6 @@ struct Io {
   std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> retail;
   std::function<bool(uint32_t id)> retailId;
   std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
-  // Optional: a file of the other-m mod, whose pistol Zero Suit Samus then holds.
-  std::function<bool(const std::string& name, std::vector<uint8_t>& out)> otherM;
   std::function<void(const std::string& line)> log;
   std::function<bool()> cancelled;
   std::function<void(size_t done, size_t total)> progress;
@@ -110,5 +108,15 @@ struct Result {
 // Converts and writes everything. False on any failure or cancellation, with the reason; the caller
 // then discards what was written.
 bool Import(const Io& io, Result& result, std::string& error);
+
+// Zero Suit Samus with Other M's pistol, under PistolId of her ids, for the loader to serve while both mods
+// are there (port_mods.cpp). Made after either import, with files of the prime3-suits and other-m mods as
+// they are then; does nothing without one of them. False on failure.
+struct PistolIo {
+  std::function<bool(const std::string& name, std::vector<uint8_t>& out)> prime3, otherM;
+  std::function<bool(uint32_t type, uint32_t id, std::vector<uint8_t>& out)> retail;
+  std::function<bool(const std::string& name, const std::vector<uint8_t>& data)> write;
+};
+bool WithOtherMPistol(const PistolIo& io, std::string& error);
 
 } // namespace PortPrime3Suits
