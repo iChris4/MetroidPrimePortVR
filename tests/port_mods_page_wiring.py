@@ -161,7 +161,6 @@ class Wiring(WiringCase):
         other = text[text.index('ImGui::SeparatorText("Other mods");'):]
         own = text[text.index("DrawCharacterMenu();"):text.index('ImGui::SeparatorText("Other mods");')]
         self.assertIn("mod.name == PortRemastered::kImportModName", own)
-        self.assertIn("mod.name == PortDreadSamus::kModName", own)
         self.assertIn("PortCharacters::LoadsByChoice(mod.name)", own)
         self.assertIn("if (own(mod)) {", other)
 
@@ -172,8 +171,9 @@ class Wiring(WiringCase):
             'DrawBuiltinModToggle(PortRemastered::kImportModName, "Use the Remastered models"', prime)
         self.assertIn("DrawRemasteredWarning();", prime)
         self.assertIn("DrawRemasteredImport();", prime)
-        # Metroid Dread: its own switch and import, a sibling of the Prime section.
-        self.assertIn('DrawBuiltinModToggle(PortDreadSamus::kModName, "Use the Dread Suit models"', dread)
+        # Metroid Dread: no switch, as its suits are picked in Select a character; a sibling of the Prime section.
+        self.assertIn("DrawImported(status, PortDreadSamus::kModName);", dread)
+        self.assertNotIn("DrawBuiltinModToggle", dread)
         self.assertIn("DrawDreadSamusImport();", dread)
         # Nothing to switch while the mod is not installed.
         self.assertIn('ImGui::TextDisabled("Not imported yet.");', text)
@@ -274,7 +274,7 @@ class Wiring(WiringCase):
     def test_the_search_reaches_both_built_in_mods_on_the_mods_page(self):
         rows = index_rows(INDEX.read_text())
         for label, keywords in (("Use the Remastered models", "remastered"),
-                                ("Use the Dread Suit models", "dread")):
+                                ("Import##dread", "dread")):
             found = [row for row in rows if row["label"] == label]
             self.assertEqual(len(found), 1, label)
             self.assertEqual(found[0]["page"], "Mods")

@@ -20,7 +20,8 @@ inline constexpr int kVersion = 5;
 // By number, from 1 (PortCharacters).
 inline constexpr const char* kNames[] = {"Kanden", "Noxus", "Samus (Hunters)", "Spire", "Sylux", "Trace", "Weavel"};
 inline constexpr int kCount = int(sizeof(kNames) / sizeof(kNames[0]));
-inline constexpr int kSuitForms[] = {3, 5, 6, 7};
+// A hunter for each suit, as the adventure brings them: Kanden, Spire, Weavel and Sylux.
+inline constexpr int kSuitForms[] = {1, 4, 7, 5};
 
 // Each on every skeleton of Samus' (PortEchoesSuits::kDarkBodies), its own under
 // PortPrime3Suits::SkeletonId(BodyId).

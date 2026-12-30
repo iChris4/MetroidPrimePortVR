@@ -346,6 +346,7 @@ set(MP_PORT_SOURCES
     platform/debug_ui/android_jni.cpp
     platform/debug_ui/archipelago.cpp
     platform/debug_ui/audio.cpp
+    platform/debug_ui/characters.cpp
     platform/debug_ui/cheats.cpp
     platform/debug_ui/controls.cpp
     platform/debug_ui/debug.cpp

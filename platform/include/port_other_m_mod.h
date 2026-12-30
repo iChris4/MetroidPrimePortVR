@@ -24,6 +24,7 @@ inline constexpr const char* kNames[] = {"Samus, Power Suit (Other M)", "Samus, 
                                          "Melissa Bergman",             "Cyborg Zebesian"};
 inline constexpr int kCount = int(sizeof(kNames) / sizeof(kNames[0]));
 inline constexpr int kSuitForms[] = {1, 2, 5, 8};
+inline constexpr int kSuitSoldiers[] = {5, 5, 6, 6}; // the Federation's two
 
 // Each on every skeleton of Samus' (PortEchoesSuits::kDarkBodies), its own under
 // PortPrime3Suits::SkeletonId(BodyId).

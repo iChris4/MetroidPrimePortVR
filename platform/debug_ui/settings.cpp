@@ -530,9 +530,7 @@ const SettingKey kSettingKeys[] = {
     BoolKey< &sOriginalExperience >("original_experience"),
     {"mods_disabled", [](const std::string& value) { sModsDisabled = value; },
      [](std::ostream& out) { out << sModsDisabled; }, false, "a,b", ""},
-    {"dread_first_person_cannon",
-     [](const std::string& value) { PortDreadSamus::SetFirstPersonCannonShown(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortDreadSamus::FirstPersonCannonShown()); }, false, "0", "1"},
+    {"dread_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
     {"echoes_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
     {"shot_door_colours", [](const std::string& value) { PortBeamColours::SetGameColours(std::atoi(value.c_str())); },
      [](std::ostream& out) { out << PortBeamColours::GameColours(); }, false, "1", "0"},

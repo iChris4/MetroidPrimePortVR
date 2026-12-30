@@ -103,7 +103,6 @@ int sGunGame = 0;
 // The beam ANCS whose Federation weapon it serves, and the bodies whose arm it is drawn on.
 std::set<uint32_t> sWeapons;
 std::map<std::pair<int, bool>, int> sBallGlows; // PortHunters::OwnBall, by CPlayerState::EPlayerSuit
-bool sDreadOn = true; // not only loaded for what is picked of it
 std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
 // The first-person gun of each suit (PortPrime3Suits::kSuitNames), when it is a character's: the one the
 // PortArms::GunId ids are of, or the Federation's weapon.
@@ -519,11 +518,6 @@ bool PortDreadSamus::ReplacesBall(int suit, bool spider) {
 bool PortDreadSamus::ReplacesLowBall(int suit, bool spider) {
   return PortMods::sDreadLowBalls.count(BallModel(suit, spider)) != 0;
 }
-namespace {
-bool sDreadCannonShown = true;
-}
-void PortDreadSamus::SetFirstPersonCannonShown(bool shown) { sDreadCannonShown = shown; }
-bool PortDreadSamus::FirstPersonCannonShown() { return sDreadCannonShown; }
 bool PortDreadSamus::ReplacesFirstPersonCannon(int suit) {
   const uint32_t id = FirstPersonCannon(suit);
   if (id == 0 || PortMods::sDreadCannons.count(id) == 0) {
@@ -532,7 +526,7 @@ bool PortDreadSamus::ReplacesFirstPersonCannon(int suit) {
   // CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
   static constexpr int kSuits[] = {0, 2, 1, 3};
   const int gun = PortCharacters::Loaded(PortCharacters::kGun, kSuits[suit]);
-  return gun == PortCharacters::kSamusDread || (gun == PortCharacters::kSamus && sDreadCannonShown && PortMods::sDreadOn);
+  return gun == PortCharacters::kSamusDread;
 }
 bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
 uint32_t PortArms::GunModel(uint32_t ancs) {
@@ -738,7 +732,6 @@ namespace {
 struct SuitKey {
   int suit; // PortPrime3Suits::kSuitNames
   PortCharacters::Part part;
-  bool ball;
 };
 struct SuitFile {
   LooseResource resource;
@@ -752,16 +745,16 @@ std::map<std::pair<uint32_t, uint32_t>, SuitKey> SuitKeys() {
     const auto& body = PortEchoesSuits::kDarkBodies[b];
     const int suit = PortPrime3Suits::kBodySuits[b];
     if (body.cmdl != 0) {
-      out[{kCMDL, body.cmdl}] = {suit, PortCharacters::kBody, false};
+      out[{kCMDL, body.cmdl}] = {suit, PortCharacters::kBody};
     }
     if (body.cskr != 0) {
-      out[{kCSKR, body.cskr}] = {suit, PortCharacters::kBody, false};
+      out[{kCSKR, body.cskr}] = {suit, PortCharacters::kBody};
     }
   }
   for (const auto& ball : PortDreadSamus::kBallTargets) {
     // The balls' suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
     static constexpr int kSuits[] = {0, 2, 1, 3};
-    const SuitKey key{kSuits[ball.suit], PortCharacters::kBody, true};
+    const SuitKey key{kSuits[ball.suit], PortCharacters::kBody};
     // The skins of Prime's three balls.
     const uint32_t skin = ball.cmdl == 0x4E57CE08 ? 0x257861DE : ball.cmdl == 0x223353FE ? 0x491CFC28 : 0x720D40AA;
     out[{kANCS, PortModelVariant::Id(ball.ancs, ball.suit)}] = key;
@@ -770,16 +763,16 @@ std::map<std::pair<uint32_t, uint32_t>, SuitKey> SuitKeys() {
     out[{kCSKR, PortModelVariant::Id(skin, ball.suit)}] = key;
   }
   for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
-    out[{kCMDL, PortArms::kLeftArms[suit].cmdl}] = {suit, PortCharacters::kLeftArm, false};
-    out[{kCSKR, PortArms::kLeftArms[suit].cskr}] = {suit, PortCharacters::kLeftArm, false};
+    out[{kCMDL, PortArms::kLeftArms[suit].cmdl}] = {suit, PortCharacters::kLeftArm};
+    out[{kCSKR, PortArms::kLeftArms[suit].cskr}] = {suit, PortCharacters::kLeftArm};
   }
   // The arm cannon: the ids are the same for Echoes' and Corruption's.
   for (const auto& gun : PortEchoesSuits::kGuns) {
-    out[{kCMDL, PortEchoesSuits::Cannon(gun.cmdl)}] = {0, PortCharacters::kGun, false};
-    out[{kCSKR, PortEchoesSuits::Cannon(gun.cskr)}] = {0, PortCharacters::kGun, false};
+    out[{kCMDL, PortEchoesSuits::Cannon(gun.cmdl)}] = {0, PortCharacters::kGun};
+    out[{kCSKR, PortEchoesSuits::Cannon(gun.cskr)}] = {0, PortCharacters::kGun};
   }
   for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
-    out[{kANCS, PortEchoesSuits::Cannon(ancs)}] = {0, PortCharacters::kGun, false};
+    out[{kANCS, PortEchoesSuits::Cannon(ancs)}] = {0, PortCharacters::kGun};
   }
   return out;
 }
@@ -862,22 +855,12 @@ void Initialize() {
   // Samus' suits by the mod they are of, whichever ends up served (PortCharacters::ESamus).
   std::map<std::string, std::map<std::pair<uint32_t, uint32_t>, SuitFile>> suitFiles;
   const std::map<std::pair<uint32_t, uint32_t>, SuitKey> suitKeys = SuitKeys();
-  bool dreadPicked = false;
-  for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
-    for (const auto part : {PortCharacters::kBody, PortCharacters::kLeftArm, PortCharacters::kGun}) {
-      dreadPicked = dreadPicked || PortCharacters::Loaded(part, suit) == PortCharacters::kSamusDread;
-    }
-  }
   for (const fs::path& modDir : modDirs) {
     ModInfo& info = sStatus.mods.emplace_back();
     info.name = ToUtf8(modDir.filename());
     // Off in the settings, one of the port's own still loads for what is picked of it.
     const bool on = std::find(disabled.begin(), disabled.end(), info.name) == disabled.end();
-    info.enabled = sStatus.active && (on || PortCharacters::LoadsByChoice(info.name) ||
-                                      (info.name == PortDreadSamus::kModName && dreadPicked));
-    if (info.name == PortDreadSamus::kModName) {
-      sDreadOn = on;
-    }
+    info.enabled = sStatus.active && (on || PortCharacters::LoadsByChoice(info.name));
     // An import is told by its stamp, or by the folder name an import without one (before the
     // stamp existed) was installed under. Checked even when disabled: it is still out of date.
     {
@@ -1185,13 +1168,7 @@ void Initialize() {
     for (const auto& [key, of] : suitKeys) {
       const int samus = of.part == PortCharacters::kGun ? cannon : PortCharacters::Loaded(of.part, of.suit);
       if (!PortCharacters::IsSamus(samus)) {
-        // Not Samus: Prime's balls, unless one of its own is served below.
-        if (const auto now = loose.find(key); of.ball && now != loose.end() && now->second.mod == PortDreadSamus::kModName) {
-          loose.erase(now);
-          looseMod.erase(key);
-          sResourceProviders.erase(key);
-        }
-        continue;
+        continue; // Prime's balls, unless one of its own is served below
       }
       if (samus == PortCharacters::kSamus) {
         continue; // as the other mods have it

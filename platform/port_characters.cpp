@@ -24,12 +24,12 @@ struct Choice {
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
 bool sCloak = true;
 std::set<uint32_t> sCloaked;
+} // namespace
 
 bool Known(int character) {
   const int game = Game(character);
-  return (character >= 0 && character < kSamusCount) || (character > 0 && game >= 1 && game < kGameCount && Number(character) <= Count(game));
+  return (character >= 0 && character < kSamusCount) || character == 399 || character == 599 || (character > 0 && game >= 1 && game < kGameCount && Number(character) <= Count(game));
 }
-} // namespace
 
 int Count(int game) {
   switch (game) {
@@ -50,6 +50,9 @@ const char* Name(int character) {
     return Known(character) ? kSamusNames[character] : kSamusNames[0];
   }
   const int number = Number(character);
+  if (number == kFederation) {
+    return "A Federation soldier for each suit";
+  }
   if (number == 0) {
     return Game(character) == 5   ? "A character for each suit"
            : Game(character) == 4 ? "A hunter for each suit"
@@ -79,7 +82,7 @@ bool LoadsByChoice(const std::string& mod) {
       return true;
     }
   }
-  return false;
+  return mod == PortDreadSamus::kModName;
 }
 
 int SameArm(int part, int character) {
@@ -90,7 +93,7 @@ int SameArm(int part, int character) {
   // Those that differ in colour at most: the Troopers' of Prime, its Flying and Aqua Pirates', Echoes'
   // pirates' with their dark ones', Corruption's with the armoured ones'. The Federation's weapon is one.
   static constexpr Same kSame[] = {
-      {102, 105, 102, kPartCount}, {107, 108, 107, kPartCount}, {203, 204, 203, kPartCount},
+      {102, 105, 102, kPartCount}, {109, 109, 102, kPartCount}, {107, 108, 107, kPartCount}, {203, 204, 203, kPartCount},
       {205, 206, 205, kPartCount}, {311, 311, 309, kPartCount}, {312, 312, 310, kPartCount},
       {303, 306, 304, kGun},       {304, 305, 304, kLeftArm},   {506, 506, 504, kGun},
       {505, 506, 505, kLeftArm}};
@@ -129,16 +132,22 @@ int Get(Part part, int suit) {
 int Wanted(Part part, int suit) {
   const Choice& choice = sChoices[part];
   const int character = choice.suits[suit] != kSame ? choice.suits[suit] : choice.all;
-  if (character == kOwn) {
-    return Wanted(kBody, suit);
-  }
+  return character == kOwn ? Wanted(kBody, suit) : OfSuit(character, suit);
+}
+int OfSuit(int character, int suit) {
   if (character == kSamusHunters) {
     return 403;
   }
   if (character == kSamusOtherM) {
     return suit == 0 ? 501 : 502;
   }
-  if (character > 0 && Number(character) == 0) {
+  if (character == 399) {
+    return 300 + PortPrime3Suits::kSuitTroopers[suit];
+  }
+  if (character == 599) {
+    return 500 + PortOtherM::kSuitSoldiers[suit];
+  }
+  if (IsSet(character)) {
     const int game = Game(character);
     return character + (game == 1   ? PortPrimePirates::kSuitForms[suit]
                         : game == 2 ? PortEchoesSuits::kSuitForms[suit]

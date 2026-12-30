@@ -3591,17 +3591,6 @@ void CmdHelmetVisorFx() {
   Finish();
 }
 
-void CmdDreadCannon() {
-  const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortDreadSamus::SetFirstPersonCannonShown(value == "1");
-  } else if (!value.empty()) {
-    return Finish("usage: dreadcannon [0|1]");
-  }
-  Out(PortDreadSamus::FirstPersonCannonShown() ? "dreadcannon 1" : "dreadcannon 0");
-  Finish();
-}
-
 void CmdCharacter() {
   using namespace PortCharacters;
   static constexpr const char* kParts[] = {"body", "left", "gun"};
@@ -5264,8 +5253,6 @@ const CommandSpec kCommands[] = {
     {"helmet", CmdHelmetVisorFx, nullptr,
      "helmet <0|1>, visorfx <0|1> show (1) or hide (0) the helmet and visor effects"},
     {"visorfx", CmdHelmetVisorFx, nullptr, ""},
-    {"dreadcannon", CmdDreadCannon, nullptr,
-     "dreadcannon [0|1]   the Dread arm cannon in first person (dread_first_person_cannon); prints it"},
     {"character", CmdCharacter, nullptr,
      "character [body|left|gun] [suit] [n]  who is played and with whose arms: 100 Prime's, 200 Echoes', 300 "
      "Corruption's plus the character's number, 0 Samus, -1 as every suit, -2 the body's own; from the next mod reload"},

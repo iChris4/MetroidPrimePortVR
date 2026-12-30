@@ -331,7 +331,7 @@ otherwise.
 ### Characters
 
 Under F1 > Mods > Select a character, below the imports: whose suits Samus wears or who is played in her place,
-from the imports of all the games in one list. Each choice is for every suit, and **A mix for each suit** gives one its own.
+from the imports of all the games in one list. Each choice is for every suit, and the table under them (**Suit by suit**) shows what that comes to and gives one its own.
 
 - **Character** (`character`) puts a body in place of the suit's, in third person, cutscenes and the pause
   screen. Each has a skeleton of its own, and a pirate fires from the weapon it carries.
@@ -340,9 +340,9 @@ from the imports of all the games in one list. Each choice is for every suit, an
   at once; what is picked is what shows, and a suit that game lacks is Prime's own (Echoes and Corruption have no
   Power Suit here). She rolls in that game's Morph Balls with the Spider Ball too; Hunters has one, Other M two. The
   other characters roll in Prime's, but Dark Samus and the hunters. Normal (0, the default) is the game as it is,
-  with Dread's or Remastered's suits if that mod is on. The mods
+  with Remastered's suits if that mod is on. The mods
   `prime-pirates`, `echoes-suits`, `prime3-suits`, `hunters` and `other-m` load whenever they are there, since
-  nothing of theirs shows unless picked, and `dread-samus` does too once it is. Echoes' and Corruption's arm
+  nothing of theirs shows unless picked, and so does `dread-samus`. Echoes' and Corruption's arm
   cannons cannot both be in use in one mix: the first suit that asks for one decides.
 - **Left arm** (`character_left_arm`) and **Weapon arm** (`character_gun_arm`) are the first person's: the
   character's own (-2, the default), one of Samus' or any other's; arms that are the same are listed once. The left arm is
@@ -351,14 +351,17 @@ from the imports of all the games in one list. Each choice is for every suit, an
   hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port.
 - For a suit, `_power`, `_varia`, `_gravity` or `_phazon` after the name; -1, the default, is as every suit.
 - The numbers: 0 to 7 Samus, as above. Prime's Space Pirates: 101 the common one, 102 to 105 the Power, Ice, Wave and Plasma
-  Troopers, 106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate. Echoes: 201 Dark Samus, 202 her
+  Troopers, 106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate, 109 the Phazon Trooper (the Ice
+  Trooper with blue lights, made for the port). Echoes: 201 Dark Samus, 202 her
   last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
   Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
   307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
   Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. Other M:
   501 Samus in the Power Suit, 502 in the Varia Suit, 503 in the Zero Suit, 504 Adam Malkovich, 505 a Galactic
   Federation soldier, 506 a heavy one, 507 Melissa Bergman, 508 the Cyborg Zebesian. 100, 200, 300, 400 and 500 are
-  one of that game for each suit.
+  one of that game for each suit (Power, Varia, Gravity, Phazon): Prime's Space Pirate, Shadow Pirate, Flying Pirate
+  and Phazon Trooper; the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
+  Federation's two of Corruption and of Other M, the stronger from the Gravity Suit on.
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
 
@@ -404,8 +407,8 @@ Gravity and Phazon Suit bodies and Morph Balls from your own Metroid Dread `.nsp
 `prod.keys`, in place of Prime's, in cutscenes, the Morph Ball transitions and the third-person
 camera.
 
-- It is a mod of its own, `dread-samus`, so it has a switch of its own and turns off without
-  touching the Remastered models. Its section sits beside Prime Remastered, not under it.
+- It is a mod of its own, `dread-samus`, with no switch: its suits, Morph Balls and arm cannon show when Samus
+  (Dread) is picked in Select a character, and are gone when another is.
 - It shares the `prod.keys` row above both sections and the import worker with the Remastered
   import (only one of the two runs at a time).
 - From a terminal: `--import-dread-samus`, with the same arguments as `--import-remastered`.

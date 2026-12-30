@@ -16,16 +16,17 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 4: the Flying and Aqua Pirates.
 // 5: their weapons straight before the eyes, the Flying and Aqua Pirates' on the right.
 // 6: left hands where Prime's is, the Shadow Pirate armed, the Flying Pirates' feet the right way round.
-inline constexpr int kVersion = 6;
+// 7: the Phazon Trooper.
+inline constexpr int kVersion = 7;
 
 // By number (PortCharacters).
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
                                          "Ice Trooper", "Wave Trooper", "Plasma Trooper",
-                                         "Shadow Pirate", "Flying Pirate", "Aqua Pirate"};
+                                         "Shadow Pirate", "Flying Pirate", "Aqua Pirate",
+                                         "Phazon Trooper"}; // the Ice Trooper with blue lights, not of the game
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
-// A pirate for each suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest, each near its
-// suit's colour.
-inline constexpr int kSuitForms[] = {1, 2, 4, 5};
+// A pirate for each suit (PortPrime3Suits::kSuitNames).
+inline constexpr int kSuitForms[] = {1, 6, 7, 9};
 
 // Each on every skeleton of Samus' (PortEchoesSuits::kDarkBodies), its own under
 // PortPrime3Suits::SkeletonId(BodyId).

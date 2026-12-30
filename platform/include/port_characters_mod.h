@@ -12,7 +12,7 @@ namespace PortCharacters {
 // pirate, a hunter or a character of that game for each suit.
 // Samus' own suits, by the game they are of: her bodies, Morph Balls, left arms and arm cannon.
 enum ESamus {
-  kSamus = 0, // the game's, as Dread's or Remastered's mod has them when it is on
+  kSamus = 0, // the game's, as Remastered's mod has them when it is on
   kSamusPrime = 1,
   kSamusEchoes = 2,
   kSamusPrime3 = 3,
@@ -45,9 +45,15 @@ inline constexpr int kGameCount = int(sizeof(kGames) / sizeof(kGames[0]));
 constexpr int Game(int character) { return character / 100; }
 constexpr int Number(int character) { return character % 100; }
 constexpr int ShadowPirate() { return 106; }
+// One of its characters for each suit: its hundred, and its hundred plus this for the Federation's of
+// Corruption and Other M.
+inline constexpr int kFederation = 99;
+constexpr bool IsSet(int character) { return character >= 100 && (Number(character) == 0 || Number(character) == kFederation); }
+int OfSuit(int character, int suit); // which that is; any other is itself
 // How many characters that game has: 1 to Count(game).
 int Count(int game);
 const char* Name(int character);
+bool Known(int character); // one of those, or a set
 
 // The body, and the two arms of the first person. Suits as PortPrime3Suits::kSuitNames.
 enum Part { kBody, kLeftArm, kGun, kPartCount };

@@ -48,6 +48,8 @@ inline constexpr const char* kSuitNames[kSuitCount] = {"Power Suit", "Varia Suit
 inline constexpr int kBodySuits[] = {0, 1, 1, 2, 3, 3, 0, 1, 2, 3, 0, 1, 2, 3};
 // A pirate for each suit, from the weakest to the strongest.
 inline constexpr int kSuitPirates[kSuitCount] = {9, 10, 12, 11};
+// The Federation's two, the PED one for the suits of more power.
+inline constexpr int kSuitTroopers[kSuitCount] = {4, 4, 5, 5};
 
 // The Federation's arm weapon as a first-person gun, for those who wear one (PortCharacters): each
 // beam's ANCS and its model go under a variant id, as Cannon's do.

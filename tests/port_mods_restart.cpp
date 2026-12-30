@@ -206,7 +206,7 @@ int main() {
   };
   using namespace PortCharacters;
   PortMods::Initialize();
-  Check(from(body) == "dread-samus" && from(gun).empty(), "Dread's suit is not there, or a cannon nobody picked is");
+  Check(from(body).empty() && from(gun).empty(), "a suit nobody picked was served");
   disabled = "dread-samus/prime3-suits";
   PortMods::Initialize();
   Check(from(body).empty() && from(gun).empty(), "a suit nobody picked was served");
@@ -250,11 +250,21 @@ int main() {
       PortMods::Initialize();
       return fs::path(PortMods::ResourceProvider(0x414e4353, PortModelVariant::Id(ball.ancs, 2))).filename().string();
     };
-    Set(kBody, kEverySuit, kSamus);
+    Set(kBody, kEverySuit, kSamusDread);
     Check(served() == "dread-samus", "Dread's ball");
+    Set(kBody, kEverySuit, kSamus);
+    Check(served().empty(), "Dread's ball with nothing picked");
     Set(kBody, kEverySuit, 102);
     Check(served().empty(), "a pirate in Dread's ball");
   }
+  // The sets: one for each suit.
+  const auto set = [](int which, int a, int b, int c, int d) {
+    Set(kBody, kEverySuit, which);
+    return Wanted(kBody, 0) == a && Wanted(kBody, 1) == b && Wanted(kBody, 2) == c && Wanted(kBody, 3) == d;
+  };
+  Check(set(100, 101, 106, 107, 109), "a pirate for each suit");
+  Check(set(400, 401, 404, 407, 405), "a hunter for each suit");
+  Check(set(399, 304, 304, 305, 305) && set(599, 505, 505, 506, 506), "a Federation soldier for each suit");
   Set(kBody, kEverySuit, kSamusHunters);
   Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
   Set(kBody, kEverySuit, kSamusOtherM);

@@ -70,8 +70,8 @@ It is staged in `<mods>/.dread-samus.staging` and moved over
 quit interrupted applies at the next start. A cancelled or failed import leaves
 nothing behind.
 
-To get the retail game back, uncheck it on the Mods page (it is kept as
-`dread-samus` in `mods_disabled` in the settings file) or delete the folder.
+To get the retail game back, pick another Samus in Mods > Select a character
+(Normal is the game's) or delete the folder.
 Either shows when the mods are reloaded, at the next start.
 
 ## What it does, in brief
@@ -125,9 +125,8 @@ fitted along Prime's barrel. Its lights take the beam's colour: one copy of the
 light material per beam, from Prime's beam tints. The cannon is rolled 30
 degrees so its side light faces the camera; seen straight from behind, its
 wide back end hides it. The left hand stays
-retail. Mods > Metroid Dread's "Dread arm cannon in first person"
-(`dread_first_person_cannon`, on by default; console `dreadcannon 0|1`) turns
-it off for Prime's own arm cannon, at once, keeping the Dread bodies.
+retail. It is the weapon arm of Samus (Dread) in Mods > Select a character,
+where another can be picked with the Dread bodies.
 
 Version 7 also dresses the pause screen's Samus (`ANCS_ItemScreenSamus`, CINF
 `F76E70A6`): each suit's first part is the Dread body, and the doll then leaves

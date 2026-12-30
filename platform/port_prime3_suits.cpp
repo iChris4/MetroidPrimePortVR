@@ -1712,6 +1712,7 @@ constexpr Pirate kPrimePirates[] = {
     {0x7B3904EB, 0x1016AB3D}, {0xF8691B86, 0x9346B450}, {0x45E6DE5B, 0x2EC9718D},
     {0x5EB5ADFA, 0x359A022C}, {0x202AC74C, 0x4B05689A}, {0x5D2E422C, 0x3601EDFA},
     {0x0AF13E64, 0x61DE91B2, kFlyingBones}, {0x392A6CF7, 0x5205C321, kFlyingBones},
+    {0x45E6DE5B, 0x2EC9718D},
 };
 static_assert(std::size(kPrimePirates) + 1 == size_t(PortPrimePirates::kFormCount));
 constexpr Pirate kEchoesPirates[] = {
@@ -1723,6 +1724,10 @@ static_assert(std::size(kEchoesPirates) + PortEchoesSuits::kFirstPirate == size_
 // register); as Samus' body it has no such register, so their textures take it.
 constexpr uint32_t kPowerLights[] = {0x2B688D6D, 0xEE6241CB, 0xC27C648E};
 constexpr uint32_t kPowerColour[3] = {253, 239, 86};
+// The Phazon Trooper's: the Ice Trooper's white lights in blue.
+constexpr int kPhazonTrooper = 9;
+constexpr uint32_t kIceLights[] = {0xCBF8B2C0, 0xAC6BAEE7, 0xBA05652C};
+constexpr uint32_t kPhazonColour[3] = {40, 130, 255};
 
 bool Tint(Bytes& texture, const uint32_t (&colour)[3]) {
   return PortCharacterArms::Recolour(texture, [&colour](float (&rgb)[3]) {
@@ -1939,7 +1944,9 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       }
       for (uint32_t t = 0; t < count; ++t) {
         const uint32_t id = Reader{set.data(), set.size()}.U32(4 + size_t(t) * 4);
-        const uint32_t own = PortModelVariant::Id(id, echoes ? 0x504952 : 0x504931); // "PIR", "PI1"
+        const bool blue = !echoes && form == kPhazonTrooper &&
+                          std::find(std::begin(kIceLights), std::end(kIceLights), id) != std::end(kIceLights);
+        const uint32_t own = PortModelVariant::Id(id, echoes ? 0x504952 : blue ? 0x504939 : 0x504931); // "PIR", "PI9", "PI1"
         Set32(set, 4 + size_t(t) * 4, own);
         if (!written.insert(own).second) {
           continue;
@@ -1949,8 +1956,8 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
           error = what + ": texture " + Hex8(id) + " is missing.";
           return false;
         }
-        if (!echoes && std::find(std::begin(kPowerLights), std::end(kPowerLights), id) != std::end(kPowerLights) &&
-            !Tint(picture, kPowerColour)) {
+        const bool yellow = !echoes && std::find(std::begin(kPowerLights), std::end(kPowerLights), id) != std::end(kPowerLights);
+        if ((yellow && !Tint(picture, kPowerColour)) || (blue && !Tint(picture, kPhazonColour))) {
           error = what + ": texture " + Hex8(id) + " is not of a known format.";
           return false;
         }

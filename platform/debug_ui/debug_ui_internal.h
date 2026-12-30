@@ -348,6 +348,10 @@ extern bool sSettingsLogged;
 
 using namespace DebugUi;
 
+namespace PortMods {
+struct Status;
+}
+
 namespace PortDebug {
 // Flick Stick's turn this tick (radians, right positive) for the right stick at
 // (x, y); false when the stick aims as usual instead (input.cpp).
@@ -516,7 +520,9 @@ void DrawPrime3SuitsImport();
 void DrawMods();
 // remastered.cpp: the Mods page's built-in mods (Remastered's models, Dread's Samus).
 void DrawBuiltinMods();
+// characters.cpp: who is played (port_characters_mod.h).
 void DrawCharacterMenu();
+bool ModImportStale(const PortMods::Status& status, const char* modName);
 
 // game_sections.cpp
 void DrawCutscenesSection();

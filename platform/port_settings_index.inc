@@ -260,8 +260,6 @@
 {"Mods", "", "Built-in mods > Prime Remastered > Import > What to import", "Text", "remastered import parts text strings skip"},
 {"Mods", "", "Built-in mods > Prime Remastered > Import > What to import", "Movies", "remastered import parts movies fmv skip ffmpeg"},
 {"Mods", "", "Built-in mods > Prime Remastered > Import > What to import", "Gallery", "remastered import parts gallery extras skip"},
-{"Mods", "", "Built-in mods > Metroid Dread", "Use the Dread Suit models", "dread samus metroid suit models mod enable disable toggle on off"},
-{"Mods", "", "Built-in mods > Metroid Dread", "Dread arm cannon in first person", "dread samus arm cannon gun first person viewmodel weapon show hide toggle"},
 {"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "Load Prime 3 or Trilogy disc image", "prime 3 corruption mp3 trilogy suit samus import"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Load Trilogy disc image", "trilogy wii radial wheel beam visor menu import"},
 {"Mods", "", "Built-in mods > Metroid Prime Trilogy", "Use the Trilogy import", "trilogy wii hud radial languages mod enable disable"},

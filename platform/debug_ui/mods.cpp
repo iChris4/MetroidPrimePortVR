@@ -457,7 +457,7 @@ void DrawDreadSamusImport() {
   ImGui::TextWrapped(
       "Puts Samus's Power, Varia, Gravity and Phazon Suit bodies and Morph Balls from your own Metroid Dread in place "
       "of Prime's. Needs the game's .nsp or .xci and your console's prod.keys. "
-      "Phazon takes Dread's Metroid Suit. It is the dread-samus mod: switch it off above.");
+      "Phazon takes Dread's Metroid Suit. It is the dread-samus mod: pick from it in Select a character.");
   ImGui::BeginDisabled(state.running);
 #if defined(__ANDROID__)
   if (ImGui::Button("Load Metroid Dread image##dread-image")) {
@@ -894,8 +894,7 @@ void DrawMods() {
     const std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
     for (const PortMods::ModInfo& mod : status.mods) {
       const bool on = std::find(disabled.begin(), disabled.end(), mod.name) == disabled.end() ||
-                      PortCharacters::LoadsByChoice(mod.name) ||
-                      (mod.name == PortDreadSamus::kModName && PortCharacters::Wants(PortCharacters::kSamusDread));
+                      PortCharacters::LoadsByChoice(mod.name);
       const bool wanted = ModsEnabled() && on;
       restartRequired = restartRequired || (wanted && mod.pendingRestart);
       changed = changed || (wanted != mod.enabled && !(wanted && mod.pendingRestart));
@@ -944,7 +943,7 @@ void DrawMods() {
 
   // The mods folder's other mods: the port's own are the sections above.
   const auto own = [](const PortMods::ModInfo& mod) {
-    return mod.name == PortRemastered::kImportModName || mod.name == PortDreadSamus::kModName ||
+    return mod.name == PortRemastered::kImportModName ||
            mod.name.rfind("trilogy-", 0) == 0 || PortCharacters::LoadsByChoice(mod.name);
   };
   const bool others = !std::all_of(status.mods.begin(), status.mods.end(), own);
