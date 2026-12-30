@@ -1,5 +1,7 @@
 // Device-aware HD texture replacement loading; see port_textures.h.
 
+#include "port_character_textures.h"
+#include "port_utf8_path.h"
 #include "port_textures.h"
 
 #include "port_log.h"
@@ -36,6 +38,9 @@ struct Layer {
 // show the key or button it is bound to, whatever art the pack has for it.
 Layer sBuiltIn{"built-in", 0};
 Layer sUser{"user", 1};
+// The imported characters' (PortCharacterTextures), under that pack.
+Layer sCharacters{"character", 0};
+std::atomic<bool> sCharactersPending{false};
 std::string sDevice = "keyboard";
 std::atomic<bool> sUserPending{false};
 std::atomic<bool> sUserRemove{false};
@@ -265,6 +270,16 @@ void ApplyPendingUserPack() {
   }
 }
 
+void LoadCharacters() {
+  // Made by its import alone: a folder that is not there is not looked for (Aurora would create it).
+  std::error_code ec;
+  if (!sCharacters.root.empty() && std::filesystem::is_directory(PortUtf8::FromUtf8(sCharacters.root), ec)) {
+    Load(sCharacters, true);
+  } else {
+    Unload(sCharacters);
+  }
+}
+
 void LoadUser(bool force) {
   if (sUserOn) {
     Load(sUser, force);
@@ -285,11 +300,16 @@ void Initialize(const char* root, const char* userRoot) {
     std::error_code ec;
     std::filesystem::create_directories(sUser.root, ec);
   }
+  sCharacters.root = PortCharacterTextures::Folder();
   Load(sBuiltIn, true);
+  LoadCharacters();
   LoadUser(true);
 }
 
 void Poll() {
+  if (sCharactersPending.exchange(false, std::memory_order_acq_rel)) {
+    LoadCharacters();
+  }
   if (sUserPending.exchange(false, std::memory_order_acq_rel)) {
     ApplyPendingUserPack();
     LoadUser(true);
@@ -314,6 +334,8 @@ void Poll() {
   PortLog::Write("metroid_prime_port: switched the texture set to '%s' in %llu ms\n", device,
                  static_cast<unsigned long long>((SDL_GetTicksNS() - startNs) / 1000000ull));
 }
+
+void RequestCharacterReload() { sCharactersPending.store(true, std::memory_order_release); }
 
 void RequestUserPackReload() { sUserPending.store(true, std::memory_order_release); }
 

@@ -540,6 +540,9 @@ set(MP_PORT_SOURCES
     platform/port_character_arms.cpp
     platform/port_characters.cpp
     platform/port_pirate_eyes.cpp
+    platform/port_trooper_lights.cpp
+    platform/port_character_textures.cpp
+    platform/port_character_textures_import.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
     platform/port_dread_bcmdl.cpp
@@ -1998,6 +2001,10 @@ if(MP_BUILD_TESTS)
             platform/port_dread_reskin.cpp platform/port_dread_bcmdl.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
+    # The names and hash a texture pack finds an imported character's textures by.
+    mp_port_test(port_character_textures_tests
+        SOURCES tests/port_character_textures.cpp platform/port_character_textures.cpp
+        INCLUDES platform/include)
     # The moving parts of a gun from another game: clips, the way between them, a damaged file.
     mp_port_test(port_gun_moves_tests
         SOURCES tests/port_gun_moves.cpp platform/port_gun_moves.cpp

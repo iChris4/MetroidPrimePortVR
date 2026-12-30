@@ -15,6 +15,7 @@ public:
   // `cmdl` is the body's (PortDreadSamus::CutsceneBody and the like), 0 for none; `body` stands at `xf`.
   void Update(uint32_t cmdl, const CModelData* body, const CTransform4f& xf, float dt);
   void Clear();
+  void Render(float alpha) const; // at once
   // With what the renderer sorts, while the body is drawn.
   void AddToRenderer() const;
 

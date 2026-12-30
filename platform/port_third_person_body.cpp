@@ -10,6 +10,7 @@
 #include "port_prime3_suits_mod.h"
 #include "port_characters_mod.h"
 #include "port_pirate_eyes.h"
+#include "port_trooper_lights.h"
 #include "port_shell.h"
 #include "port_third_person.h"
 
@@ -1860,6 +1861,7 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
   const float cloak = PortCharacters::CloakAlpha(PortDreadSamus::CutsceneBody(s.loadedChar), CGraphics::GetSecondsMod900());
   s.eyesXf = xf;
   s.eyesDrawn = cloak >= 1.f;
+  PortTrooperLights::SetBody(PortDreadSamus::CutsceneBody(s.loadedChar));
   s.body->Touch(mgr, 0);
   s.body->Render(mgr, xf, lights,
                  cloak < 1.f ? CModelFlags(CModelFlags::kT_Blend, 0,

@@ -52,6 +52,7 @@ constexpr bool IsSet(int character) { return character >= 100 && (Number(charact
 int OfSuit(int character, int suit); // which that is; any other is itself
 // The CMDL id of the import for the body served under Prime's `cmdl`, or 0.
 uint32_t ServedBody(uint32_t cmdl);
+int ServedCharacter(uint32_t cmdl); // whose that is, or 0
 // How many characters that game has: 1 to Count(game).
 int Count(int game);
 const char* Name(int character);
@@ -99,6 +100,11 @@ bool Cloak();
 void ClearCloaked();
 void AddCloaked(uint32_t id); // a body's CMDL or a gun's ANCS
 float CloakAlpha(uint32_t id, float seconds);
+
+// Prime's troopers' lights take the colour of the beam selected, the picked one or the other game's when there
+// is one (setting trooper_beam_lights, on by default); off, each has its own.
+void SetTrooperLights(bool byBeam);
+bool TrooperLights();
 
 // Whose weapon the first person has, as the gun last loaded (PortEchoesSuits::GunAncs). Dark Samus' and the
 // Phazon Trooper's Power Beam is blue (port_beam_colours.h).

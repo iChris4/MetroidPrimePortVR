@@ -108,6 +108,7 @@ std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
 // PortArms::GunId ids are of, or the Federation's weapon.
 uint32_t sSuitGun[PortPrime3Suits::kSuitCount + 1] = {}; // the last, of PortCharacters::kFlyingSuit
 bool sSuitWeapon[PortPrime3Suits::kSuitCount + 1] = {};
+std::map<uint32_t, int> sServedCharacters; // PortCharacters::ServedCharacter
 std::map<uint32_t, uint32_t> sServedBodies; // PortCharacters::ServedBody
 // PortHunters::BallOf: the hunter whose alternate form (or PortOtherM::BallKey) is each suit's ball, by CPlayerState::EPlayerSuit, the
 // setting hunters_smooth_textures and what the mods last loaded with.
@@ -530,6 +531,10 @@ bool PortDreadSamus::ReplacesFirstPersonCannon(int suit) {
   return gun == PortCharacters::kSamusDread;
 }
 bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
+int PortCharacters::ServedCharacter(uint32_t cmdl) {
+  const auto found = PortMods::sServedCharacters.find(cmdl);
+  return found != PortMods::sServedCharacters.end() ? found->second : 0;
+}
 uint32_t PortCharacters::ServedBody(uint32_t cmdl) {
   const auto found = PortMods::sServedBodies.find(cmdl);
   return found != PortMods::sServedBodies.end() ? found->second : 0;
@@ -810,6 +815,7 @@ void Initialize() {
   sDreadSkeletons.clear();
   sBodySkeletons.clear();
   sServedBodies.clear();
+  sServedCharacters.clear();
   sEchoesBodies.clear();
   sDarkSamusBodies.clear();
   sEchoesGuns.clear();
@@ -1261,6 +1267,7 @@ void Initialize() {
         continue;
       }
       sServedBodies[body.cmdl] = modelId;
+      sServedCharacters[body.cmdl] = character;
       // Its own feet, visor and hands: PortDreadSamus::Replaces, HasOwnCannon.
       sEchoesBodies.insert(body.cmdl);
       sDarkSamusBodies.insert(body.cmdl);

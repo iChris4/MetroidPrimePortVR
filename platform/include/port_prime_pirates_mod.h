@@ -20,7 +20,8 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 6: left hands where Prime's is, the Shadow Pirate armed, the Flying Pirates' feet the right way round.
 // 7: the Phazon Trooper.
 // 8: the fire in their eyes, the Aqua Pirate's arms solid, his lights and the Flying Pirate's their own.
-inline constexpr int kVersion = 8;
+// 9: the troopers' lights in a colour given as they are drawn, fire in every pirate's eyes.
+inline constexpr int kVersion = 9;
 
 // By number (PortCharacters).
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
@@ -37,6 +38,9 @@ inline constexpr int kFlying = 7;
 // PortPrime3Suits::SkeletonId(BodyId).
 constexpr uint32_t BodyId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310000 + form * 2); }
 constexpr uint32_t SkinId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310001 + form * 2); }
+
+// The Power, Ice, Wave, Plasma and Phazon Troopers.
+constexpr bool Trooper(int form) { return (form >= 2 && form <= 5) || form == 9; }
 
 // Beside a body, the fire in its eyes: the PART, the joint, where from it in the rest pose, its size, and 1 when only
 // what makes it moves with the head, 2 when all of it does.

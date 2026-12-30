@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "port_characters_mod.h"
 #include "MetroidPrime/ScriptObjects/CScriptPlayerActor.hpp"
 #include "port_dread_samus_mod.h"
@@ -217,6 +220,7 @@ void CScriptPlayerActor::Render(const CStateManager& mgr) const {
   if (phazonSuit && !shell) {
     GXSetDstAlpha(GX_TRUE, 255);
   }
+  PortTrooperLights::SetBody(PortDreadSamus::CutsceneBody(x2e8_suitRes.GetCharacterNodeId()));
   CPhysicsActor::Render(mgr);
   // The Dread Samus body (port_dread_samus_mod.h) carries its own cannon: Prime's is not drawn on it.
   const bool gun = HasGunModelData() && HasModelData() &&

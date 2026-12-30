@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "MetroidPrime/Player/CPlayer.hpp"
 
 #include "port_console.h"
@@ -3010,6 +3013,9 @@ void CPlayer::Render(const CStateManager& mgr) const {
   if (PortFreeCam::ShowPlayer() || PortThirdPerson::Active()) {
     firstPerson = false;
   }
+#endif
+#ifdef TARGET_PC
+  PortTrooperLights::SetBody(PortDreadSamus::InGameBody(x7cc_transitionSuit));
 #endif
   if (!firstPerson && doRender) {
     bool doTransitionRender = false;

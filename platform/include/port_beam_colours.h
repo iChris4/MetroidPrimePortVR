@@ -41,6 +41,8 @@ void SetGameColours(int game);
 int GameColours();
 // The colour of a beam's doors with those; nullopt = the game's.
 std::optional<uint32_t> DoorColour(int beam);
+// The colour a beam's shots show now when it is not Prime's own: picked, a game's, or the blue Power Beam.
+std::optional<uint32_t> ShownColour(int beam);
 // What a Scope takes for a door's shield: kDoor + the beam. DoorOfModel and DoorOfTexture find it by
 // the shield's CMDL and by the force field's colour texture; -1 = no beam door.
 inline constexpr int kDoor = 8;

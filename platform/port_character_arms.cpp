@@ -566,6 +566,9 @@ bool WriteLeft(const Io& io, uint32_t bodyId, const Body& body, std::string* err
     return false;
   }
   const uint32_t id = PortArms::LeftId(bodyId);
+  if (io.left) {
+    io.left(model);
+  }
   return (io.write(Hex8(id) + ".CMDL", PortEchoesSuits::WriteCmdl(model)) &&
           io.write(Hex8(PortArms::LeftSkinId(bodyId)) + ".CSKR", cskr) &&
           io.write(Hex8(PortPrime3Suits::SkeletonId(id)) + ".CINF", cinf)) ||

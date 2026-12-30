@@ -1921,6 +1921,26 @@ void Solid(PortEchoesSuits::PrimeCmdl& cmdl) {
     }
   }
 }
+
+// A trooper's lights in the colour the game gives (GX_TEVREG1, as CSpacePirate's x8cc_trooperColor, which
+// PortTrooperLights sets): `lights` has, for each of its light textures, the one to be coloured.
+void Colourable(PortEchoesSuits::PrimeCmdl& cmdl, const std::map<uint32_t, uint32_t>& lights) {
+  for (Bytes& set : cmdl.materialSets) {
+    Reader r{set.data(), set.size()};
+    const uint32_t textures = r.U32(0);
+    for (uint32_t t = 0; t < textures && !r.bad; ++t) {
+      if (const auto light = lights.find(r.U32(4 + size_t(t) * 4)); light != lights.end()) {
+        Set32(set, 4 + size_t(t) * 4, light->second);
+      }
+    }
+    for (size_t at = 8 + size_t(textures) * 4; at + 4 <= set.size() && !r.bad; at += 4) {
+      if (r.U32(at) == 0x310F) { // the stage that adds a light: times one, now times the colour
+        Set32(set, at, 0x110F);
+      }
+    }
+  }
+}
+
 bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converted, std::string& error) {
   if (!echoes) {
     // Under ids of their own: Prime's are only in the PAKs its pirates are in.
@@ -2014,6 +2034,8 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       error = what + ": " + why;
       return false;
     }
+    const bool trooper = !echoes && PortPrimePirates::Trooper(form);
+    std::map<uint32_t, uint32_t> originals, lights; // of its textures' own ids
     // Its textures under ids of their own: Prime's are only in the PAKs its pirates are in.
     for (Bytes& set : model.materialSets) {
       const uint32_t count = Reader{set.data(), set.size()}.U32(0);
@@ -2027,6 +2049,7 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
                           std::find(std::begin(kIceLights), std::end(kIceLights), id) != std::end(kIceLights);
         const uint32_t own = PortModelVariant::Id(id, echoes ? 0x504952 : blue ? 0x504939 : 0x504931); // "PIR", "PI9", "PI1"
         Set32(set, 4 + size_t(t) * 4, own);
+        originals[own] = id;
         if (!written.insert(own).second) {
           continue;
         }
@@ -2046,6 +2069,62 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
           return false;
         }
       }
+    }
+    if (trooper) {
+      // The second texture of each material is its light. Power's and Ice's are grey as the disc has them.
+      const Bytes& set = model.materialSets.front();
+      Reader r{set.data(), set.size()};
+      const uint32_t textures = r.U32(0);
+      const size_t count = 4 + size_t(textures) * 4;
+      const uint32_t materials = r.U32(count);
+      for (uint32_t m = 0; m < materials && !r.bad; ++m) {
+        const size_t at = count + 4 + size_t(materials) * 4 + (m == 0 ? 0 : r.U32(count + size_t(m) * 4));
+        const uint32_t second = r.U32(at + 12);
+        if (r.U32(at + 4) < 2 || second >= textures) {
+          continue;
+        }
+        const uint32_t own = r.U32(4 + size_t(second) * 4), id = originals[own];
+        const uint32_t light = PortModelVariant::Id(id, 0x50494C); // "PIL"
+        lights[own] = light;
+        Bytes picture;
+        if (!written.insert(light).second) {
+          continue;
+        }
+        const bool grey = form != 4 && form != 5;
+        // Wave's and Plasma's have some of the light's colour under it too, in the first texture.
+        if (const uint32_t first = r.U32(at + 8); !grey && first < textures) {
+          const uint32_t under = r.U32(4 + size_t(first) * 4), plain = PortModelVariant::Id(originals[under], 0x50494C);
+          Bytes metal, before;
+          if (!read(kTXTR, originals[under], metal)) {
+            error = what + ": texture " + Hex8(under) + " is missing.";
+            return false;
+          }
+          before = metal;
+          PortCharacterArms::Recolour(metal, [](float (&rgb)[3]) {
+            const float top = std::max({rgb[0], rgb[1], rgb[2]}), least = std::min({rgb[0], rgb[1], rgb[2]});
+            if (top - least > top * 0.2f) {
+              rgb[0] = rgb[1] = rgb[2] = (top + least) / 2.f;
+            }
+          });
+          if (metal != before) {
+            lights[under] = plain;
+            if (!io.write(Hex8(plain) + ".TXTR", metal)) {
+              error = "Could not write " + Hex8(plain) + ".TXTR.";
+              return false;
+            }
+          }
+        }
+        if (!read(kTXTR, id, picture) ||
+            (!grey && !PortCharacterArms::Recolour(picture,
+                                                   [](float (&rgb)[3]) {
+                                                     rgb[0] = rgb[1] = rgb[2] = std::max({rgb[0], rgb[1], rgb[2]});
+                                                   })) ||
+            !io.write(Hex8(light) + ".TXTR", picture)) {
+          error = what + ": light " + Hex8(id) + " could not be made.";
+          return false;
+        }
+      }
+      arms.left = [&lights](PortEchoesSuits::PrimeCmdl& arm) { Colourable(arm, lights); };
     }
     for (const uint32_t skeleton : kSkeletons) {
       PortEchoesSuits::PrimeCmdl body = model;
@@ -2078,16 +2157,22 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         error = what + ": an output id is a Prime resource.";
         return false;
       }
-      if (!io.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(whole.cmdl)) ||
+      PortEchoesSuits::PrimeCmdl shown = whole.cmdl;
+      if (trooper) {
+        Colourable(shown, lights);
+      }
+      if (!io.write(Hex8(modelId) + ".CMDL", PortEchoesSuits::WriteCmdl(shown)) ||
           !io.write(Hex8(skinId) + ".CSKR", whole.cskr) || !io.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) {
         error = "Could not write " + what + ".";
         return false;
       }
-      if (!echoes && !eyes.joint.empty() && (form == 1 || pirate.cinf == kFlyingBones)) {
+      if (!echoes && !eyes.joint.empty()) {
+        // The Shadow Pirate and the troopers have none in the game: the Space Pirate's.
+        const bool flying = pirate.cinf == kFlyingBones;
         char text[128];
         std::snprintf(text, sizeof(text), "%08X %s %.5f %.5f %.5f %.4f %d\n",
-                      PortModelVariant::Id(form == 1 ? kEyes : kFlyingEyes, kEyesKey), eyes.joint.c_str(), eyes.at[0],
-                      eyes.at[1], eyes.at[2], eyes.scale, form == 1 ? 1 : 2);
+                      PortModelVariant::Id(flying ? kFlyingEyes : kEyes, kEyesKey), eyes.joint.c_str(), eyes.at[0],
+                      eyes.at[1], eyes.at[2], eyes.scale, flying ? 2 : 1);
         if (!io.write(PortPrimePirates::EyesFile(modelId), Bytes(text, text + std::strlen(text)))) {
           error = "Could not write " + what + ".";
           return false;
@@ -2104,6 +2189,7 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
         return false;
       }
     }
+    arms.left = nullptr;
     ++converted;
     if (io.log) {
       io.log((echoes ? "echoes: " : "pirates: ") + what + ", " + std::to_string(model.surfaces.size()) + " surfaces");

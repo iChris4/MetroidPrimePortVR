@@ -592,6 +592,8 @@ const SettingKey kSettingKeys[] = {
     CharacterKey<PortCharacters::kGun, 3>("character_gun_arm_phazon"),
     {"hunters_smooth_textures", [](const std::string& value) { PortHunters::SetSmooth(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortHunters::Smooth()); }, false, "0", "1"},
+    {"trooper_beam_lights", [](const std::string& value) { PortCharacters::SetTrooperLights(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortCharacters::TrooperLights()); }, false, "0", "1"},
     {"shadow_pirate_cloak", [](const std::string& value) { PortCharacters::SetCloak(ParseBool(value)); },
      [](std::ostream& out) { WriteBool(out, PortCharacters::Cloak()); }, false, "0", "1"},
     BoolKey< &sVsyncEnabled >("vsync"),

@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "MetroidPrime/Cameras/CGameCamera.hpp"
 #ifdef TARGET_PC
 #include "vr/vr_view.h"
@@ -381,6 +384,9 @@ void CSamusDoll::Update(float dt, CRandom16& rand) {
     gpRender->AllocatePhazonSuitMaskTexture();
   }
   xc8_suitModel0->AdvanceAnimationIgnoreParticles(dt, rand, true);
+#ifdef TARGET_PC
+  mPortEyes.Update(PortDollBody(x44_suit), &*xc8_suitModel0, CTransform4f::Identity(), dt);
+#endif
   x134_suitModelBoots->AdvanceAnimationIgnoreParticles(dt, rand, true);
   x184_ballModelData->AdvanceAnimationIgnoreParticles(dt, rand, true);
   SetupLights();
@@ -502,6 +508,7 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
     }
 #ifdef TARGET_PC
     float portBallAlpha = 0.f;
+    PortTrooperLights::SetBody(PortDollBody(x44_suit));
     // Port: the Shadow Pirate's cloak.
     const float bodyAlpha =
         drawAlpha * PortCharacters::CloakAlpha(PortDollBody(x44_suit), CGraphics::GetSecondsMod900());
@@ -529,6 +536,7 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
       xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);
     }
 #ifdef TARGET_PC
+    mPortEyes.Render(bodyAlpha);
     // Port: a mod's body has its own boots and visor (PortDreadDoll), and maybe cannon.
     const bool portDread = PortDreadDoll(x44_suit);
     if (!portDread)

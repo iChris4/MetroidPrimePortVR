@@ -282,6 +282,13 @@ void DrawCharacters(const PortMods::Status& status) {
   }
   ItemHelp("It flickers and fades from sight for a moment, as in the game, and so does its gun arm. Enemies see it "
            "all the same.");
+  bool lights = TrooperLights();
+  if (ImGui::Checkbox("The troopers' lights follow the beam", &lights)) {
+    SetTrooperLights(lights);
+    MarkDirty();
+  }
+  ItemHelp("Prime's troopers as you play them: their lights take the colour of the beam you hold, the one picked in "
+           "Video > Display > Beam colours or in Shots and doors when there is one. Off, each keeps its own.");
   bool smooth = PortHunters::Smooth();
   if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
     PortHunters::SetSmooth(smooth);

@@ -368,6 +368,11 @@ from the imports of all the games in one list. Each choice is for every suit, an
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
 
+- "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default) gives Prime's troopers' lights, on
+  the body and the left arm, the colour of the beam selected: the one picked in Video > Display > Beam colours, or
+  Shots and doors' when there is one. Off, each keeps its own. Every one of Prime's pirates has the fire of the Space
+  Pirate's eyes, in the third person, cutscenes and the pause screen.
+
 They apply when the mods reload; the gun, from the next beam selected. Console: `character [body|left|gun]
 [power|varia|gravity|phazon] [number]`. The settings of before (`prime_pirate`, `echoes_dark_samus`,
 `prime3_character`, `character_arms`) are read once and replaced.
@@ -510,6 +515,14 @@ Texture packs replace the game's textures with Aurora-format images named
 
 Priorities: built-in folder 0, user pack 1, binding icons 2, so a remapped action still shows
 its binding.
+
+### HD textures for the imported characters
+
+"HD texture pack..." in the Echoes, Corruption and Other M sections of Mods > Built-in mods takes the unpacked folder
+of a pack for that game (Dolphin's, or a port's). The imports keep the texels of most textures, so the pack's names
+find them: the files that match an imported character's are copied to `character_textures/<mod>` in the user folder and
+load under `user_textures`. Prime's pirates take a Prime pack from `user_textures` as they are. What an import had to
+paint anew (lights by beam, cut-outs) stays as it was. Pick the pack again after importing a game anew.
 
 ### Button prompts
 

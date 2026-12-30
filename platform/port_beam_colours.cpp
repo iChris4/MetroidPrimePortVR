@@ -200,6 +200,20 @@ std::optional<uint32_t> DoorColour(int beam) {
   return colour != 0 ? std::optional<uint32_t>(colour) : std::nullopt;
 }
 
+std::optional<uint32_t> ShownColour(int beam) {
+  if (beam < 0 || beam >= kBeamCount || PortDebug::OriginalExperience()) {
+    return std::nullopt;
+  }
+  if (sPicks[beam]) {
+    return sPicks[beam];
+  }
+  if (BlueNow(beam)) {
+    return kBluePower;
+  }
+  const uint32_t shot = GameLook(beam, &Look::shot);
+  return shot != 0 ? std::optional<uint32_t>(shot) : std::nullopt;
+}
+
 int DoorOfModel(uint32_t cmdl) {
   for (const Door& door : kDoors) {
     if (cmdl == door.cmdl || cmdl == door.vertical) {

@@ -8,6 +8,7 @@
 #include "port_prime3_suits_mod.h"
 #include "port_prime_pirates_mod.h"
 #include "port_characters_mod.h"
+#include "port_character_textures.h"
 #include "port_hunters_mod.h"
 #include "port_other_m_mod.h"
 #include "port_trilogy_hud.h"
@@ -32,6 +33,8 @@
 #include "Kyoto/Graphics/CCubeMaterial.hpp"
 #include "MetroidPrime/Player/CGameOptions.hpp"
 
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_video.h>
 #include <aurora/imgui.h>
 #include <dolphin/gx/GXExtra.h>
 #include <imgui_internal.h>
@@ -113,6 +116,8 @@ void DrawPalLanguages() {
     OpenRemasteredDialog(kPalLanguagesPick);
   }
   ImGui::EndDisabled();
+  ImGui::TextWrapped("Metroid Prime Trilogy brings them too when you import it in Mods > Built-in mods, with its HUD and "
+                     "radial menus: there is no need to add them here as well.");
   ItemHelp("For a USA disc: pick your PAL Metroid Prime (GM8P01) or Metroid Prime Trilogy image to add its French, "
            "German, Spanish and Italian text and fonts. A PAL image adds the full Flaahgra boss theme too. "
            "Restart afterwards.");
@@ -418,6 +423,76 @@ void DrawDiscImport(const PortMods::Status& status, const char* modName, const c
   DrawImportState(state, own.started);
 }
 
+#define kDiscFormats "Takes .iso, .gcm, .rvz, .wia, .gcz, .ciso, .wbfs and .tgc. No keys."
+// What a tab needs, under its header.
+void DrawNeeds(const char* text) {
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped("%s", text);
+  ImGui::PopStyleColor();
+}
+
+#if !defined(__ANDROID__)
+// Under a game's import, the HD textures of a pack for that game (PortCharacterTextures).
+void DrawTexturePack(const char* modName) {
+  static std::string sPicked, sFor; // sRemasteredPickMutex
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+    if (sFor == modName) {
+      picked.swap(sPicked);
+    }
+  }
+  if (!picked.empty()) {
+    PortCharacterTextures::Start(modName, picked);
+  }
+  const PortCharacterTextures::State state = PortCharacterTextures::Status();
+  const size_t installed = PortCharacterTextures::Installed(modName);
+  ImGui::PushID(modName);
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("HD texture pack...")) {
+    {
+      std::lock_guard lock(sRemasteredPickMutex);
+      sFor = modName;
+      sPicked.clear();
+    }
+    int count = 0;
+    SDL_Window** const windows = SDL_GetWindows(&count);
+    SDL_Window* const window = windows != nullptr && count > 0 ? windows[0] : nullptr;
+    SDL_free(windows);
+    SDL_ShowOpenFolderDialog(
+        [](void*, const char* const* folders, int) {
+          if (folders != nullptr && folders[0] != nullptr) {
+            std::lock_guard lock(sRemasteredPickMutex);
+            sPicked = folders[0];
+          }
+        },
+        nullptr, window, nullptr, false);
+  }
+  ItemHelp("Optional: the unpacked folder of a texture pack for this game, Dolphin's or a PC port's (tex1_... .dds or "
+           ".png). The characters imported from it take the pack's textures; only theirs are copied. Import the game "
+           "first, and pick the pack again after a new import. Prime's own characters take the pack in Video.");
+  if (installed != 0) {
+    ImGui::SameLine();
+    if (ImGui::Button("Remove##hd")) {
+      PortCharacterTextures::Remove(modName);
+    }
+  }
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  if (state.name == modName && (state.running || (state.finished && !state.ok))) {
+    ImGui::TextWrapped("%s", state.message.c_str());
+  } else if (installed != 0) {
+    ImGui::TextDisabled("%d HD textures", int(installed));
+  } else {
+    ImGui::TextDisabled("Optional");
+  }
+  ImGui::PopID();
+}
+#else
+void DrawTexturePack(const char*) {}
+#endif
+
 // The disc's own Space Pirates (port_prime_pirates_mod.h), from the disc being played.
 void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false;
@@ -447,6 +522,7 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime")) {
     ImGui::Indent();
+    DrawNeeds("Needs nothing else: the Space Pirates come from the disc you are playing.");
     DrawPrimePirates(status);
     ImGui::Unindent();
   }
@@ -455,8 +531,11 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes")) {
     ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime 2: Echoes (GameCube) or Metroid Prime Trilogy (Wii), tested with the USA ones: "
+              "Samus' suits, Dark Samus and the pirates. " kDiscFormats);
     DrawDiscImport(status, PortEchoesSuits::kModName, "Load disc##echoes", "Import##echoes", kEchoesPick, sEchoesPick,
                    &StartEchoesSuitsImport, sEchoes, trilogy);
+    DrawTexturePack(PortEchoesSuits::kModName);
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid Prime 3: Corruption")) {
@@ -464,8 +543,11 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption")) {
     ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime 3: Corruption or Metroid Prime Trilogy (both Wii), tested with the USA ones: "
+              "Samus' suits, the hunters, the Federation and the pirates. " kDiscFormats);
     DrawDiscImport(status, PortPrime3Suits::kModName, "Load disc##prime3", "Import##prime3", kPrime3Pick, sPrime3Pick,
                    &StartPrime3SuitsImport, sPrime3, trilogy);
+    DrawTexturePack(PortPrime3Suits::kModName);
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid Prime Hunters")) {
@@ -473,6 +555,7 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime Hunters")) {
     ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime Hunters (Nintendo DS) as a .nds file: the seven hunters. No keys.");
     DrawDiscImport(status, PortHunters::kModName, "Load disc##hunters", "Import##hunters", kHuntersPick, sHuntersPick,
                    &StartHuntersImport, sHunters);
     ImGui::Unindent();
@@ -482,8 +565,10 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid: Other M")) {
     ImGui::Indent();
+    DrawNeeds("Needs Metroid: Other M (Wii), tested with the USA one: Samus and the soldiers. " kDiscFormats);
     DrawDiscImport(status, PortOtherM::kModName, "Load disc##other-m", "Import##other-m", kOtherMPick, sOtherMPick,
                    &StartOtherMImport, sOtherM);
+    DrawTexturePack(PortOtherM::kModName);
     ImGui::Unindent();
   }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.
@@ -518,6 +603,7 @@ void DrawBuiltinMods() {
   // A sibling of the Prime section, at the same level: neither import sits under the other.
   if (ImGui::CollapsingHeader("Metroid Dread")) {
     ImGui::Indent();
+    DrawNeeds("Needs Metroid Dread (Switch) as .nsp or .xci, and your console's prod.keys above: Samus' suits.");
     DrawDreadSamusImport();
     ImGui::Unindent();
   }
@@ -527,6 +613,8 @@ void DrawBuiltinMods() {
   if (ImGui::CollapsingHeader("Metroid Prime Trilogy")) {
     ImGui::Indent();
     DrawBuiltinModToggle(PortTrilogyHud::kModName, "Use the Trilogy import", false);
+    DrawNeeds("Needs Metroid Prime Trilogy (Wii). It adds its HUD, menu videos and radial beam and visor menus, and its "
+              "French, German, Spanish and Italian text if no languages were added before (F1 > Game > Language). " kDiscFormats);
     DrawTrilogyHudImport();
     ImGui::Unindent();
   }

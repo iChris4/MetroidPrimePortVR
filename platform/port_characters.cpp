@@ -22,6 +22,7 @@ struct Choice {
   int loaded[kSuits] = {};
 };
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
+bool sTrooperLights = true;
 bool sCloak = true;
 int sArmed = kSamus;
 bool sSpaceJump = false;
@@ -253,6 +254,9 @@ uint32_t SkinId(int character, uint32_t cinf) {
 
 void SetArmed(int character) { sArmed = character; }
 bool BluePowerBeam() { return sArmed == 109 || sArmed == 201 || sArmed == 202 || sArmed == 301; }
+
+void SetTrooperLights(bool byBeam) { sTrooperLights = byBeam; }
+bool TrooperLights() { return sTrooperLights; }
 
 void SetCloak(bool on) { sCloak = on; }
 bool Cloak() { return sCloak; }

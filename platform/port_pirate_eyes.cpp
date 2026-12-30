@@ -3,6 +3,7 @@
 #include "port_pirate_eyes.h"
 
 #include "port_characters_mod.h"
+#include "port_log.h"
 #include "port_mods.h"
 #include "port_prime_pirates_mod.h"
 #include "port_utf8_path.h"
@@ -39,6 +40,7 @@ void PortPirateEyes::Update(uint32_t cmdl, const CModelData* body, const CTransf
       m_whole = mode == 2;
       m_fire.reset(new CElementGen(gpSimplePool->GetObj(SObjectTag('PART', part)), CElementGen::kMOT_Normal,
                                    CElementGen::kOSF_One));
+      PortLog::Write("port: fire in the eyes of body %08X at %s\n", own, m_joint.c_str());
     }
   }
   if (!m_fire || body == nullptr || !body->HasAnimation()) {
@@ -62,6 +64,13 @@ void PortPirateEyes::Update(uint32_t cmdl, const CModelData* body, const CTransf
 void PortPirateEyes::Clear() {
   m_fire.reset();
   m_cmdl = 0;
+}
+
+void PortPirateEyes::Render(float alpha) const {
+  if (m_fire && alpha > 0.f) {
+    m_fire->SetModulationColor(CColor::White().WithAlphaOf(alpha));
+    m_fire->Render();
+  }
 }
 
 void PortPirateEyes::AddToRenderer() const {

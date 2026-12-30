@@ -3,6 +3,7 @@
 
 #ifdef TARGET_PC
 #include "port_alt_form.h"
+#include "port_pirate_eyes.h"
 #endif
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "MetroidPrime/CModelData.hpp"
@@ -89,6 +90,7 @@ private:
 #ifdef TARGET_PC
   bool PortOwnBall() const; // another game's, whole
   mutable PortAltForm xPortAltForm;
+  PortPirateEyes mPortEyes;
 #endif
   TCachedToken< CModel > x1d4_spiderBallGlass;
   uint x1e0_ballMatIdx;

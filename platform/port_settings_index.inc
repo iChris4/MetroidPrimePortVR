@@ -272,6 +272,8 @@
 {"Mods", "", "Select a character", "Character", "play as samus dread remastered retail prime dark samus zero suit gandrayda trooper dane admiral space pirate commando body skin model prime 1 2 3 echoes corruption hunters kanden noxus spire sylux trace weavel other m adam soldier melissa mix"},
 {"Mods", "", "Select a character", "Left arm", "character arm first person hands scan grapple mix"},
 {"Mods", "", "Select a character", "Weapon arm", "character gun arm first person echoes prime 3 arm cannon viewmodel trooper rifle weapon pistol pirate federation cannon mix"},
+{"Mods", "", "Select a character", "The troopers' lights follow the beam", "trooper pirate lights colour color beam power ice wave plasma phazon"},
+{"Mods", "", "Built-in mods > Metroid Prime 3: Corruption", "HD texture pack...", "hd textures texture pack dolphin characters upscale"},
 {"Mods", "", "Select a character", "The Shadow Pirate cloaks now and then", "shadow pirate invisible blink flicker transparent"},
 {"Mods", "", "Select a character", "Smooth the hunters' textures", "hunters ds pixel pixelated smooth filter texture"},
 {"Mods", "", "Built-in mods > Metroid Prime Hunters", "Load disc##hunters", "hunters ds nds rom import kanden noxus spire sylux trace weavel"},
