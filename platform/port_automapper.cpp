@@ -9,6 +9,7 @@
 // came from.
 
 #include "MetroidPrime/CAutoMapper.hpp"
+#include "port_trilogy_hud.h"
 #include "rstl/math.hpp"
 
 #include "Kyoto/Audio/CSfxManager.hpp"
@@ -320,7 +321,40 @@ uint PortLegendKey() {
   return mode | (PortDebug::MapPickupKinds() ? 8u : 0u) | (PortDebug::MapExtraUi() ? 16u : 0u);
 }
 
+// With Trilogy's look on another disc, 1.00's legend as Trilogy has it: lines 2 to 5, Wave, Ice, Plasma and
+// Missiles, end in ??? until Samus has them.
+static rstl::wstring PortHiddenLegend() {
+  const CPlayerState& state = *gpGameState->PlayerState();
+  const bool have[] = {state.HasPowerUp(CPlayerState::kIT_WaveBeam), state.HasPowerUp(CPlayerState::kIT_IceBeam),
+                       state.HasPowerUp(CPlayerState::kIT_PlasmaBeam),
+                       gpGameState->CurrentWorldAssetId() != 0x158EFE17 && state.HasPowerUp(CPlayerState::kIT_Missiles)};
+  rstl::wstring out;
+  int line = 0;
+  for (const wchar_t* at = gpStringTable->GetString(0x31); *at != 0;) {
+    const wchar_t* end = at;
+    const wchar_t* name = nullptr; // past the last "- "
+    for (; *end != 0 && *end != L'\n'; ++end) {
+      name = end > at && end[-1] == L'-' && *end == L' ' ? end + 1 : name;
+    }
+    const bool hidden = line >= 1 && line <= 4 && !have[line - 1] && name != nullptr;
+    out.append(at, static_cast< int >((hidden ? name : end) - at));
+    if (hidden) {
+      out.append(L"???", -1);
+    }
+    if (*end != 0) {
+      out.append(L"\n", -1);
+      ++end;
+    }
+    at = end;
+    ++line;
+  }
+  return out;
+}
+
 rstl::wstring PortLegendBase() {
+  if (!PortDisc::IsTrilogy(PortDisc::Current()) && PortTrilogyHud::Shown()) {
+    return PortHiddenLegend();
+  }
   if (!PortDisc::IsTrilogy(PortDisc::Current()) || gpStringTable->GetStringCount() <= 0x7a + 6) {
     return rstl::wstring(gpStringTable->GetString(0x31));
   }

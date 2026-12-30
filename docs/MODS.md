@@ -457,11 +457,12 @@ has their code; the import copies their frames, the HUD's text and the models, t
 they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
 gets an id of its own, so the rest of the game is unchanged.
 
-- **HUD style** picks the GameCube or the Trilogy HUD, all of it (`trilogy_hud`), with Trilogy's scan
-  lens and reticle. The pause screen and the crosshair stay the GameCube's. The visors change at once;
-  the helmet and menus with the next game loaded, or **Apply**.
-- **Main menu videos** are Trilogy's title and file select ones, in the mod `trilogy-menu` (its longer
-  demo videos are not copied).
+- **Look** picks Classic (GameCube) or Trilogy (Wii), all of it at once (`trilogy_hud`, and the mod `trilogy-menu`):
+  as the port shows the game from a Trilogy disc. That is the HUD, the scan visor's lens and reticle, the aiming
+  cursor and the lock-on with its zones, the beam and visor menus, the pause screen's panels and its Wii, `???` in
+  the map's legend for the doors whose beam is not there yet, and the videos: title, file select, demos, game over
+  and endings. The visors change at once; the rest with the next game loaded, or **Apply**; the title's videos from
+  the next start.
 - The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
   Remote's. An import made before this needs importing again.
 - **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and

@@ -1,5 +1,6 @@
 #ifdef TARGET_PC
 #include "port_trooper_lights.h"
+#include "port_trilogy_hud.h"
 #endif
 #include "MetroidPrime/Player/CPlayer.hpp"
 
@@ -973,7 +974,7 @@ bool CPlayer::PortLockFreeAim(const CStateManager& mgr) const {
 // show-crosshairs input opens it, as on the Wii. The GameCube and Remastered styles draw from
 // the open crosshair in place of Trilogy's cursor.
 bool CPlayer::PortAimCrosshairsOpen(const CStateManager& mgr) const {
-  if (PortDisc::IsTrilogy(PortDisc::Current()) &&
+  if (PortTrilogyHud::Aim() &&
       PortDebug::CrosshairStyle() == PortDebug::kCrosshairStyle_Classic) {
     return false;
   }

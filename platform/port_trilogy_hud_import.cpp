@@ -224,14 +224,14 @@ private:
 
 // The main menu's movies, beside the HUD's mod so they can be turned off alone.
 bool ImportMenu(const Wii& wii) {
-  SetMessage("Copying the main menu's videos");
+  SetMessage("Copying the videos");
   const fs::path staging = PortUtf8::FromUtf8(PortMods::Folder()) / (std::string(".") + kMenuModName + ".importing");
   std::error_code ec;
   fs::remove_all(staging, ec);
   fs::create_directories(staging / "Video", ec);
   bool ok = !ec;
   for (const Movie& movie : kMovies) {
-    ok = ok && wii.Copy(std::string("fe/Video/mp1/") + movie.trilogy, staging / "Video" / movie.name);
+    ok = ok && wii.Copy(movie.trilogy, staging / "Video" / movie.name);
   }
   if (ok) {
     fs::remove_all(MenuFolder(), ec);
@@ -240,7 +240,7 @@ bool ImportMenu(const Wii& wii) {
     ok = !ec;
   }
   if (!ok) {
-    PortLog::Write("trilogy hud: the main menu's videos could not be copied\n");
+    PortLog::Write("trilogy hud: the videos could not be copied\n");
     fs::remove_all(staging, ec);
   }
   return ok;
@@ -264,7 +264,10 @@ bool Import(const std::string& path, std::string& message) {
     }
     wanted.push_back({root.type, id, root.id});
   }
-  for (const Root& root : kScanRoots) {
+  std::vector<Root> more(std::begin(kScanRoots), std::end(kScanRoots));
+  more.insert(more.end(), std::begin(kAimRoots), std::end(kAimRoots));
+  more.insert(more.end(), {kConsole, kPause});
+  for (const Root& root : more) {
     if (const uint32_t id = wii.Find(root.name, root.type); id != 0) {
       wanted.push_back({root.type, id, root.id});
     }
@@ -312,7 +315,7 @@ bool Import(const std::string& path, std::string& message) {
   }
   const bool menu = ImportMenu(wii);
   message = "Added Trilogy's HUD and radial menus (" + std::to_string(files) + " files)" +
-            (menu ? " and its main menu videos" : "") + ". Restart the game. For the radial menus, bind Beam menu and Visor menu (F1 > Controls > Remap).";
+            (menu ? " and its videos" : "") + ". Restart the game. For the radial menus, bind Beam menu and Visor menu (F1 > Controls > Remap).";
   // The image has French, German, Italian and Spanish text too, on the USA disc as well.
   if (PortPalLanguages::Installed() == 0 && PortPalLanguages::Start(path)) {
     message += " Its languages are being added: F1 > Game > Language.";
@@ -359,9 +362,10 @@ bool Installed() {
 
 bool Complete() {
   char name[16];
-  std::snprintf(name, sizeof(name), "%08X.CMDL", unsigned(kScanRoots[0].id));
+  std::snprintf(name, sizeof(name), "%08X.CMDL", unsigned(kConsole.id));
   std::error_code ec;
-  return Installed() && fs::exists(ModFolder() / name, ec);
+  return Installed() && fs::exists(ModFolder() / name, ec) &&
+         (!MenuInstalled() || fs::exists(MenuFolder() / "Video" / "attract0.thp", ec));
 }
 
 bool MenuInstalled() {
@@ -379,8 +383,10 @@ bool IsMenuMovie(const char* path) {
     return false;
   }
   const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
-  return std::any_of(std::begin(kMovies), std::end(kMovies), [&name](const Movie& movie) {
-    return name == movie.name;
+  // An import made before some of them lacks those.
+  std::error_code ec;
+  return std::any_of(std::begin(kMovies), std::end(kMovies), [&](const Movie& movie) {
+    return name == movie.name && fs::exists(MenuFolder() / "Video" / movie.name, ec);
   });
 }
 

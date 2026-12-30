@@ -613,8 +613,10 @@ void DrawBuiltinMods() {
   if (ImGui::CollapsingHeader("Metroid Prime Trilogy")) {
     ImGui::Indent();
     DrawBuiltinModToggle(PortTrilogyHud::kModName, "Use the Trilogy import", false);
-    DrawNeeds("Needs Metroid Prime Trilogy (Wii). It adds its HUD, menu videos and radial beam and visor menus, and its "
-              "French, German, Spanish and Italian text if no languages were added before (F1 > Game > Language). " kDiscFormats);
+    DrawNeeds("Needs Metroid Prime Trilogy (Wii). Look then picks the classic game or the one the port shows from that "
+              "disc: HUD, crosshair, scan visor, pause screen, radial menus and widescreen videos. Its French, German, "
+              "Spanish and Italian text comes too if no languages were added before (F1 > Game > Language). About "
+              "400 MB. " kDiscFormats);
     DrawTrilogyHudImport();
     ImGui::Unindent();
   }
