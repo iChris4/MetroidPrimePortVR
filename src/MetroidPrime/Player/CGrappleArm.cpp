@@ -1,3 +1,4 @@
+#include "port_characters_mod.h"
 #include "MetroidPrime/Player/CGrappleArm.hpp"
 
 #include "Kyoto/Animation/CSkinnedModel.hpp"
@@ -910,7 +911,11 @@ void CGrappleArm::ResetAuxParams(bool resetGunController) {
 
 void CGrappleArm::AsyncLoadSuit(CStateManager& mgr) {
 
+#ifdef TARGET_PC
+  const int suit = PortCharacters::LookSuit(PortCharacters::kLeftArm, NWeaponTypes::get_current_suit(mgr));
+#else
   const int suit = NWeaponTypes::get_current_suit(mgr);
+#endif
   if (suit == x3a8_loadedSuit) {
     return;
   }

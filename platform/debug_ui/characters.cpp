@@ -5,6 +5,7 @@
 
 #include "port_beam_colours.h"
 #include "port_characters_mod.h"
+#include "port_hunters_mod.h"
 #include "port_mods.h"
 #include "port_prime3_suits_mod.h"
 #include "port_savestate.h"
@@ -55,6 +56,26 @@ std::string ListName(Part part, int character) {
   return name;
 }
 
+// Past the longest name of the list, where the notes start.
+float NoteColumn(Part part) {
+  float width = 0.f;
+  const auto count = [&](int character) {
+    if (Known(character)) {
+      width = std::max(width, ImGui::CalcTextSize(ListName(part, character).c_str()).x);
+    }
+  };
+  for (int samus = 0; samus < kSamusCount; ++samus) {
+    count(samus);
+  }
+  for (int game = 1; game < kGameCount; ++game) {
+    count(game * 100 + kFederation);
+    for (int number = 0; number <= Count(game); ++number) {
+      count(game * 100 + number);
+    }
+  }
+  return width + ImGui::GetFontSize() * 2.f;
+}
+
 // What there is to know of it: the suits a Samus has, or who a set puts in each.
 std::string Note(int character) {
   static constexpr const char* kSuits[kSamusCount] = {
@@ -102,7 +123,7 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
   const std::string preview = now == kOwn && !follows ? "The character's own"
                               : follows ? FullName(part, Wanted(part, suit))
                                         : FullName(part, now);
-  ImGui::SetNextWindowSizeConstraints(ImVec2(em * 30.f, 0.f), ImVec2(em * 62.f, em * 32.f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(em * 30.f, 0.f), ImVec2(em * 70.f, em * 32.f));
   if (follows) {
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   }
@@ -113,6 +134,7 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
   if (!open) {
     return;
   }
+  const float column = NoteColumn(part);
   const auto pick = [&](int character, const std::string& name, const std::string& note) {
     const bool chosen = character == now || (part != kBody && now >= 0 && !IsSet(now) && character == SameArm(part, now));
     if (ImGui::Selectable((name + "##" + std::to_string(character)).c_str(), chosen)) {
@@ -123,7 +145,7 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
       ImGui::SetItemDefaultFocus();
     }
     if (!note.empty()) {
-      ImGui::SameLine(em * 16.f);
+      ImGui::SameLine(column);
       ImGui::TextDisabled("%s", note.c_str());
     }
   };
@@ -260,7 +282,13 @@ void DrawCharacters(const PortMods::Status& status) {
   }
   ItemHelp("It flickers and fades from sight for a moment, as in the game, and so does its gun arm. Enemies see it "
            "all the same.");
-  if (!Applied()) {
+  bool smooth = PortHunters::Smooth();
+  if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
+    PortHunters::SetSmooth(smooth);
+    MarkDirty();
+  }
+  ItemHelp("Off shows the Nintendo DS' pixels as they are; on, the same pictures without them.");
+  if (!Applied() || !PortHunters::SmoothApplied()) {
     ImGui::Spacing();
     if (ImGui::Button("Reload mods to apply##characters")) {
       PortSaveState::RequestModReload();

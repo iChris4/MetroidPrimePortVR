@@ -3,6 +3,8 @@
 #include "port_model_variant.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <string>
 
 // What the game and the mod loader need of the "prime-pirates" mod: Metroid Prime's own Space Pirates
 // as bodies to play as, made from the disc being played (PortPrime3Suits::ImportPrimePirates).
@@ -17,7 +19,8 @@ inline constexpr const char* kStampName = ".prime-pirates-version";
 // 5: their weapons straight before the eyes, the Flying and Aqua Pirates' on the right.
 // 6: left hands where Prime's is, the Shadow Pirate armed, the Flying Pirates' feet the right way round.
 // 7: the Phazon Trooper.
-inline constexpr int kVersion = 7;
+// 8: the fire in their eyes, the Aqua Pirate's arms solid, his lights and the Flying Pirate's their own.
+inline constexpr int kVersion = 8;
 
 // By number (PortCharacters).
 inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power Trooper",
@@ -34,5 +37,13 @@ inline constexpr int kFlying = 7;
 // PortPrime3Suits::SkeletonId(BodyId).
 constexpr uint32_t BodyId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310000 + form * 2); }
 constexpr uint32_t SkinId(uint32_t cinf, int form) { return PortModelVariant::Id(cinf, 0x50310001 + form * 2); }
+
+// Beside a body, the fire in its eyes: the PART, the joint, where from it in the rest pose, its size, and 1 when only
+// what makes it moves with the head, 2 when all of it does.
+inline std::string EyesFile(uint32_t body) {
+  char name[24];
+  std::snprintf(name, sizeof(name), ".%08X.eyes", body);
+  return name;
+}
 
 } // namespace PortPrimePirates

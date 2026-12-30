@@ -539,6 +539,7 @@ set(MP_PORT_SOURCES
     platform/port_other_m_import.cpp
     platform/port_character_arms.cpp
     platform/port_characters.cpp
+    platform/port_pirate_eyes.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
     platform/port_dread_bcmdl.cpp

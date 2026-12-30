@@ -19,7 +19,7 @@ cannot see:
   * each section's own header is the only wrapper of its content: the import and
     gallery are drawn straight into the indented body, so nothing nests under a
     section and the Dread one is a sibling of Prime Remastered, not a child;
-  * the Dread image picker says "Load Metroid Dread image" and both imports say
+  * the Dread image picker says "Load disc" and both imports say
     "Import": the settings index tells the two apart by hidden id, which the
     search matches exactly, so a jump lands on the right one with either section
     open or closed;
@@ -172,7 +172,6 @@ class Wiring(WiringCase):
         self.assertIn("DrawRemasteredWarning();", prime)
         self.assertIn("DrawRemasteredImport();", prime)
         # Metroid Dread: no switch, as its suits are picked in Select a character; a sibling of the Prime section.
-        self.assertIn("DrawImported(status, PortDreadSamus::kModName);", dread)
         self.assertNotIn("DrawBuiltinModToggle", dread)
         self.assertIn("DrawDreadSamusImport();", dread)
         # Nothing to switch while the mod is not installed.
@@ -228,7 +227,7 @@ class Wiring(WiringCase):
         self.assertIn('ImGui::Button("Import##dread")', mods)
         self.assertNotIn("Import the Dread Samus models", mods)
         # The image picker keeps the text the user asked for, on both platforms.
-        self.assertEqual(mods.count('"Load Metroid Dread image##dread-image"'), 2)
+        self.assertEqual(mods.count('"Load disc##dread"'), 2)
         for gone in ("Pick the Dread image...", "Browse the Dread image..."):
             self.assertNotIn(gone, mods)
         # A typed Dread path still reaches the shared key file.
@@ -261,7 +260,7 @@ class Wiring(WiringCase):
         # The Dread import's controls have rows of their own, on the same page.
         dread = [row for row in rows if row["section"].startswith("Built-in mods > Metroid Dread")]
         self.assertTrue(dread)
-        images = [row for row in dread if row["label"] == "Load Metroid Dread image"]
+        images = [row for row in dread if row["label"] == "Load disc##dread"]
         self.assertEqual(len(images), 2, images)  # one row per platform
         for row in images:
             self.assertEqual(row["section"], "Built-in mods > Metroid Dread > Import")

@@ -11,6 +11,7 @@
 #include "port_prime_pirates_mod.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1753,11 +1754,17 @@ bool SplitCmdl(const Bytes& in, PortEchoesSuits::PrimeCmdl& out, std::string* er
   return true;
 }
 
+// Where the fire of a pirate's eyes is on the body: a joint of Prime's, and how far from it.
+struct Eyes {
+  std::string joint;
+  float at[3] = {};
+  float scale = 1.f; // of the body to what it was, there
+};
 // `cmdl` and its `cskr` on Prime's skeleton through Reskin: a Prime skin covers the vertices in runs,
 // positions and normals alike.
 bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<PortEchoesSuits::EchoesJoint>& joints,
            const std::vector<std::vector<float>>& heads, const PortDread::PrimeSkeleton& prime,
-           PortDread::PrimeSkeleton& own, std::string* error) {
+           PortDread::PrimeSkeleton& own, std::string* error, Eyes* eyes = nullptr) {
   if (!PortEchoesSuits::FloatNormals(cmdl, error)) {
     return false;
   }
@@ -1809,12 +1816,48 @@ bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<Port
   if (k.bad || vertices.empty()) {
     return Fail(error, "skin cut short");
   }
-  const std::vector<Vertex> before = vertices;
+  // The eyes' locator goes along as one more vertex.
+  bool locator = false;
+  std::array<float, 3> eye{};
+  for (size_t i = 0; eyes != nullptr && !locator && i < joints.size(); ++i) {
+    if (joints[i].name == "LEye_LCTR" || joints[i].name == "Eyes_LCTR") {
+      eye = {heads[i][0], heads[i][1], heads[i][2]};
+      const uint32_t at = uint32_t(model.positions.size() / 3), way = uint32_t(model.normals.size() / 3);
+      model.positions.insert(model.positions.end(), heads[i].begin(), heads[i].end());
+      model.normals.insert(model.normals.end(), {0.f, 1.f, 0.f});
+      vertices.push_back({at, way, 0, int(model.groups.size())});
+      model.groups.push_back({{joints[i].id, 1.f}});
+      locator = true;
+    }
+  }
+  std::vector<Vertex> before = vertices;
   model.surfaces.front().primitives.emplace_back(uint8_t(0x90), std::move(vertices));
   if (!Reskin(model, joints, heads, prime, &own, error)) {
     return false;
   }
-  const auto& after = model.surfaces.front().primitives.front().second;
+  auto& after = model.surfaces.front().primitives.front().second;
+  if (locator) {
+    const Weight on = model.groups.back().front();
+    for (const auto& joint : own.joints) {
+      if (joint.id == on.joint) {
+        eyes->joint = joint.name;
+        float is = 0.f, was = 0.f;
+        for (size_t c = 0; c < 3; ++c) {
+          eyes->at[c] = model.positions[size_t(before.back().position) * 3 + c] - joint.head[c];
+          is += eyes->at[c] * eyes->at[c];
+        }
+        for (size_t i = 0; i < joints.size(); ++i) {
+          for (size_t c = 0; c < 3 && joints[i].name == joint.name; ++c) {
+            was += (eye[c] - heads[i][c]) * (eye[c] - heads[i][c]);
+          }
+        }
+        eyes->scale = was > 0.f ? std::sqrt(is / was) : 1.f;
+      }
+    }
+    before.pop_back();
+    after.pop_back();
+    model.groups.pop_back();
+  }
   const auto put = [](Bytes& out, size_t offset, float value) {
     uint32_t bits;
     std::memcpy(&bits, &value, 4);
@@ -1854,7 +1897,51 @@ bool Refit(PortEchoesSuits::PrimeCmdl& cmdl, Bytes& cskr, const std::vector<Port
   }
   return true;
 }
+// The fire in the eyes of the Space Pirate, and of the Flying and Aqua ones, as their characters have it
+// (TwoEyes, Eyes), and its texture.
+constexpr uint32_t kEyes = 0x273375E3, kFlyingEyes = 0x66CD9E79, kEyesPicture = 0x38A733B0;
+constexpr int kEyesKey = 0x504945; // "PIE"
+
+// What is see-through solid: the Aqua Pirate's skin, a quarter there before water, is not enough of an arm.
+void Solid(PortEchoesSuits::PrimeCmdl& cmdl) {
+  for (Bytes& set : cmdl.materialSets) {
+    Reader r{set.data(), set.size()};
+    const size_t count = 4 + size_t(r.U32(0)) * 4;
+    const uint32_t materials = r.U32(count);
+    const size_t base = count + 4 + size_t(materials) * 4;
+    for (uint32_t m = 0; m < materials && !r.bad; ++m) {
+      const size_t at = base + (m == 0 ? 0 : r.U32(count + size_t(m) * 4));
+      const uint32_t flags = r.U32(at);
+      size_t blend = at + 8 + size_t(r.U32(at + 4)) * 4 + 8;
+      blend += (flags & 0x8) != 0 ? 4 + size_t(r.U32(blend)) * 4 : 0;
+      if (!r.bad && r.U32(blend) == 0x00050004) { // by its alpha
+        Set32(set, blend, 0x00000001);
+        Set32(set, at, (flags & ~0x10u) | 0x80);
+      }
+    }
+  }
+}
 bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converted, std::string& error) {
+  if (!echoes) {
+    // Under ids of their own: Prime's are only in the PAKs its pirates are in.
+    Bytes picture;
+    const uint32_t pictureId = PortModelVariant::Id(kEyesPicture, kEyesKey);
+    bool made = io.retail(kTXTR, kEyesPicture, picture) && io.write(Hex8(pictureId) + ".TXTR", picture);
+    for (const uint32_t id : {kEyes, kFlyingEyes}) {
+      Bytes fire;
+      made = made && io.retail(0x50415254, id, fire); // 'PART'
+      for (size_t at = 0; at + 4 <= fire.size(); ++at) {
+        if (Reader{fire.data(), fire.size()}.U32(at) == kEyesPicture) {
+          Set32(fire, at, pictureId);
+        }
+      }
+      made = made && io.write(Hex8(PortModelVariant::Id(id, kEyesKey)) + ".PART", fire);
+    }
+    if (!made) {
+      error = "The disc has no fire for the pirates' eyes.";
+      return false;
+    }
+  }
   std::set<uint32_t> written; // textures, by their own ids
   std::map<uint32_t, Bytes> pictures;
   std::map<uint32_t, PortCharacterArms::Body> armed; // the Space Pirate on each skeleton
@@ -1964,9 +2051,10 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
       PortEchoesSuits::PrimeCmdl body = model;
       Bytes weights = skin, primeBones, cinf;
       PortDread::PrimeSkeleton prime, own;
+      Eyes eyes;
       if (!io.retail(kCINF, skeleton, primeBones) ||
           !PortDread::ParseCinf(primeBones.data(), primeBones.size(), prime, &why) ||
-          !Refit(body, weights, joints, heads, prime, own, &why)) {
+          !Refit(body, weights, joints, heads, prime, own, &why, &eyes)) {
         error = what + ": " + why;
         return false;
       }
@@ -1994,6 +2082,21 @@ bool ConvertPirates(const PortEchoesSuits::Io& io, bool echoes, size_t& converte
           !io.write(Hex8(skinId) + ".CSKR", whole.cskr) || !io.write(Hex8(SkeletonId(modelId)) + ".CINF", cinf)) {
         error = "Could not write " + what + ".";
         return false;
+      }
+      if (!echoes && !eyes.joint.empty() && (form == 1 || pirate.cinf == kFlyingBones)) {
+        char text[128];
+        std::snprintf(text, sizeof(text), "%08X %s %.5f %.5f %.5f %.4f %d\n",
+                      PortModelVariant::Id(form == 1 ? kEyes : kFlyingEyes, kEyesKey), eyes.joint.c_str(), eyes.at[0],
+                      eyes.at[1], eyes.at[2], eyes.scale, form == 1 ? 1 : 2);
+        if (!io.write(PortPrimePirates::EyesFile(modelId), Bytes(text, text + std::strlen(text)))) {
+          error = "Could not write " + what + ".";
+          return false;
+        }
+      }
+      // The Flying and Aqua Pirates' lights are their suits' with the Power Beam.
+      arms.ownLights = !echoes && pirate.cinf == kFlyingBones;
+      if (skeleton == kSkeletons[0] && arms.ownLights) {
+        Solid(whole.cmdl);
       }
       if (skeleton == kSkeletons[0] &&
           !PortCharacterArms::WriteArms(arms, modelId, whole, PortCharacterArms::kGun_Own, &why)) {

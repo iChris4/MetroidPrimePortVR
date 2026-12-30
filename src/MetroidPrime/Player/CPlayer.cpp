@@ -2906,6 +2906,9 @@ void CPlayer::AddToRenderer(const CFrustumPlanes& frustum, const CStateManager& 
   } else {
     x490_gun->AddToRenderer(frustum, mgr);
     CActor::AddToRenderer(frustum, mgr);
+#ifdef TARGET_PC
+    PortThirdPersonBody::AddToRenderer();
+#endif
   }
 }
 

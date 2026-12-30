@@ -1,3 +1,4 @@
+#include "port_characters_mod.h"
 #include "MetroidPrime/Player/CPlayerGun.hpp"
 #include "port_beam_colours.h"
 #include "port_debug.h"
@@ -2224,7 +2225,7 @@ void CPlayerGun::PortFollowSuit(CStateManager& mgr) {
   if (!idle) {
     return;
   }
-  const int suit = NWeaponTypes::get_current_suit(mgr);
+  const int suit = PortCharacters::LookSuit(PortCharacters::kLeftArm, NWeaponTypes::get_current_suit(mgr));
   if (suit != mPortArmSuit) {
     if (mPortArmSuit != -1) {
       AsyncLoadSuit(mgr);

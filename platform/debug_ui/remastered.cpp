@@ -24,6 +24,7 @@
 #include "port_remastered_text.h"
 #include "port_savestate.h"
 #include "port_disc.h"
+#include "port_disc_verify.h"
 #include "port_log.h"
 #include "port_pal_languages.h"
 
@@ -329,72 +330,22 @@ void DrawRemasteredParts() {
   ImGui::TreePop();
 }
 
-// Whether a mod of characters is there: it always loads, and the character menu picks from it.
-void DrawImported(const PortMods::Status& status, const char* modName) {
-  if (std::none_of(status.mods.begin(), status.mods.end(),
-                   [&](const PortMods::ModInfo& m) { return m.name == modName; })) {
-    ImGui::TextDisabled("Not imported yet.");
-  } else if (ModImportStale(status, modName)) {
-    ImGui::TextColored(ThemeWarnColor(), "Imported by an older version: re-import.");
-  } else {
-    ImGui::TextDisabled("Imported: pick from it in Select a character.");
-  }
-}
-
-// The disc's own Space Pirates (port_prime_pirates_mod.h) and their import.
-void DrawPrimePirates(const PortMods::Status& status) {
-  static bool sStarted = false; // the shared state is this import's
-  DrawImported(status, PortPrimePirates::kModName);
-  ImGui::SeparatorText("Import");
-  ImGui::TextWrapped("Makes them from the disc you are playing; no other is needed. It is the prime-pirates mod.");
-  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
-  ImGui::BeginDisabled(state.running);
-  if (ImGui::Button("Import the Space Pirates")) {
-    sStarted = StartPrimePiratesImport() || !state.running;
-  }
-  ImGui::EndDisabled();
-  if (!sStarted) {
-    return;
-  }
-  if (state.finished && state.ok) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)));
-    ImGui::TextWrapped("%s", state.message.c_str());
-    ImGui::PopStyleColor();
-    DrawModReloadMessage();
-  } else if (state.finished) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeBadColor());
-    ImGui::TextWrapped("The import did not finish: %s", state.message.c_str());
-    ImGui::PopStyleColor();
-  } else {
-    ImGui::TextDisabled("%s", state.message.c_str());
-  }
-}
-// An import from one image the player picks: its button and how it goes. `started`: the shared state is
-// this import's.
-void DrawImageImport(const char* button, int pick, std::string& picks, bool (*start)(const std::string&), bool& started) {
-  std::string picked;
-  {
-    std::lock_guard lock(sRemasteredPickMutex);
-    picked.swap(picks);
-  }
-  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
-  if (!picked.empty()) {
-    started = start(picked) || !state.running;
-  }
-  ImGui::BeginDisabled(state.running);
-  if (ImGui::Button(button)) {
-    OpenRemasteredDialog(pick);
-  }
-  ImGui::EndDisabled();
+// How an import of the port's own goes, under its buttons. `started`: the shared state is this import's.
+void DrawImportState(const PortRemastered::ImportState& state, bool started) {
   if (!started) {
     return;
   }
   if (state.running) {
     const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
-    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.message.c_str());
+    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.cancelling ? "Cancelling..." : state.message.c_str());
+    ImGui::BeginDisabled(state.cancelling || state.installing);
+    if (ImGui::Button("Cancel##import")) {
+      PortRemastered::CancelImport();
+    }
+    ImGui::EndDisabled();
   } else if (state.finished) {
     ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
-    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::TextWrapped("%s", state.cancelled ? "The import was cancelled." : state.message.c_str());
     ImGui::PopStyleColor();
     if (state.ok) {
       DrawModReloadMessage();
@@ -402,40 +353,82 @@ void DrawImageImport(const char* button, int pick, std::string& picks, bool (*st
   }
 }
 
-// Metroid Prime Hunters' bounty hunters (port_hunters_mod.h) and their import.
-void DrawHunters(const PortMods::Status& status) {
-  static bool sStarted = false; // the shared state is this import's
-  DrawImported(status, PortHunters::kModName);
-  bool smooth = PortHunters::Smooth();
-  if (ImGui::Checkbox("Smooth the hunters' textures", &smooth)) {
-    PortHunters::SetSmooth(smooth);
-    MarkDirty();
+// Beside an import's button, whether its mod is there.
+void DrawImported(const PortMods::Status& status, const char* modName) {
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  if (std::none_of(status.mods.begin(), status.mods.end(),
+                   [&](const PortMods::ModInfo& m) { return m.name == modName; })) {
+    ImGui::TextDisabled("Not imported");
+  } else if (ModImportStale(status, modName)) {
+    ImGui::TextColored(ThemeWarnColor(), "Import it again: made by an older version");
+  } else {
+    ImGui::TextColored(ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)), "Imported");
   }
-  ItemHelp("Off shows the Nintendo DS' pixels as they are; on, the same pictures without them. From the next mod "
-           "reload.");
-  if (!PortHunters::SmoothApplied()) {
-    ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Reload mods##hunters")) {
-      PortSaveState::RequestModReload();
-    }
-  }
-  ImGui::SeparatorText("Import");
-  ImGui::TextWrapped("Kanden, Noxus, Samus, Spire, Sylux, Trace and Weavel from your own Metroid Prime Hunters, each "
-                     "with its gun in first person and its alternate form for a Morph Ball, to pick in Select a "
-                     "character. It is the hunters mod.");
-  DrawImageImport("Load Hunters image (.nds)", kHuntersPick, sHuntersPick, &StartHuntersImport, sStarted);
 }
 
-// Metroid: Other M's characters (port_other_m_mod.h) and their import.
-void DrawOtherM(const PortMods::Status& status) {
+// A game's own tab: its disc image, picked, then imported. `disc` is the one playing when that has it too
+// (a Trilogy one), and no other is needed then.
+struct DiscImport {
+  std::string image;
+  bool started = false;
+  bool tookFile = false;
+};
+void DrawDiscImport(const PortMods::Status& status, const char* modName, const char* load, const char* import, int pick,
+                    std::string& picks, bool (*start)(const std::string&), DiscImport& own, const std::string& disc = {}) {
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+#if defined(__ANDROID__)
+    // A pick the previous process never saw (the game was killed behind the picker).
+    if (!own.tookFile) {
+      own.tookFile = true;
+      std::ifstream in(RemasteredPickFile(pick));
+      std::string uri;
+      if (picks.empty() && std::getline(in, uri) && !uri.empty()) {
+        picks = uri;
+      }
+    }
+#endif
+    if (!picks.empty()) {
+      own.image.swap(picks);
+      picks.clear();
+    }
+  }
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  const std::string& image = own.image.empty() ? disc : own.image;
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button(load)) {
+    OpenRemasteredDialog(pick);
+  }
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+#if defined(__ANDROID__)
+  const std::string name = own.image.empty() ? std::string() : RemasteredPickName(own.image);
+#else
+  const std::string name = own.image.substr(own.image.find_last_of("/\\") + 1);
+#endif
+  ImGui::TextDisabled("%s", !own.image.empty() ? name.c_str() : !disc.empty() ? "The disc you are playing" : "No disc loaded");
+  ImGui::BeginDisabled(image.empty());
+  if (ImGui::Button(import)) {
+    own.started = start(image) || !state.running;
+  }
+  ImGui::EndDisabled();
+  ImGui::EndDisabled();
+  DrawImported(status, modName);
+  DrawImportState(state, own.started);
+}
+
+// The disc's own Space Pirates (port_prime_pirates_mod.h), from the disc being played.
+void DrawPrimePirates(const PortMods::Status& status) {
   static bool sStarted = false;
-  DrawImported(status, PortOtherM::kModName);
-  ImGui::SeparatorText("Import");
-  ImGui::TextWrapped("Samus in her Power, Varia and Zero Suits, Adam, two Federation soldiers, Melissa Bergman and the "
-                     "Cyborg Zebesian from your own Metroid: Other M disc image, each with the weapon it carries, to "
-                     "pick in Select a character. It is the other-m mod.");
-  DrawImageImport("Load Other M disc image", kOtherMPick, sOtherMPick, &StartOtherMImport, sStarted);
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Import##pirates")) {
+    sStarted = StartPrimePiratesImport() || !state.running;
+  }
+  ImGui::EndDisabled();
+  DrawImported(status, PortPrimePirates::kModName);
+  DrawImportState(state, sStarted);
 }
 } // namespace
 
@@ -443,6 +436,9 @@ void DrawOtherM(const PortMods::Status& status) {
 void DrawBuiltinMods() {
   ImGui::SeparatorText("Built-in mods");
   const PortMods::Status& status = PortMods::CurrentStatus();
+  static DiscImport sEchoes, sPrime3, sHunters, sOtherM;
+  // Trilogy has Echoes and Corruption beside the game played from it.
+  const std::string trilogy = PortDisc::IsTrilogy(PortDisc::Current()) ? PortDiscVerify::ImagePath() : "";
   // One prod.keys serves both imports, so the page has one row for it, above both sections and
   // inside neither: it stays visible whichever of them is open, and neither section owns it.
   DrawImportKeys();
@@ -459,9 +455,8 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes")) {
     ImGui::Indent();
-    DrawImported(status, PortEchoesSuits::kModName);
-    ImGui::SeparatorText("Import");
-    DrawEchoesSuitsImport();
+    DrawDiscImport(status, PortEchoesSuits::kModName, "Load disc##echoes", "Import##echoes", kEchoesPick, sEchoesPick,
+                   &StartEchoesSuitsImport, sEchoes, trilogy);
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid Prime 3: Corruption")) {
@@ -469,9 +464,8 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption")) {
     ImGui::Indent();
-    DrawImported(status, PortPrime3Suits::kModName);
-    ImGui::SeparatorText("Import");
-    DrawPrime3SuitsImport();
+    DrawDiscImport(status, PortPrime3Suits::kModName, "Load disc##prime3", "Import##prime3", kPrime3Pick, sPrime3Pick,
+                   &StartPrime3SuitsImport, sPrime3, trilogy);
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid Prime Hunters")) {
@@ -479,7 +473,8 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid Prime Hunters")) {
     ImGui::Indent();
-    DrawHunters(status);
+    DrawDiscImport(status, PortHunters::kModName, "Load disc##hunters", "Import##hunters", kHuntersPick, sHuntersPick,
+                   &StartHuntersImport, sHunters);
     ImGui::Unindent();
   }
   if (StartSection("Mods", "Metroid: Other M")) {
@@ -487,7 +482,8 @@ void DrawBuiltinMods() {
   }
   if (ImGui::CollapsingHeader("Metroid: Other M")) {
     ImGui::Indent();
-    DrawOtherM(status);
+    DrawDiscImport(status, PortOtherM::kModName, "Load disc##other-m", "Import##other-m", kOtherMPick, sOtherMPick,
+                   &StartOtherMImport, sOtherM);
     ImGui::Unindent();
   }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.
@@ -522,8 +518,6 @@ void DrawBuiltinMods() {
   // A sibling of the Prime section, at the same level: neither import sits under the other.
   if (ImGui::CollapsingHeader("Metroid Dread")) {
     ImGui::Indent();
-    DrawImported(status, PortDreadSamus::kModName);
-    ImGui::SeparatorText("Import");
     DrawDreadSamusImport();
     ImGui::Unindent();
   }

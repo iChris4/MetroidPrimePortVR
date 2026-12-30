@@ -362,8 +362,8 @@ from the imports of all the games in one list. Each choice is for every suit, an
   501 Samus in the Power Suit, 502 in the Varia Suit, 503 in the Zero Suit, 504 Adam Malkovich, 505 a Galactic
   Federation soldier, 506 a heavy one, 507 Melissa Bergman, 508 the Cyborg Zebesian. 100, 200, 300, 400 and 500 are
   one of that game for each suit (Power, Varia, Gravity, Phazon): Prime's Space Pirate, Shadow Pirate, Aqua Pirate
-  and Phazon Trooper, the first two giving way to the Flying Pirate once the Space Jump Boots are there (the mods then
-  reload by themselves); the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
+  and Phazon Trooper, the first two giving way to the Flying Pirate once the Space Jump Boots are there, at
+  once; the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
   Federation's two of Corruption and of Other M, the stronger from the Gravity Suit on.
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.
@@ -391,8 +391,8 @@ speed. Kanden's, which the game moves by its code, waves along its body. Their g
 missiles, kick with each shot and work as they charge. They are the game's shapes: only how the
 textures look can change.
 
-"Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) shows them without the DS' pixels, from
-the next mod reload. Both versions are in the mod.
+"Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) under Select a character > Extras, shows them without the
+DS' pixels, from the next mod reload. Both versions are in the mod.
 
 ### Metroid: Other M
 

@@ -349,6 +349,8 @@ bool CannonPosition(const CPlayer& player, CVector3f& out);
 // The muzzle in the world, facing down the barrel, as this frame's Render drew it; false (once
 // taken, or when the body was not drawn) leaves out the cannon's charge effect.
 bool TakeMuzzle(CTransform4f& out);
+// What goes with the body into the renderer's sorting: the fire of a pirate's eyes.
+void AddToRenderer();
 // The grapple hand in the world (the body's L_middle_1) as the body is posed now; false when the
 // body is not ready or the third-person camera is off, then the first-person arm's nozzle stands in.
 bool GrappleHand(const CPlayer& player, CVector3f& out);

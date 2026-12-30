@@ -9,6 +9,7 @@
 #include "port_dread_samus_mod.h"
 #include "port_prime3_suits_mod.h"
 #include "port_characters_mod.h"
+#include "port_pirate_eyes.h"
 #include "port_shell.h"
 #include "port_third_person.h"
 
@@ -295,6 +296,9 @@ struct State {
   // The muzzle as Render last posed it, for the charge effect (TakeMuzzle).
   CTransform4f muzzle = CTransform4f::Identity();
   bool muzzleDrawn = false;
+  PortPirateEyes eyes;
+  CTransform4f eyesXf = CTransform4f::Identity(); // where the body was drawn
+  bool eyesDrawn = false;
 };
 State s;
 // The procedural backpedal: the walk-back clip covers 0.88 u/s, so at Samus's ~1.9 u/s backward
@@ -304,7 +308,7 @@ BackWalk sBackWalk = BackWalk::Procedural;
 
 int CharIdx(const CStateManager& mgr) {
   const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->GetCurrentSuitRaw();
-  int charIdx = suit;
+  int charIdx = PortCharacters::LookSuit(PortCharacters::kBody, suit);
   if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:
@@ -1751,6 +1755,9 @@ void Update(CStateManager& mgr, float dt) {
     s.stride = Wrap(s.stride + dt * (s.legsBack ? -speed : speed) / stride);
   }
 
+  if (s.body) {
+    s.eyes.Update(PortDreadSamus::CutsceneBody(s.loadedChar), &*s.body, s.eyesXf, dt);
+  }
   Aim(mgr, gunUp, dt);
   s.aimWeight = s.haveAim ? std::min(s.aimWeight + dt / kAimInSeconds, 1.f)
                           : std::max(s.aimWeight - dt / kAimOutSeconds, 0.f);
@@ -1850,6 +1857,8 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
   const CModelFlags flags = fade < 1.f ? CModelFlags(CModelFlags::kT_Blend, fade) : CModelFlags::Normal();
   // The Shadow Pirate's cloak: its depth first, so that its far side does not show through.
   const float cloak = PortCharacters::CloakAlpha(PortDreadSamus::CutsceneBody(s.loadedChar), CGraphics::GetSecondsMod900());
+  s.eyesXf = xf;
+  s.eyesDrawn = cloak >= 1.f;
   s.body->Touch(mgr, 0);
   s.body->Render(mgr, xf, lights,
                  cloak < 1.f ? CModelFlags(CModelFlags::kT_Blend, 0,
@@ -1894,6 +1903,12 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
                                            0.5f * CMath::FastSinR(s.phazonAngle));
   }
   return true;
+}
+
+void AddToRenderer() {
+  if (Ready() && PortThirdPerson::Active() && s.eyesDrawn) {
+    s.eyes.AddToRenderer();
+  }
 }
 
 bool CannonPosition(const CPlayer& player, CVector3f& out) {

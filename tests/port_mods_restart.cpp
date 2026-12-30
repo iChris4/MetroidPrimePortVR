@@ -286,12 +286,11 @@ int main() {
   };
   Check(set(100, 101, 106, 108, 109), "a pirate for each suit");
   Load();
-  Check(!SpaceJumpChanged(0), "the boots changed by themselves");
+  Check(LookSuit(kBody, 0) == 0 && Flies(kBody, 0) && Flies(kGun, 1) && !Flies(kBody, 2), "whose boots count");
   SetSpaceJump(true);
-  Check(set(100, 107, 107, 108, 109), "a pirate for each suit, with the Space Jump Boots");
-  Check(SpaceJumpChanged(0) && SpaceJumpChanged(1) && !SpaceJumpChanged(2) && !SpaceJumpChanged(3), "whose boots changed");
-  Load();
-  Check(!SpaceJumpChanged(0), "the boots after a reload");
+  Check(LookSuit(kBody, 0) == kFlyingSuit && LookSuit(kGun, 2) == kFlyingSuit && LookSuit(kBody, 1) == 1 &&
+            LookSuit(kBody, 3) == 3,
+        "a pirate for each suit, with the Space Jump Boots");
   SetSpaceJump(false);
   Check(set(400, 401, 404, 407, 405), "a hunter for each suit");
   Check(set(399, 304, 304, 305, 305) && set(599, 505, 505, 506, 506), "a Federation soldier for each suit");

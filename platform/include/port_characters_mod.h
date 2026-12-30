@@ -50,6 +50,8 @@ constexpr int ShadowPirate() { return 106; }
 inline constexpr int kFederation = 99;
 constexpr bool IsSet(int character) { return character >= 100 && (Number(character) == 0 || Number(character) == kFederation); }
 int OfSuit(int character, int suit); // which that is; any other is itself
+// The CMDL id of the import for the body served under Prime's `cmdl`, or 0.
+uint32_t ServedBody(uint32_t cmdl);
 // How many characters that game has: 1 to Count(game).
 int Count(int game);
 const char* Name(int character);
@@ -67,10 +69,18 @@ int Get(Part part, int suit);
 // What they come to for a suit: a character, or 0.
 int Wanted(Part part, int suit);
 bool Wants(int character); // for any part of any suit
-// Prime's pirate for each suit is the Flying Pirate in the first two with the Space Jump Boots. Whether that is
-// now another than the mods loaded with, so that they are to be read again (port_savestate.cpp).
+// Prime's pirate for each suit gives way to the Flying Pirate in the first two once the Space Jump Boots are
+// there. He is loaded with them, in the place of the Fusion Suit (kFlyingBody), and drawn by asking for that
+// suit: `suit` is a CPlayerState::EPlayerSuit that is not a Fusion one, and what comes back is kFlyingSuit or itself.
+inline constexpr int kFlyingSuit = 4;
 void SetSpaceJump(bool has);
-bool SpaceJumpChanged(int suit);
+int LookSuit(int part, int suit);
+bool Flies(int part, int suit); // whether that suit's, as the mods last loaded, does
+// Those of the Fusion Suit, as PortEchoesSuits::kDarkBodies' and PortArms::kLeftArms'.
+inline constexpr struct {
+  uint32_t cinf, cmdl, cskr;
+} kFlyingBody[] = {{0x19C53902, 0x33933FE9, 0x58BC903F}, {0xA496DA02, 0x39801E33, 0x52AFB1E5}, {0xF76E70A6, 0x0950C79D, 0x627F684B}};
+inline constexpr uint32_t kFlyingArm = 0x1DA3DCEB, kFlyingArmSkin = 0x768C733D;
 void Load();
 int Loaded(Part part, int suit); // as the mods last loaded
 bool Applied();

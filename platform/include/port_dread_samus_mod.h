@@ -89,7 +89,7 @@ bool ReplacesBall(int suit, bool spider);
 bool ReplacesLowBall(int suit, bool spider);
 
 // The in-game body CMDL of a CPlayerState::EPlayerSuit (0 Power, 1 Gravity, 2 Varia, 3 Phazon;
-// also BallTransitionsANCS's character index), 0 for the suits the mod leaves alone (Fusion).
+// also BallTransitionsANCS's character index), 0 for the Fusion ones but the first.
 inline uint32_t InGameBody(int suit) {
   switch (suit) {
   case 0:
@@ -100,6 +100,8 @@ inline uint32_t InGameBody(int suit) {
     return 0xE449874A;
   case 3:
     return 0x891E00FD;
+  case 4: // the Fusion Suit, whose place PortCharacters::LookSuit's takes
+    return 0x39801E33;
   default:
     return 0;
   }
@@ -117,6 +119,8 @@ inline uint32_t CutsceneBody(int charIdx) {
     return 0x776C1A96;
   case 3:
     return 0x2782648E;
+  case 4:
+    return 0x33933FE9;
   default:
     return 0;
   }
@@ -134,6 +138,8 @@ inline uint32_t DollBody(int suit) {
     return 0xA602C954;
   case 3:
     return 0x5644E7A1;
+  case 4:
+    return 0x0950C79D;
   default:
     return 0;
   }

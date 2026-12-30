@@ -70,12 +70,15 @@ static SObjectTag PortSuitVariantTag(const char* name, int suit) {
 
 // Whether a mod serves this suit's doll body: one mesh with its own boots and visor, so the suit's
 // other parts, boots and visor models are not drawn.
+static uint PortDollBody(int suit) { // of the body shown (PortCharacters::LookSuit)
+  return PortDreadSamus::DollBody(PortCharacters::LookSuit(PortCharacters::kBody, suit));
+}
 static bool PortDreadDoll(int suit) {
-  return PortDreadSamus::Replaces(PortDreadSamus::DollBody(suit));
+  return PortDreadSamus::Replaces(PortDollBody(suit));
 }
 // Whether that body has its own cannon too (Dread, Dark Samus), so the beam model is not drawn.
 static bool PortDollHasCannon(int suit) {
-  return PortDreadSamus::HasOwnCannon(PortDreadSamus::DollBody(suit));
+  return PortDreadSamus::HasOwnCannon(PortDollBody(suit));
 }
 #endif
 
@@ -186,7 +189,11 @@ bool CSamusDoll::CheckLoadComplete() {
       return false;
     }
   }
+#ifdef TARGET_PC
+  xc8_suitModel0 = BuildSuitModelData1(CPlayerState::EPlayerSuit(PortCharacters::LookSuit(PortCharacters::kBody, x44_suit)));
+#else
   xc8_suitModel0 = BuildSuitModelData1(x44_suit);
+#endif
   for (int i = 0; i < 2; ++i) {
     const int character = skSuitToCharacterType2[x44_suit][i];
 #ifdef TARGET_PC
@@ -497,7 +504,7 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
     float portBallAlpha = 0.f;
     // Port: the Shadow Pirate's cloak.
     const float bodyAlpha =
-        drawAlpha * PortCharacters::CloakAlpha(PortDreadSamus::DollBody(x44_suit), CGraphics::GetSecondsMod900());
+        drawAlpha * PortCharacters::CloakAlpha(PortDollBody(x44_suit), CGraphics::GetSecondsMod900());
 #else
     const float bodyAlpha = drawAlpha;
 #endif
@@ -508,7 +515,7 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
       }
 #ifdef TARGET_PC
       // A body whose inside shows: the depth of its skin, drawn first below, would hide it.
-      if (drawAlpha > 0.99f && PortEchoesSuits::SeeThrough(PortDreadSamus::DollBody(x44_suit))) {
+      if (drawAlpha > 0.99f && PortEchoesSuits::SeeThrough(PortDollBody(x44_suit))) {
         xc8_suitModel0->Render(CModelData::kWM_Normal, CTransform4f::Identity(),
                                x24c_actorLights.get(), CModelFlags::Normal());
         xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);

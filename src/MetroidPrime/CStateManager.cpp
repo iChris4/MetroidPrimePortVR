@@ -1,4 +1,5 @@
 #define CSTATEMANAGER_OUT_OF_LINE_GETPLAYER
+#include "port_characters_mod.h"
 #include "MetroidPrime/CStateManager.hpp"
 #include "port_actor_shadow.h"
 #include "port_apclient.h"
@@ -1737,6 +1738,7 @@ void CStateManager::Update(float dt) {
   if (PortSaveState::Tick(*this)) {
     return;
   }
+  PortCharacters::SetSpaceJump(x8b8_playerState->HasPowerUp(CPlayerState::kIT_SpaceJumpBoots));
 
   const float deathTime = x84c_player->GetDeathTime();
   const bool isDead = deathTime > 0.f;

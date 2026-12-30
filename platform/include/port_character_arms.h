@@ -28,6 +28,7 @@ struct Io {
   // Optional: a pistol for kGun_Pistol and AttachPistol in place of the port's own, unskinned, from the
   // middle of the hand that holds it with the barrel along +Y and its top up; false for none.
   std::function<bool(PortEchoesSuits::PrimeCmdl& out)> pistol;
+  bool ownLights = false; // the gun's are left as the body's for the Power Beam
 };
 enum Gun {
   kGun_Own,    // its right forearm, with the weapon that is part of it

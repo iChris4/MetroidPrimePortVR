@@ -924,6 +924,10 @@ bool BeamSets(const Io& io, PrimeCmdl& gun, bool blue, std::string* error) {
   for (int beam = 0; beam < 5; ++beam) {
     Set set = plain;
     std::map<std::pair<uint32_t, bool>, uint32_t> made; // texture index and whether it glows, to its new index
+    if (beam == 0 && io.ownLights) {
+      sets.push_back(JoinSet(set));
+      continue;
+    }
     for (Bytes& material : set.materials) {
       const uint32_t flags = U32(material, 0), textures = U32(material, 4);
       size_t at = 8 + size_t(textures) * 4 + 8; // past the vertex flags and the group

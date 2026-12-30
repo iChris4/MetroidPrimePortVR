@@ -24,8 +24,8 @@ struct Choice {
 Choice sChoices[kPartCount] = {{kSamus}, {kOwn}, {kOwn}};
 bool sCloak = true;
 int sArmed = kSamus;
-bool sSpaceJump = false, sLoadedSpaceJump = false;
-bool sBySpaceJump[kSuits] = {}; // whether what is loaded for it goes by the boots
+bool sSpaceJump = false;
+bool sFlies[kPartCount][kSuits] = {}; // loaded as the pirate that flies with the boots
 std::set<uint32_t> sCloaked;
 } // namespace
 
@@ -133,14 +133,20 @@ void Set(Part part, int suit, int character) {
 int Get(Part part, int suit) {
   return suit < 0 ? sChoices[part].all : suit < kSuits ? sChoices[part].suits[suit] : kSame;
 }
-int Wanted(Part part, int suit) {
+namespace {
+// Before a set comes to one.
+int Picked(Part part, int suit) {
   const Choice& choice = sChoices[part];
   const int character = choice.suits[suit] != kSame ? choice.suits[suit] : choice.all;
-  return character == kOwn ? Wanted(kBody, suit) : OfSuit(character, suit);
+  return character == kOwn ? Picked(kBody, suit) : character;
 }
+} // namespace
+int Wanted(Part part, int suit) { return OfSuit(Picked(part, suit), suit); }
 void SetSpaceJump(bool has) { sSpaceJump = has; }
-bool SpaceJumpChanged(int suit) {
-  return suit >= 0 && suit < kSuits && sBySpaceJump[suit] && sSpaceJump != sLoadedSpaceJump;
+bool Flies(int part, int suit) { return suit >= 0 && suit < kSuits && sFlies[part][suit]; }
+int LookSuit(int part, int suit) {
+  // CPlayerState::EPlayerSuit: Power, Gravity, Varia.
+  return sSpaceJump && ((suit == 0 && sFlies[part][0]) || (suit == 2 && sFlies[part][1])) ? kFlyingSuit : suit;
 }
 int OfSuit(int character, int suit) {
   if (character == kSamusHunters) {
@@ -154,9 +160,6 @@ int OfSuit(int character, int suit) {
   }
   if (character == 599) {
     return 500 + PortOtherM::kSuitSoldiers[suit];
-  }
-  if (character == 100 && suit < 2 && sSpaceJump) {
-    return 100 + PortPrimePirates::kFlying;
   }
   if (IsSet(character)) {
     const int game = Game(character);
@@ -179,22 +182,10 @@ bool Wants(int character) {
   return false;
 }
 void Load() {
-  const bool has = sSpaceJump;
-  for (int suit = 0; suit < kSuits; ++suit) {
-    sBySpaceJump[suit] = false;
-    for (int part = 0; part < kPartCount; ++part) {
-      int with[2];
-      for (int boots = 0; boots < 2; ++boots) {
-        sSpaceJump = boots != 0;
-        with[boots] = Wanted(Part(part), suit);
-      }
-      sBySpaceJump[suit] = sBySpaceJump[suit] || with[0] != with[1];
-    }
-  }
-  sSpaceJump = sLoadedSpaceJump = has;
   for (int part = 0; part < kPartCount; ++part) {
     for (int suit = 0; suit < kSuits; ++suit) {
       sChoices[part].loaded[suit] = Wanted(Part(part), suit);
+      sFlies[part][suit] = suit < 2 && Picked(Part(part), suit) == 100;
     }
   }
 }
