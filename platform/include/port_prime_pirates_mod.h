@@ -26,7 +26,9 @@ inline constexpr const char* kForms[] = {"Samus",       "Space Pirate", "Power T
                                          "Phazon Trooper"}; // the Ice Trooper with blue lights, not of the game
 inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
 // A pirate for each suit (PortPrime3Suits::kSuitNames).
-inline constexpr int kSuitForms[] = {1, 6, 7, 9};
+inline constexpr int kSuitForms[] = {1, 6, 8, 9};
+// In the first two once the Space Jump Boots are there.
+inline constexpr int kFlying = 7;
 
 // Each on every skeleton of Samus' (PortEchoesSuits::kDarkBodies), its own under
 // PortPrime3Suits::SkeletonId(BodyId).

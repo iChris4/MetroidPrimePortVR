@@ -67,6 +67,10 @@ int Get(Part part, int suit);
 // What they come to for a suit: a character, or 0.
 int Wanted(Part part, int suit);
 bool Wants(int character); // for any part of any suit
+// Prime's pirate for each suit is the Flying Pirate in the first two with the Space Jump Boots. Whether that is
+// now another than the mods loaded with, so that they are to be read again (port_savestate.cpp).
+void SetSpaceJump(bool has);
+bool SpaceJumpChanged(int suit);
 void Load();
 int Loaded(Part part, int suit); // as the mods last loaded
 bool Applied();

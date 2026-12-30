@@ -361,8 +361,9 @@ from the imports of all the games in one list. Each choice is for every suit, an
   Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. Other M:
   501 Samus in the Power Suit, 502 in the Varia Suit, 503 in the Zero Suit, 504 Adam Malkovich, 505 a Galactic
   Federation soldier, 506 a heavy one, 507 Melissa Bergman, 508 the Cyborg Zebesian. 100, 200, 300, 400 and 500 are
-  one of that game for each suit (Power, Varia, Gravity, Phazon): Prime's Space Pirate, Shadow Pirate, Flying Pirate
-  and Phazon Trooper; the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
+  one of that game for each suit (Power, Varia, Gravity, Phazon): Prime's Space Pirate, Shadow Pirate, Aqua Pirate
+  and Phazon Trooper, the first two giving way to the Flying Pirate once the Space Jump Boots are there (the mods then
+  reload by themselves); the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
   Federation's two of Corruption and of Other M, the stronger from the Gravity Suit on.
 - "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
   moment every few seconds.

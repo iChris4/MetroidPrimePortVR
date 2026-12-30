@@ -284,7 +284,15 @@ int main() {
     Set(kBody, kEverySuit, which);
     return Wanted(kBody, 0) == a && Wanted(kBody, 1) == b && Wanted(kBody, 2) == c && Wanted(kBody, 3) == d;
   };
-  Check(set(100, 101, 106, 107, 109), "a pirate for each suit");
+  Check(set(100, 101, 106, 108, 109), "a pirate for each suit");
+  Load();
+  Check(!SpaceJumpChanged(0), "the boots changed by themselves");
+  SetSpaceJump(true);
+  Check(set(100, 107, 107, 108, 109), "a pirate for each suit, with the Space Jump Boots");
+  Check(SpaceJumpChanged(0) && SpaceJumpChanged(1) && !SpaceJumpChanged(2) && !SpaceJumpChanged(3), "whose boots changed");
+  Load();
+  Check(!SpaceJumpChanged(0), "the boots after a reload");
+  SetSpaceJump(false);
   Check(set(400, 401, 404, 407, 405), "a hunter for each suit");
   Check(set(399, 304, 304, 305, 305) && set(599, 505, 505, 506, 506), "a Federation soldier for each suit");
   Set(kBody, kEverySuit, kSamusHunters);

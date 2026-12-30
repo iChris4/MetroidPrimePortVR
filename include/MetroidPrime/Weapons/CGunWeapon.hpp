@@ -183,6 +183,8 @@ public:
   void PortDrawDepth(const bool drawSuitArm, const CStateManager& mgr,
                      const CTransform4f& xf) const;
   void PortRestGun();
+  // Whether the gun loaded is not the one the suit worn has (another character's, PortEchoesSuits::GunAncs).
+  bool PortGunStale(const CStateManager& mgr) const;
   CTransform4f PortDreadCannonXf(const CTransform4f& xf) const;
   CVector3f PortDreadMuzzleShift() const;
 #endif

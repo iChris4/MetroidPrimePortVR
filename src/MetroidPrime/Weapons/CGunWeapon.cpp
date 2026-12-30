@@ -149,6 +149,10 @@ CGunWeapon::~CGunWeapon() {
 }
 
 #ifdef TARGET_PC
+bool CGunWeapon::PortGunStale(const CStateManager& mgr) const {
+  return x218_26_loaded &&
+         mPortGunAncs != PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
+}
 // The gun's model is shared: it is not left with the points mPortGunMoves has.
 void CGunWeapon::PortRestGun() {
   if (mPortGunMoves.Loaded() && x10_solidModelData) {

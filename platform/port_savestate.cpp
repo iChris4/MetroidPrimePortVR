@@ -9,7 +9,9 @@
 #include "port_map_side.h"
 #include "port_paths.h"
 #include "port_randomizer.h"
+#include "port_characters_mod.h"
 #include "port_mods.h"
+#include "port_prime_pirates_mod.h"
 #include "port_remastered_import.h"
 #include "port_tracker.h"
 #include "port_world_holders.h"
@@ -366,6 +368,22 @@ void ReloadModFiles() {
   PortRemastered::ApplyPendingImport();
   PortMods::FinishReload();
   ++sModReloads;
+}
+
+// Whether the character played is another with or without the Space Jump Boots `state` has (PortCharacters).
+bool SpaceJumpReloadDue(const CPlayerState* state) {
+  if (state == nullptr) {
+    return false;
+  }
+  PortCharacters::SetSpaceJump(state->HasPowerUp(CPlayerState::kIT_SpaceJumpBoots));
+  // CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
+  static constexpr int kSuits[] = {0, 2, 1, 3};
+  const int suit = state->GetCurrentSuitRaw();
+  const PortMods::Status& status = PortMods::CurrentStatus();
+  return suit >= 0 && suit < 4 && PortCharacters::SpaceJumpChanged(kSuits[suit]) &&
+         std::any_of(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& mod) {
+           return mod.name == PortPrimePirates::kModName && mod.enabled;
+         });
 }
 
 bool DoLoad(CStateManager& mgr, int slot) {
@@ -873,6 +891,13 @@ bool Tick(CStateManager& mgr) {
     sReloadRequest = false;
     return DoModReload(mgr);
   }
+  // Another character with the Space Jump Boots: once nothing else goes on for a moment.
+  static int sCalm = 0;
+  sCalm = SpaceJumpReloadDue(mgr.GetPlayerState()) && ResumeSkipReason(GatherResumeContext()) == nullptr ? sCalm + 1 : 0;
+  if (sCalm > 120) {
+    sCalm = 0;
+    return DoModReload(mgr);
+  }
   return false;
 }
 
@@ -923,6 +948,10 @@ bool TakeFrontEndReload() {
 }
 
 void InstallPending() {
+  // A game from the card: the mods are read for what it has before it starts.
+  if (!sInstallPending && gpGameState != nullptr && SpaceJumpReloadDue(&*gpGameState->GetPlayerState())) {
+    sReloadMods = true;
+  }
   if (sReloadMods) {
     ReloadModsNow();
   }

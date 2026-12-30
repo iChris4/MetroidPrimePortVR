@@ -65,6 +65,7 @@ std::string Note(int character) {
     return kSuits[character];
   }
   switch (character) {
+  case 100: return "Space Pirate, Shadow Pirate; Flying Pirate with the Space Jump; Aqua Pirate, Phazon Trooper";
   case 109: return "the Ice Trooper in blue, blue Power Beam";
   case 201:
   case 202: return "her Morph Ball, blue Power Beam";
@@ -101,7 +102,7 @@ void DrawCharacterCombo(const char* label, Part part, int suit, const PortMods::
   const std::string preview = now == kOwn && !follows ? "The character's own"
                               : follows ? FullName(part, Wanted(part, suit))
                                         : FullName(part, now);
-  ImGui::SetNextWindowSizeConstraints(ImVec2(em * 30.f, 0.f), ImVec2(em * 54.f, em * 32.f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(em * 30.f, 0.f), ImVec2(em * 62.f, em * 32.f));
   if (follows) {
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   }
