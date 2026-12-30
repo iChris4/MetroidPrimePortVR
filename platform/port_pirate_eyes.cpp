@@ -59,6 +59,11 @@ void PortPirateEyes::Update(uint32_t cmdl, const CModelData* body, const CTransf
   m_fire->Update(dt);
 }
 
+void PortPirateEyes::Clear() {
+  m_fire.reset();
+  m_cmdl = 0;
+}
+
 void PortPirateEyes::AddToRenderer() const {
   if (m_fire) {
     gpRender->AddParticleGen(*m_fire);

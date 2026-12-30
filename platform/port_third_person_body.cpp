@@ -338,6 +338,7 @@ void Drop() {
   s.allSets = false;
   s.setNotes.clear();
   s.body.reset();
+  s.eyes.Clear();
   s.beamData.reset();
   s.beamModel.reset();
   s.phazonTex = rstl::optional_object_null();
