@@ -1010,6 +1010,8 @@ private:
         uint32_t presentation_log_count = 0;
         bool immersive_submission_logged = false;
         int last_pacing_mode = -1;
+        bool was_focused = false;
+        bool had_focus = false;
         while (!stop_.load(std::memory_order_acquire) && !fatal) {
 #if defined(__ANDROID__)
             if (!worker_registered) {
@@ -1026,6 +1028,24 @@ private:
             session_running_.store(session_active, std::memory_order_release);
             PrimeVRPolicySetSessionActive(session_active);
             const uint64_t session_run_serial = runtime_->SessionRunSerial();
+            // SteamVR can keep the session running while the headset is off.
+            // On return, start a fresh display-time interval and let the normal
+            // drain path finish any outstanding packet before queuing another.
+            const bool focused = session_active && runtime_->IsSessionFocused();
+            const bool resumed = focused && had_focus &&
+                                 (!was_focused || session_run_serial != applied_session_run_serial_);
+            was_focused = focused;
+            had_focus = had_focus || focused;
+            if (resumed) {
+                interpolation_pacing_.Reset();
+                AuroraTextureStats textures{};
+                aurora_get_texture_stats(&textures);
+                PORTVR_LOG() << "OpenXR focus restored: pacing reset, pending packet="
+                             << pipelined_packet_.has_value() << ", sampled textures="
+                             << textures.count[0] << " (" << (textures.bytes[0] >> 20)
+                             << " MiB), targets=" << textures.count[1] << " ("
+                             << (textures.bytes[1] >> 20) << " MiB)" << std::endl;
+            }
             if (session_run_serial != applied_session_run_serial_) {
                 applied_session_run_serial_ = session_run_serial;
                 ResetTrackingOrigin(true);
@@ -1160,7 +1180,7 @@ private:
             }
             const bool pipelined = render_first && GetVrSettings().pipelined_rendering &&
                                    backend_->SupportsPipelining() && scale == pipelined_scale_ &&
-                                   !backend_->EyesResizing() && !(recentering && pipelined_packet_);
+                                   !backend_->EyesResizing() && !((recentering || resumed) && pipelined_packet_);
             pipelined_scale_ = scale;
             const int pacing_mode = !render_first ? 0 : pipelined ? 2 : 1;
             if (last_pacing_mode != pacing_mode) {

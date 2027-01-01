@@ -46,6 +46,8 @@
 #include "dolphin/gx/GXVert.h"
 #ifdef TARGET_PC
 #include "dolphin/gx/GXAurora.h"
+#include "dolphin/gx/GXExtra.h"
+#include "dolphin/gx/GXTexture.h"
 #endif
 #include "dolphin/os.h"
 #include "dolphin/types.h"
@@ -1828,24 +1830,46 @@ namespace {
 // scratch buffer of noise instead of a fake address. The seed picks one of a few fixed frames:
 // new noise every frame is a new texture every frame, which the renderer keeps alive for
 // seconds (gigabytes of GPU memory within ten seconds, issue #95).
-void* ThermalNoiseTextureData(uint seed, int width, int height) {
-  const int kFrames = 8;
-  const size_t bytes =
-      static_cast< size_t >(((width + 7) & ~7) * ((height + 3) & ~3));
-  static std::vector< uchar > sNoise[kFrames];
-  if (sNoise[0].size() != bytes) {
-    for (int f = 0; f < kFrames; ++f) {
-      sNoise[f].resize(bytes);
-      uint state = static_cast< uint >(f) * 0x9E3779B9u + 1u;
-      for (size_t i = 0; i < bytes; ++i) {
+// GXInitTexObj assigns a new Aurora cache identity. Keep one per immutable noise
+// frame, including when both indirect stages sample it. Recreating the objects
+// on every draw forces two full image hashes even on a content-cache hit.
+void LoadThermalNoise(uint seed, int width, int height) {
+  struct NoiseFrame {
+    std::vector< uchar > pixels;
+    GXTexObj texture{};
+    int width = 0;
+    int height = 0;
+  };
+  static NoiseFrame frames[8];
+  const uint index = seed % 8;
+  NoiseFrame& frame = frames[index];
+  if (frame.width != width || frame.height != height) {
+#ifdef TARGET_PC
+    if (frame.width != 0)
+      GXDestroyTexObj(&frame.texture);
+#endif
+    const size_t bytes = size_t((width + 7) & ~7) * size_t((height + 3) & ~3);
+    // Generate only the selected frame. Smaller views use the same noise prefix.
+    if (frame.pixels.size() < bytes) {
+      frame.pixels.resize(bytes);
+      uint state = index * 0x9E3779B9u + 1u;
+      for (uchar& pixel : frame.pixels) {
         state ^= state << 13;
         state ^= state >> 17;
         state ^= state << 5;
-        sNoise[f][i] = static_cast< uchar >(state);
+        pixel = static_cast< uchar >(state);
       }
     }
+    GXInitTexObj(&frame.texture, frame.pixels.data(), width, height, GX_TF_IA4, GX_CLAMP, GX_CLAMP,
+                 GX_DISABLE);
+    GXInitTexObjLOD(&frame.texture, GX_NEAR, GX_NEAR, 0.f, 0.f, 0.f, GX_DISABLE, GX_DISABLE, GX_ANISO_1);
+    frame.width = width;
+    frame.height = height;
   }
-  return sNoise[seed % kFrames].data();
+  GXLoadTexObj(&frame.texture, GX_TEXMAP0);
+  GXLoadTexObj(&frame.texture, GX_TEXMAP1);
+  CTexture::InvalidateTexmap(GX_TEXMAP0);
+  CTexture::InvalidateTexmap(GX_TEXMAP1);
 }
 } // namespace
 
@@ -1870,10 +1894,7 @@ void CCubeRenderer::DoThermalBlendCold() {
 
   CGraphics::LoadDolphinSpareTexture(width, height, GX_TF_I4, 0, CGraphics::kSpareBufferTexMapID);
 
-  const uint rand = x2a8_thermalRand.Next();
-  void* randTexData = ThermalNoiseTextureData(rand, width, height);
-  CGraphics::LoadDolphinSpareTexture(width, height, GX_TF_IA4, randTexData, GX_TEXMAP0);
-  CGraphics::LoadDolphinSpareTexture(width, height, GX_TF_IA4, randTexData, GX_TEXMAP1);
+  LoadThermalNoise(x2a8_thermalRand.Next(), width, height);
 
   const float& thermalVisorLevel = 0.5f * x2f0_thermalVisorLevel;
   CMath::Clamp(0.f, thermalVisorLevel, 0.5f);
