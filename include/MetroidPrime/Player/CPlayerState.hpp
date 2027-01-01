@@ -109,10 +109,14 @@ public:
 
   EPlayerSuit GetCurrentSuit() const;
   EPlayerSuit GetCurrentSuitRaw() const { return x20_currentSuit; }
-  // Presentation only. Inventory, abilities and saves always use the real suit.
-  EPlayerSuit VisualSuitBase() const;
-  bool VisualFusion() const;
-  int VisualSuitOverride() const;
+#ifdef TARGET_PC
+  // Debug equipment selection; leave pickup inventory and save layout unchanged.
+  void PortEquipSuit(EPlayerSuit base, bool fusion) {
+    if (base<kPS_Power || base>kPS_Phazon) return;
+    x20_currentSuit=base;
+    SetIsFusionEnabled(fusion);
+  }
+#endif
   void SetFiringComboBeam(bool firing) { x0_25_firingComboBeam = firing; }
   bool IsFiringComboBeam() const { return x0_25_firingComboBeam; }
   EBeamId GetCurrentBeam() const { return x8_currentBeam; }

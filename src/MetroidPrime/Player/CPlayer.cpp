@@ -2068,15 +2068,6 @@ void CPlayer::AdjustEyeOffset(CStateManager& mgr) {
 void CPlayer::Think(float dt, CStateManager& mgr) {
   PortVrSnapTurn(mgr);
 #ifdef TARGET_PC
-  // Apply changes from any settings UI on the game thread, never during a menu draw.
-  const int appearance = mgr.GetPlayerState()->VisualSuitOverride();
-  static int lastAppearance = appearance;
-  if (lastAppearance != appearance) {
-    lastAppearance = appearance;
-    AsyncLoadSuit(mgr);
-    if (GetMorphballTransitionState() != kMS_Unmorphed)
-      MorphBall()->LoadMorphBallModel(mgr);
-  }
   // Include physical step-up/down in the normal eye-height smoothing below.
   PortVr::VrRoomScaleUpdate(mgr, *this, dt);
 #endif

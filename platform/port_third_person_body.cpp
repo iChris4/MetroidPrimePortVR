@@ -301,9 +301,9 @@ State s;
 BackWalk sBackWalk = BackWalk::Procedural;
 
 int CharIdx(const CStateManager& mgr) {
-  const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->VisualSuitBase();
+  const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->GetCurrentSuitRaw();
   int charIdx = suit;
-  if (mgr.GetPlayerState()->VisualFusion()) {
+  if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:
       charIdx = 4;

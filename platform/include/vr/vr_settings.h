@@ -146,7 +146,6 @@ struct PortVrSettings {
     float offset_x = 0.0f;
     float offset_y = 0.0f;
     float offset_z = 0.0f;
-    int suit_appearance = 8; // Automatic, follows progression
     float arm_cannon_scale = 1.0f; // shared visual size; world scale stays independent
     float model_offset_x = 0.0f;
     float model_offset_y = -0.300f; // arm cannon forward/back, metres
@@ -291,7 +290,6 @@ inline constexpr float kVrLeanBackDegreesLimit = 45.0f;
 // Thread-safe copy of the current settings, and replacement of them. A
 // replacement marks the port's settings file dirty (PortDebug::SaveSettingsNow
 // writes it; the overlay writes it on exit as it does for every other setting).
-int SuitAppearance() noexcept;
 PortVrSettings GetVrSettings() noexcept;
 void SetVrSettings(const PortVrSettings& settings) noexcept;
 // Hands aurora the settings it applies itself (the replay switch, the HUD's

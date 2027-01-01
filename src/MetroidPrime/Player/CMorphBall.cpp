@@ -2900,8 +2900,8 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
 
   playerState = mgr.PlayerState();
   spiderBall = playerState->HasPowerUp(CPlayerState::kIT_SpiderBall);
-  modelIdx = playerState->VisualSuitBase();
-  if (playerState->VisualFusion()) {
+  modelIdx = playerState->GetCurrentSuitRaw();
+  if (playerState->GetIsFusionEnabled()) {
     modelIdx += 4;
   }
 
@@ -2909,7 +2909,7 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
   if (spiderBall) {
     loadModelId = modelIdx + 4;
   }
-  if (playerState->VisualFusion()) {
+  if (playerState->GetIsFusionEnabled()) {
     loadModelId += 100;
   }
 

@@ -117,8 +117,8 @@ void CWorldTransManager::DisableTransition() {
 
 int CWorldTransManager::GetSuitCharIdx() {
   const CPlayerState& state = *gpGameState->GetPlayerState();
-  int suit = state.VisualSuitBase();
-  if (state.VisualFusion()) {
+  int suit = state.GetCurrentSuitRaw();
+  if (state.GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:
       suit = 4;

@@ -1108,10 +1108,7 @@ void CScriptSpecialFunction::ThinkRainSimulator(float, CStateManager& mgr) {
 void CScriptSpecialFunction::ThinkAreaDamage(float dt, CStateManager& mgr) {
   const CPlayer* player = mgr.GetPlayer();
   bool inArea = player->GetCurrentAreaId() == GetCurrentAreaId();
-  const auto* state = mgr.GetPlayerState();
-  bool immune = state->HasPowerUp(CPlayerState::kIT_VariaSuit) ||
-                state->HasPowerUp(CPlayerState::kIT_GravitySuit) ||
-                state->HasPowerUp(CPlayerState::kIT_PhazonSuit);
+  bool immune = mgr.GetPlayerState()->GetCurrentSuitRaw() > CPlayerState::kPS_Power;
 #ifdef TARGET_PC
   if (PortAp::VariaOnlyHeatProtection())
     immune = mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_VariaSuit);

@@ -414,11 +414,8 @@ int CScriptPlayerActor::GetNextSuitCharIdx(const CStateManager& mgr) const {
 
 int CScriptPlayerActor::GetSuitCharIdx(const CStateManager& mgr,
                                        CPlayerState::EPlayerSuit suit) const {
-  const auto* state = mgr.GetPlayerState();
-  if (state->VisualSuitOverride() >= 0)
-    suit = state->VisualSuitBase();
   int charIdx = suit;
-  if (state->VisualFusion()) {
+  if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:
       charIdx = 4;

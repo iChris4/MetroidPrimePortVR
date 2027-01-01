@@ -185,8 +185,6 @@ CDamageInfo get_shot_damage(const CDamageInfo& shotParam, CStateManager& mgr) {
 
 int get_current_suit(const CStateManager& mgr) {
   const CPlayerState* state = mgr.GetPlayerState();
-  const int appearance = state->VisualSuitOverride();
-  if (appearance >= 0) return appearance;
   CPlayerState::EPlayerSuit suit = state->GetCurrentSuit();
   if (suit < CPlayerState::kPS_Power || suit > CPlayerState::kPS_FusionGravity)
     suit = CPlayerState::kPS_Power;

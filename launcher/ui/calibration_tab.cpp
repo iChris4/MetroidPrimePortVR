@@ -98,16 +98,6 @@ void BuildCalibrationTab(TabContext& ctx, QTabWidget* tabs) {
 
   ctx.Separator(layout);
   layout->addWidget(ctx.Section(QObject::tr("Cannon Calibration")));
-  ctx.Combo(layout, QObject::tr("Suit appearance"), "vr_suit_appearance",
-            {{QObject::tr("Automatic"), QStringLiteral("8")},
-             {QObject::tr("Power"), QStringLiteral("0")},
-             {QObject::tr("Varia"), QStringLiteral("1")},
-             {QObject::tr("Gravity"), QStringLiteral("2")},
-             {QObject::tr("Phazon"), QStringLiteral("3")},
-             {QObject::tr("Fusion Power"), QStringLiteral("4")},
-             {QObject::tr("Fusion Varia"), QStringLiteral("5")},
-             {QObject::tr("Fusion Gravity"), QStringLiteral("6")},
-             {QObject::tr("Fusion Phazon"), QStringLiteral("7")}});
   ctx.Float(layout, QObject::tr("Arm / cannon size (1.00 = 100%)"), "vr_arm_cannon_scale");
   auto* resetCalibration = new QPushButton(QObject::tr("Reset Cannon Calibration"));
   ctx.Separator(layout);

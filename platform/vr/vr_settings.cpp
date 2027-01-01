@@ -240,7 +240,6 @@ const Field kFields[] = {
     VR_FLOAT(offset_x, -2.0f, 2.0f),
     VR_FLOAT(offset_y, -2.0f, 2.0f),
     VR_FLOAT(offset_z, -2.0f, 2.0f),
-    VR_INT(suit_appearance, 0, 8),
     VR_FLOAT(arm_cannon_scale, 0.6f, 1.2f),
     VR_FLOAT(model_offset_x, -2.0f, 2.0f),
     VR_FLOAT(model_offset_y, -2.0f, 2.0f),
@@ -333,11 +332,6 @@ const Field kFields[] = {
 #undef VR_UINT
 
 } // namespace
-
-int SuitAppearance() noexcept {
-    std::lock_guard lock(Mutex());
-    return Stored().suit_appearance;
-}
 
 PortVrSettings GetVrSettings() noexcept {
     std::lock_guard lock(Mutex());

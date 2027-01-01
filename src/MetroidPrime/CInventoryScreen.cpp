@@ -59,8 +59,8 @@ CInventoryScreen::CInventoryScreen(const CStateManager& mgr, CGuiFrame& frame,
 : CPauseScreenBase(mgr, frame, pauseStrg)
 , x19c_samusDoll(rs_new CSamusDoll(
       suitDgrp, ballDgrp,
-      static_cast< CPlayerState::EPlayerSuit >(mgr.GetPlayerState()->VisualSuitBase() +
-                                               4 * mgr.GetPlayerState()->VisualFusion()),
+      static_cast< CPlayerState::EPlayerSuit >(mgr.GetPlayerState()->GetCurrentSuitRaw() +
+                                               4 * mgr.GetPlayerState()->GetIsFusionEnabled()),
       mgr.GetPlayerState()->GetCurrentBeam(),
       mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_SpiderBall),
       mgr.GetPlayerState()->HasPowerUp(CPlayerState::kIT_GrappleBeam)))
