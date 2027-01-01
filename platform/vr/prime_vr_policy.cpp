@@ -45,6 +45,8 @@ VRPresentationMode SelectPresentation(const State& state) noexcept {
     switch (state.game_mode) {
     case VRGameMode::InGame:
         return VRPresentationMode::Immersive;
+    case VRGameMode::MorphBall:
+        return state.config.morph_ball_screen ? VRPresentationMode::VirtualScreen : VRPresentationMode::Immersive;
     case VRGameMode::Paused:
         return state.config.game_menu_screen ? VRPresentationMode::VirtualScreen : VRPresentationMode::Immersive;
     case VRGameMode::Message:
@@ -100,6 +102,7 @@ void PrimeVRPolicyConfigure(const PrimeVRPolicyConfig& config) noexcept {
     const bool safety_changed = state.config.enabled != config.enabled ||
                                 state.config.immersive != config.immersive ||
                                 state.config.cinematic_screen != config.cinematic_screen ||
+                                state.config.morph_ball_screen != config.morph_ball_screen ||
                                 state.config.game_menu_screen != config.game_menu_screen ||
                                 state.config.message_box_immersive != config.message_box_immersive;
     state.config = config;
@@ -130,9 +133,11 @@ void PrimeVRPolicyPublishGameMode(VRGameMode mode, uint64_t game_frame) noexcept
     // Leaving the world for the front end or a transition only counts once it
     // persists; the pause screen, a message box, a cinematic and any return to
     // the world switch at once, as does anything while not in the world.
-    const bool immediate = mode == VRGameMode::InGame || mode == VRGameMode::Paused ||
+    const bool wasPlaying = state.game_mode == VRGameMode::InGame || state.game_mode == VRGameMode::MorphBall;
+    const bool immediate = mode == VRGameMode::InGame || mode == VRGameMode::MorphBall ||
+                           mode == VRGameMode::Paused ||
                            mode == VRGameMode::Message || mode == VRGameMode::Cinematic ||
-                           state.game_mode != VRGameMode::InGame;
+                           !wasPlaying;
     if (immediate) {
         state.game_mode = mode;
         state.pending_mode = mode;

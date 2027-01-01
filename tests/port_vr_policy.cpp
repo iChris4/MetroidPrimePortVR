@@ -134,6 +134,16 @@ void TestOtherModes() {
   cinema.cinematic_screen = false;
   Start(cinema);
   Check(For(VRGameMode::Cinematic) == VRPresentationMode::Immersive, "immersive cinematics");
+  Check(For(VRGameMode::MorphBall) == VRPresentationMode::Immersive, "immersive ball by default");
+  Publish(VRGameMode::InGame);
+  cinema.morph_ball_screen = true;
+  PrimeVRPolicyConfigure(cinema);
+  Check(Publish(VRGameMode::MorphBall).presentation == VRPresentationMode::VirtualScreen,
+        "ball enters the screen immediately");
+  Check(Publish(VRGameMode::FrontEnd).game_mode == VRGameMode::MorphBall, "keep ball anchor across a hitch");
+  Check(Publish(VRGameMode::InGame).presentation == VRPresentationMode::Immersive,
+        "unmorph returns to immersive play immediately");
+  Check(For(VRGameMode::Cinematic) == VRPresentationMode::Immersive, "ball setting leaves cutscenes alone");
 
   Start(Config());
   PrimeVRPolicySetSessionActive(false);

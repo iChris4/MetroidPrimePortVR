@@ -653,7 +653,7 @@ void TestConfig() {
         "floating HUD switch");
   // Page 3: crosshair, tracked arm, skippable cutscenes and reset.
   Click(s, v, pc, kNextX, kPageY, now, actions);
-  Check(s.port_page == 2 && ItemCount(s, pc) == 5, "config page 3");
+  Check(s.port_page == 2 && ItemCount(s, pc) == 6, "config page 3");
   Check(v.crosshair && BuildRows(s, v, pc)[0].label == std::string("CROSSHAIR") &&
             BuildRows(s, v, pc)[0].value == "ON",
         "the crosshair shows by default");
@@ -665,6 +665,9 @@ void TestConfig() {
   Check(BuildRows(s, v, pc)[3].value == "Automatic", "appearance follows progression by default");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 3), now, actions);
   Check(v.suit_appearance == 0 && BuildRows(s, v, pc)[3].value == "Power", "select Power appearance");
+  Check(!v.morph_ball_screen_enabled, "immersive ball by default");
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 4), now, actions);
+  Check(v.morph_ball_screen_enabled && BuildRows(s, v, pc)[4].value == "ON", "ball screen toggle");
   // SKIPPABLE CUTSCENES: the game's setting, off by default.
   Check(BuildRows(s, v, pc)[2].label == std::string("SKIPPABLE CUTSCENES - NEXT ROOMS") && BuildRows(s, v, pc)[2].value == "OFF",
         "skippable cutscenes row, off by default");

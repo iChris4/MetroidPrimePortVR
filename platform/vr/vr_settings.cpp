@@ -224,6 +224,7 @@ const Field kFields[] = {
     VR_FLOAT(screen_distance_meters, 0.25f, 10.0f),
     VR_FLOAT(screen_width_meters, 0.25f, 10.0f),
     VR_BOOL(cinematic_screen_enabled),
+    VR_BOOL(morph_ball_screen_enabled),
     VR_BOOL(xray_blur_enabled),
     VR_BOOL(game_menu_screen_enabled),
     VR_BOOL(message_box_immersive),
@@ -382,6 +383,7 @@ void PushVrSettingsToAurora() noexcept {
     PrimeVRPolicyConfig policy = PrimeVRPolicyGetSnapshot().config;
     policy.immersive = settings.immersive_replay;
     policy.cinematic_screen = settings.cinematic_screen_enabled;
+    policy.morph_ball_screen = settings.morph_ball_screen_enabled;
     policy.game_menu_screen = settings.game_menu_screen_enabled;
     policy.message_box_immersive = settings.message_box_immersive;
     policy.world_units_per_meter = settings.world_scale;

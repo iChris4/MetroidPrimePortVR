@@ -451,6 +451,7 @@ enum class PortItem : uint8_t {
     MessageBoxInView,
     FloatingHud,
     Crosshair,
+    MorphBallScreen,
     SuitAppearance,
     OffhandArm,
     OffhandX,
@@ -514,6 +515,7 @@ inline PortList PortItems(const View& view) {
     // A game setting like QUICK RESUME, on the last page before the reset (which leaves it alone).
     add(PortItem::SkippableCutscenes);
     add(PortItem::SuitAppearance);
+    add(PortItem::MorphBallScreen);
 
     if (view.joycons) {
         add(PortItem::JoyConHandTracking);
@@ -1044,6 +1046,8 @@ inline Row PortRow(const State& s, const PortVrSettings& v, const View& view, Po
         return {"FLOATING HUD", OnOff(v.floating_hud)};
     case PortItem::Crosshair:
         return {"CROSSHAIR", OnOff(v.crosshair)};
+    case PortItem::MorphBallScreen:
+        return {"MORPH BALL CINEMA SCREEN", OnOff(v.morph_ball_screen_enabled)};
     case PortItem::SuitAppearance:
         return {"SUIT APPEARANCE", PortSuitChoices::Names[std::clamp(v.suit_appearance, 0, 8)]};
     case PortItem::OffhandArm:
@@ -1826,6 +1830,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.morph_ball_screen_enabled = d.morph_ball_screen_enabled;
     v.suit_appearance = d.suit_appearance;
     v.offhand_arm = d.offhand_arm;
     v.offhand_offset_x = d.offhand_offset_x;
@@ -1895,6 +1900,7 @@ inline void ResetPortConfig(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.morph_ball_screen_enabled = d.morph_ball_screen_enabled;
     v.suit_appearance = d.suit_appearance;
     v.offhand_arm = d.offhand_arm;
     v.offhand_offset_x = d.offhand_offset_x;
@@ -2399,6 +2405,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             break;
         case PortItem::Crosshair:
             v.crosshair = !v.crosshair;
+            break;
+        case PortItem::MorphBallScreen:
+            v.morph_ball_screen_enabled = !v.morph_ball_screen_enabled;
             break;
         case PortItem::SuitAppearance:
             v.suit_appearance = (v.suit_appearance + 1) % 9;

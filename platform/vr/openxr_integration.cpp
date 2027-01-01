@@ -93,6 +93,7 @@ void ConfigurePolicy(bool enabled) noexcept {
     // Replay off keeps everything on the virtual screen.
     config.immersive = settings.immersive_replay;
     config.cinematic_screen = settings.cinematic_screen_enabled;
+    config.morph_ball_screen = settings.morph_ball_screen_enabled;
     config.game_menu_screen = settings.game_menu_screen_enabled;
     config.message_box_immersive = settings.message_box_immersive;
     config.world_units_per_meter = settings.world_scale;

@@ -26,7 +26,7 @@ enum class VRPresentationMode : uint8_t {
 enum class VRGameMode : uint8_t {
     Unknown,     // nothing reported yet: virtual screen
     FrontEnd,    // CFrontEndUI, splash, credits, NES
-    InGame,      // CStateManager drawing the world, first person or morph ball
+    InGame,      // CStateManager drawing the world, first person
     // The pause menu, logbook or map screen (CInGameGuiManager's note, and
     // CStateManager::GetInMapScreen), opening, open or closing.
     Paused,
@@ -37,6 +37,7 @@ enum class VRGameMode : uint8_t {
     // opening, open or closing; reported whether or not the world was drawn.
     // Appended so the values logged as numbers keep their meaning.
     Message,
+    MorphBall,   // includes entering and leaving the ball
 };
 
 struct PrimeVRPolicyConfig {
@@ -51,6 +52,7 @@ struct PrimeVRPolicyConfig {
     float world_units_per_meter = 1.5f;
     float screen_distance_meters = 1.5f;
     float screen_width_meters = 2.0f;
+    bool morph_ball_screen = false;
 };
 
 struct PrimeVRPolicySnapshot {

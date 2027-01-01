@@ -116,6 +116,7 @@ struct PortVrSettings {
     float screen_width_meters = 2.0f;     // PrimedGun ScreenSize: 1.5 m tall at 4:3
     bool xray_blur_enabled = true; // retain retail X-ray blur in immersive VR
     bool cinematic_screen_enabled = true; // cutscenes on the virtual screen
+    bool morph_ball_screen_enabled = false; // fixed screen through both morph transitions
     // The pause menu, logbook and map on the virtual screen. Off (default), they
     // stay in the immersive view like the message boxes: the world keeps head
     // tracking under the pause blur, the menus sit on the held (or floating)

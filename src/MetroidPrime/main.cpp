@@ -1205,6 +1205,10 @@ int CMain::RsMain(int argc, const char* const* argv) {
           } else if (vrMgr->GetInMapScreen() ||
                      vrMgr->GetGameState() == CStateManager::kGS_Paused) {
             vrGameMode = PortVr::VRGameMode::Paused;
+          } else if (const CPlayer* player = vrMgr->GetPlayer();
+                     player && player->GetMorphballTransitionState() != CPlayer::kMS_Unmorphed) {
+            // Keep the camera pullback and return on the same screen as rolling.
+            vrGameMode = PortVr::VRGameMode::MorphBall;
           }
         }
       }

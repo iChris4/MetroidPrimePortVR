@@ -200,6 +200,7 @@
     <string name="primedgun_vr_overlays_enabled">In-headset overlays</string>
     <string name="primedgun_height_prompt_enabled">Show height prompt</string>
     <string name="primedgun_cinematic_screen_enabled">Show cutscenes on cinema screen</string>
+    <string name="primedgun_morph_ball_screen_enabled">Show Morph Ball on cinema screen</string>
     <string name="primedgun_vr_menu_floating">Detach VR menu from hand</string>
     <string name="primedgun_game_menu_screen_enabled">Detach game menu and map from view</string>
     <string name="primedgun_message_box_immersive">Keep message boxes in view</string>

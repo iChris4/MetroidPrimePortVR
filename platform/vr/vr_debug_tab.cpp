@@ -415,6 +415,7 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("The same factors as the HUD's: equal values put the helmet where the HUD is. A nearer "
                      "helmet stands in front of the arm cannon, as it is drawn.");
   changed |= ImGui::Checkbox("Cinematics on the screen", &s.cinematic_screen_enabled);
+  changed |= ImGui::Checkbox("Morph Ball on the screen", &s.morph_ball_screen_enabled);
   changed |= ImGui::Checkbox("Pause, map and logbook on the screen", &s.game_menu_screen_enabled);
   ImGui::TextWrapped("Off, they stay in the headset view like the message boxes: the world keeps "
                      "following the head under the pause blur, the menus sit on the held screen and the "

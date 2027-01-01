@@ -1953,6 +1953,11 @@ Filters, vignette and depth of field are not part of it.
 
 ## PrimedGun VR additions
 
+- **Show Morph Ball on cinema screen** is in launcher Calibration and the headset's
+  Port Config. You can also use **VR Options > Display > Ball Screen** while paused.
+  It keeps the view on a fixed screen from the start of morphing until Samus stands
+  up again. Cutscenes have their own setting. The default is off (`vr_morph_ball_screen_enabled=0`).
+
 - **Suit appearance** is in launcher Calibration, F1 VR and the headset's Port Config.
   Debug > Equip suit changes the same saved preference. Automatic follows pickups and
   the game's Fusion option. A fixed look stays selected across pickups and save slots.

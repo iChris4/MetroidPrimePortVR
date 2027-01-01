@@ -171,6 +171,8 @@ inline constexpr Option kDisplay[] = {
     VR_OPTION_NUMBER("World Scale", "Higher makes you bigger and the world smaller.", "WORLD SCALE", world_scale),
     VR_OPTION_SWITCH("Cutscene Screen", "Cutscenes play on a big screen. Off, they play around you.",
                      "CUTSCENE CINEMA SCREEN", cinematic_screen_enabled),
+    VR_OPTION_SWITCH("Ball Screen", "Play Morph Ball sections on a fixed screen for comfort.",
+                     "MORPH BALL CINEMA SCREEN", morph_ball_screen_enabled),
     VR_OPTION_NUMBER("Screen Distance", "How far away that screen and this menu are.", "SCREEN DISTANCE",
                      screen_distance_meters, " m"),
     VR_OPTION_NUMBER("Screen Width", "How wide that screen and this menu are.", "SCREEN WIDTH",

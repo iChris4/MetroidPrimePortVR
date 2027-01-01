@@ -44,7 +44,7 @@ object PrimedGunTabs {
     // PrimedGun's Reset Controller (launcher/ui/controller_tab.cpp).
     private val CONTROLLER_KEYS = arrayOf(
         "vr_wrist_offset_x", "vr_wrist_offset_y", "vr_wrist_offset_z", "vr_wrist_pitch", "vr_wrist_yaw", "vr_wrist_roll", "vr_wrist_visor_enabled", "vr_use_right_hand", "vr_vr_overlays_enabled", "vr_vr_menu_hold_left_stick",
-        "vr_vr_menu_requires_head_zone", "vr_vr_menu_floating", "vr_cinematic_screen_enabled",
+        "vr_vr_menu_requires_head_zone", "vr_vr_menu_floating", "vr_cinematic_screen_enabled", "vr_morph_ball_screen_enabled",
         "vr_game_menu_screen_enabled", "vr_message_box_immersive", "vr_floating_hud",
         "vr_rumble_enabled",
         "vr_rumble_intensity",
@@ -202,6 +202,7 @@ object PrimedGunTabs {
         add(switch(context, R.string.primedgun_vr_overlays_enabled, "vr_vr_overlays_enabled"))
         add(switch(context, R.string.primedgun_height_prompt_enabled, "vr_height_prompt_enabled"))
         add(switch(context, R.string.primedgun_cinematic_screen_enabled, "vr_cinematic_screen_enabled"))
+        add(switch(context, R.string.primedgun_morph_ball_screen_enabled, "vr_morph_ball_screen_enabled"))
         add(switch(context, R.string.primedgun_vr_menu_floating, "vr_vr_menu_floating"))
         add(switch(context, R.string.primedgun_game_menu_screen_enabled, "vr_game_menu_screen_enabled"))
         add(

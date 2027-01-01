@@ -140,7 +140,7 @@ void BuildControllerTab(TabContext& ctx, QTabWidget* tabs) {
     // PrimedGun's Reset Controller: every one of these back to its default.
     for (const char* key :
          {"vr_use_right_hand", "vr_vr_overlays_enabled", "vr_vr_menu_hold_left_stick",
-          "vr_vr_menu_requires_head_zone", "vr_vr_menu_floating", "vr_cinematic_screen_enabled",
+          "vr_vr_menu_requires_head_zone", "vr_vr_menu_floating", "vr_cinematic_screen_enabled", "vr_morph_ball_screen_enabled",
           "vr_game_menu_screen_enabled", "vr_message_box_immersive", "vr_floating_hud",
           "vr_rumble_enabled",
           "vr_rumble_intensity",
