@@ -451,6 +451,7 @@ enum class PortItem : uint8_t {
     MessageBoxInView,
     FloatingHud,
     Crosshair,
+    SuitAppearance,
     OffhandArm,
     OffhandX,
     OffhandY,
@@ -512,6 +513,7 @@ inline PortList PortItems(const View& view) {
     add(PortItem::OffhandArm);
     // A game setting like QUICK RESUME, on the last page before the reset (which leaves it alone).
     add(PortItem::SkippableCutscenes);
+    add(PortItem::SuitAppearance);
 
     if (view.joycons) {
         add(PortItem::JoyConHandTracking);
@@ -1042,6 +1044,8 @@ inline Row PortRow(const State& s, const PortVrSettings& v, const View& view, Po
         return {"FLOATING HUD", OnOff(v.floating_hud)};
     case PortItem::Crosshair:
         return {"CROSSHAIR", OnOff(v.crosshair)};
+    case PortItem::SuitAppearance:
+        return {"SUIT APPEARANCE", PortSuitChoices::Names[std::clamp(v.suit_appearance, 0, 8)]};
     case PortItem::OffhandArm:
         return {"OFF-HAND ARM", OnOff(v.offhand_arm)};
     case PortItem::OffhandX:
@@ -1107,7 +1111,7 @@ inline Row DebugRow(const State& s, const PortVrSettings& v, const View& view, D
     case DebugItem::QuickResume:
         return {"QUICK RESUME", OnOff(view.quick_resume)};
     case DebugItem::Suit:
-        return {"SUIT - CLICK TO CYCLE",view.in_game ? PortSuitChoices::Names[std::clamp(view.suit_choice,0,7)]:"NO GAME"};
+        return {"SUIT - CLICK TO CYCLE",view.in_game ? PortSuitChoices::Names[std::clamp(view.suit_choice,0,8)]:"NO GAME"};
     }
     return {};
 }
@@ -1822,6 +1826,7 @@ inline void ResetAll(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.suit_appearance = d.suit_appearance;
     v.offhand_arm = d.offhand_arm;
     v.offhand_offset_x = d.offhand_offset_x;
     v.offhand_offset_y = d.offhand_offset_y;
@@ -1890,6 +1895,7 @@ inline void ResetPortConfig(PortVrSettings& v) {
     v.message_box_immersive = d.message_box_immersive;
     v.floating_hud = d.floating_hud;
     v.crosshair = d.crosshair;
+    v.suit_appearance = d.suit_appearance;
     v.offhand_arm = d.offhand_arm;
     v.offhand_offset_x = d.offhand_offset_x;
     v.offhand_offset_y = d.offhand_offset_y;
@@ -2394,6 +2400,9 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
         case PortItem::Crosshair:
             v.crosshair = !v.crosshair;
             break;
+        case PortItem::SuitAppearance:
+            v.suit_appearance = (v.suit_appearance + 1) % 9;
+            break;
         case PortItem::OffhandArm:
             v.offhand_arm = !v.offhand_arm;
             break;
@@ -2524,7 +2533,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             actions.SetQuickResume(!view.quick_resume);
             break;
         case DebugItem::Suit:
-            if (view.in_game) actions.SetSuit((std::clamp(view.suit_choice,0,7)+1)%8);
+            if (view.in_game) actions.SetSuit((std::clamp(view.suit_choice,0,8)+1)%9);
             break;
         default:
             break; // readouts

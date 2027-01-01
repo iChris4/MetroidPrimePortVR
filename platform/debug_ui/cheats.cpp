@@ -5,6 +5,7 @@
 
 #include "port_collision_view.h"
 #include "port_suit_choices.h"
+#include "vr/vr_settings.h"
 #include "MetroidPrime/Player/CMorphBall.hpp"
 #include "MetroidPrime/Player/CPlayer.hpp"
 #include "port_debug.h"
@@ -59,20 +60,14 @@ bool CheatFullHealth() {
 void SyncTempleTotems(CStateManager& mgr, const CPlayerState& ps);
 
 int CheatSuitChoice() {
-  const auto* state=CheatPlayerState();
-  return state ? PortSuitChoices::Choice(int(state->GetCurrentSuitRaw()),state->GetIsFusionEnabled()):0;
+  return PortVr::SuitAppearance();
 }
 bool CheatWearSuit(int choice) {
-  if (choice<0 || choice>=int(PortSuitChoices::Names.size()) || !sStateManager || !sStateManager->Player()) return false;
-  auto* state=CheatPlayerState();
-  if (!state) return false;
-  const int native=PortSuitChoices::Native[choice];
-  state->PortEquipSuit(static_cast<CPlayerState::EPlayerSuit>(native%4),native>=4);
-  auto* player=sStateManager->Player();
-  player->AsyncLoadSuit(*sStateManager);
-  if (player->GetMorphballTransitionState()!=CPlayer::kMS_Unmorphed)
-    player->MorphBall()->LoadMorphBallModel(*sStateManager);
-  std::fprintf(stderr,"[debug] equipped %s suit for testing\n",PortSuitChoices::Names[choice]);
+  if (!sStateManager || !sStateManager->Player() || !CheatPlayerState() ||
+      choice < 0 || choice >= int(PortSuitChoices::Names.size())) return false;
+  auto settings = PortVr::GetVrSettings();
+  settings.suit_appearance = choice;
+  PortVr::SetVrSettings(settings);
   return true;
 }
 
@@ -292,7 +287,7 @@ void DrawCheats() {
   int suitChoice=CheatSuitChoice();
   if (ImGui::Combo("Equip suit",&suitChoice,PortSuitChoices::Names.data(),int(PortSuitChoices::Names.size())))
     CheatWearSuit(suitChoice);
-  ImGui::SetItemTooltip("Switch suits immediately for testing. Suit pickup inventory is unchanged.");
+  ImGui::SetItemTooltip("Shares the saved Suit appearance setting. Choose Automatic to follow pickups.");
 
   ImGui::SeparatorText("Abilities");
   // As many columns as the widest name allows.

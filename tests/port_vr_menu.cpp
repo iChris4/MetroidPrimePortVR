@@ -653,7 +653,7 @@ void TestConfig() {
         "floating HUD switch");
   // Page 3: crosshair, tracked arm, skippable cutscenes and reset.
   Click(s, v, pc, kNextX, kPageY, now, actions);
-  Check(s.port_page == 2 && ItemCount(s, pc) == 4, "config page 3");
+  Check(s.port_page == 2 && ItemCount(s, pc) == 5, "config page 3");
   Check(v.crosshair && BuildRows(s, v, pc)[0].label == std::string("CROSSHAIR") &&
             BuildRows(s, v, pc)[0].value == "ON",
         "the crosshair shows by default");
@@ -662,6 +662,9 @@ void TestConfig() {
   Check(v.offhand_arm, "tracked arm is enabled by default");
   Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 1), now, actions);
   Check(!v.offhand_arm && BuildRows(s, v, pc)[1].value == "OFF", "tracked arm toggle");
+  Check(BuildRows(s, v, pc)[3].value == "Automatic", "appearance follows progression by default");
+  Click(s, v, pc, kLabelX, RowY(kPortConfigTab, 3), now, actions);
+  Check(v.suit_appearance == 0 && BuildRows(s, v, pc)[3].value == "Power", "select Power appearance");
   // SKIPPABLE CUTSCENES: the game's setting, off by default.
   Check(BuildRows(s, v, pc)[2].label == std::string("SKIPPABLE CUTSCENES - NEXT ROOMS") && BuildRows(s, v, pc)[2].value == "OFF",
         "skippable cutscenes row, off by default");
@@ -775,7 +778,10 @@ void TestDebug() {
   Check(actions.chosenSuit==1,"suit action cycles to Varia");
   view.suit_choice=7;
   Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
-  Check(actions.chosenSuit==0,"last Fusion suit wraps to Power");
+  Check(actions.chosenSuit==8,"last Fusion suit returns to Automatic");
+  view.suit_choice=8;
+  Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
+  Check(actions.chosenSuit==0,"Automatic cycles to Power");
   view.in_game=false;
   // No game: the cheats say so and do nothing.
   Check(BuildRows(s, v, view)[0].value == "NO GAME", "no game");

@@ -59,7 +59,7 @@ void Sound(ushort id) {
 }
 
 int InventorySuit(const CPlayerState& state) {
-  return state.GetCurrentSuitRaw() + (state.GetIsFusionEnabled() ? 4 : 0);
+  return state.VisualSuitBase() + (state.VisualFusion() ? 4 : 0);
 }
 } // namespace
 

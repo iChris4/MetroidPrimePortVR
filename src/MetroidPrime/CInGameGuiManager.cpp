@@ -1333,7 +1333,7 @@ void CInGameGuiManager::DoStateTransition(const CStateManager& mgr) {
   if ((x1c0_nextState == kIGGS_PauseGame || x1c0_nextState == kIGGS_PauseLogBook) &&
       x48_pauseScreen.null()) {
     const CPlayerState& playerState = *mgr.GetPlayerState();
-    const CPlayerState::EPlayerSuit suit = playerState.GetCurrentSuitRaw();
+    const CPlayerState::EPlayerSuit suit = playerState.VisualSuitBase();
 
     enum EPauseDependency {
       kPD_Power,
@@ -1347,7 +1347,7 @@ void CInGameGuiManager::DoStateTransition(const CStateManager& mgr) {
     };
 
     const EPauseDependency suitResIdx =
-        playerState.GetIsFusionEnabled() ? (suit == CPlayerState::kPS_Phazon    ? kPD_FusionPhazon
+        playerState.VisualFusion() ? (suit == CPlayerState::kPS_Phazon    ? kPD_FusionPhazon
                                             : suit == CPlayerState::kPS_Gravity ? kPD_FusionGravity
                                             : suit == CPlayerState::kPS_Varia   ? kPD_FusionVaria
                                                                                 : kPD_FusionPower)

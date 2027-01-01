@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "vr/vr_debug_tab.h"
+#include "port_suit_choices.h"
 #include <cstdio>
 
 #include "vr/openxr_integration.h"
@@ -196,6 +197,8 @@ void DrawVrDebugTab() {
   ImGui::TextWrapped("Factors of the HUD frame's authored size and distance (PrimedGun: 0.75 and 0.75).");
 
   ImGui::SeparatorText("Arm cannon");
+  changed |= ImGui::Combo("Suit appearance", &s.suit_appearance, PortSuitChoices::Names.data(),
+                          int(PortSuitChoices::Names.size()));
   changed |= ImGui::SliderFloat("Arm / cannon size", &s.arm_cannon_scale, .6f, 1.2f, "%.2fx");
   changed |= ImGui::Checkbox("Tracked cannon (follows the controller)", &s.patch_cannon_rotation);
   int hand = s.use_right_hand ? 1 : 0;

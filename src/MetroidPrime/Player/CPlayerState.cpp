@@ -1,4 +1,8 @@
 #include "MetroidPrime/Player/CPlayerState.hpp"
+#ifdef TARGET_PC
+#include "port_suit_choices.h"
+#include "vr/vr_settings.h"
+#endif
 
 #include "MetroidPrime/CMemoryCard.hpp"
 #include "MetroidPrime/CStateManager.hpp"
@@ -496,6 +500,25 @@ CPlayerState::EPlayerVisor CPlayerState::GetActiveVisor(const CStateManager& sta
 bool CPlayerState::CanVisorSeeFog(const CStateManager& stateMgr) const {
   EPlayerVisor activeVisor = GetActiveVisor(stateMgr);
   return (activeVisor == kPV_Combat || activeVisor == kPV_Scan);
+}
+
+int CPlayerState::VisualSuitOverride() const {
+#ifdef TARGET_PC
+  const int choice = PortVr::SuitAppearance();
+  if (choice >= 0 && choice < PortSuitChoices::Automatic)
+    return PortSuitChoices::Native[choice];
+#endif
+  return -1;
+}
+
+CPlayerState::EPlayerSuit CPlayerState::VisualSuitBase() const {
+  const int suit = VisualSuitOverride();
+  return suit < 0 ? GetCurrentSuitRaw() : EPlayerSuit(suit % 4);
+}
+
+bool CPlayerState::VisualFusion() const {
+  const int suit = VisualSuitOverride();
+  return suit < 0 ? GetIsFusionEnabled() : suit >= 4;
 }
 
 CPlayerState::EPlayerSuit CPlayerState::GetCurrentSuit() const {

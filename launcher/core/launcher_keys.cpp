@@ -147,6 +147,7 @@ constexpr KeyInfo kKeys[] = {
     {"vr_offset_x", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_offset_y", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_offset_z", K::Float, "0", -2.0f, 2.0f, 0.01f},
+    {"vr_suit_appearance", K::Int, "8", 0, 8, 1},
     {"vr_arm_cannon_scale", K::Float, "1", 0.6f, 1.2f, 0.01f},
     {"vr_model_offset_x", K::Float, "0", -2.0f, 2.0f, 0.01f},
     {"vr_model_offset_y", K::Float, "-0.3", -2.0f, 2.0f, 0.01f},

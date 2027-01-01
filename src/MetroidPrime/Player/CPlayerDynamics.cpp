@@ -2216,8 +2216,8 @@ void CPlayer::UpdateTransitionFilter(float dt, CStateManager& mgr) {
 void CPlayer::UpdateMorphBallTransition(float dt, CStateManager& mgr) {
   const EPlayerMorphBallState morphState = x2f8_morphBallState;
   if (morphState != kMS_Morphing && morphState != kMS_Unmorphing) {
-    CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->GetCurrentSuitRaw();
-    if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
+    CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->VisualSuitBase();
+    if (mgr.GetPlayerState()->VisualFusion()) {
       suit = static_cast< CPlayerState::EPlayerSuit >(suit + 4);
     }
     if (x7cc_transitionSuit != suit) {

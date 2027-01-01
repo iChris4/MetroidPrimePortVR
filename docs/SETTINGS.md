@@ -1953,6 +1953,13 @@ Filters, vignette and depth of field are not part of it.
 
 ## PrimedGun VR additions
 
+- **Suit appearance** is in launcher Calibration, F1 VR and the headset's Port Config.
+  Debug > Equip suit changes the same saved preference. Automatic follows pickups and
+  the game's Fusion option. A fixed look stays selected across pickups and save slots.
+  It changes the models only. Heat resistance and other abilities still depend on upgrades.
+  `vr_suit_appearance` uses 0–3 for Power, Varia, Gravity and Phazon, 4–7 for their
+  Fusion variants and 8 for Automatic (default).
+
 - `hide_minimap=0|1` hides the minimap (default off).
 - `draw_tags=0|1` controls model draw tags used by GPU diagnostics (default on).
 - `vr_*` settings are read and written by `platform/vr/vr_settings.cpp`; the launcher,
