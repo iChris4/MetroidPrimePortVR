@@ -1111,7 +1111,7 @@ inline Row DebugRow(const State& s, const PortVrSettings& v, const View& view, D
     case DebugItem::QuickResume:
         return {"QUICK RESUME", OnOff(view.quick_resume)};
     case DebugItem::Suit:
-        return {"SUIT - CLICK TO CYCLE",view.in_game ? PortSuitChoices::Names[std::clamp(view.suit_choice,0,7)]:"NO GAME"};
+        return {"SUIT LOOK - CLICK TO CYCLE",view.in_game ? PortSuitChoices::Names[std::clamp(view.suit_choice,0,PortSuitChoices::Count-1)]:"NO GAME"};
     }
     return {};
 }
@@ -2533,7 +2533,7 @@ inline void Activate(State& s, PortVrSettings& v, const View& view, double now, 
             actions.SetQuickResume(!view.quick_resume);
             break;
         case DebugItem::Suit:
-            if (view.in_game) actions.SetSuit((std::clamp(view.suit_choice,0,7)+1)%8);
+            if (view.in_game) actions.SetSuit((std::clamp(view.suit_choice,0,PortSuitChoices::Count-1)+1)%PortSuitChoices::Count);
             break;
         default:
             break; // readouts

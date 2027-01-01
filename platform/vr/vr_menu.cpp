@@ -207,7 +207,7 @@ public:
     // same way (the settings file is marked dirty).
     void FullHealth() override { PortDebug::CheatFullHealth(); }
     void GrantEverything() override { PortDebug::CheatGrantEverything(); }
-    void SetSuit(int choice) override { PortDebug::CheatWearSuit(choice); }
+    void SetSuit(int choice) override { PortDebug::SetSuitLookChoice(choice); }
     void SetInvulnerable(bool on) override { PortDebug::SetInvulnerable(on); }
     void SetStreamedAudio(bool on) override {
         PortDebug::SetAiAudioEnabled(on);
@@ -488,7 +488,7 @@ VrMenu::View BuildView(Menu& menu, const PortVrSettings& settings, double now) {
     view.foveation_live = aurora_stereo_foveation_available();
     view.multiview_available = aurora_get_stereo_multiview_available();
     view.in_game = PortDebug::StateManager() != nullptr;
-    view.suit_choice = PortDebug::CheatSuitChoice();
+    view.suit_choice = PortDebug::SuitLookChoice();
     view.invulnerable = PortDebug::Invulnerable();
     view.streamed_audio = PortDebug::AiAudioEnabled();
     view.musyx_audio = PortDebug::MusyxAudioEnabled();

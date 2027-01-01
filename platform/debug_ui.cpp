@@ -86,6 +86,7 @@ bool sBallBars = false;
 bool sPhazonShell = true;
 bool sSharpScanWindow = false;
 bool sGeneratedBallLooks = true;
+int sSuitLook = 0;
 bool sAutoAim = true;
 int sScanSpeed = 100;
 int sHintDelay = 0;

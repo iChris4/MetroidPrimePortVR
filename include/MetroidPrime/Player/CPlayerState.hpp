@@ -108,14 +108,21 @@ public:
   bool GetIsFusionEnabled() const;
 
   EPlayerSuit GetCurrentSuit() const;
-  EPlayerSuit GetCurrentSuitRaw() const { return x20_currentSuit; }
 #ifdef TARGET_PC
+  // The suit to draw: PortDebug::SuitLook when one is picked, else the suit worn. This and
+  // GetIsFusionEnabled are for models only; what a suit does goes by HasPowerUp or
+  // PortWornSuit, and only the worn suit is saved.
+  EPlayerSuit GetCurrentSuitRaw() const;
+  EPlayerSuit PortWornSuit() const { return x20_currentSuit; }
+  bool PortWornFusion() const { return x0_26_fusion; }
   // Debug equipment selection; leave pickup inventory and save layout unchanged.
   void PortEquipSuit(EPlayerSuit base, bool fusion) {
     if (base<kPS_Power || base>kPS_Phazon) return;
     x20_currentSuit=base;
     SetIsFusionEnabled(fusion);
   }
+#else
+  EPlayerSuit GetCurrentSuitRaw() const { return x20_currentSuit; }
 #endif
   void SetFiringComboBeam(bool firing) { x0_25_firingComboBeam = firing; }
   bool IsFiringComboBeam() const { return x0_25_firingComboBeam; }

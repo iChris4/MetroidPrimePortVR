@@ -238,6 +238,13 @@ bool SharpScanWindow();
 // mods, which serve the looks.
 bool GeneratedBallLooks();
 void SetGeneratedBallLooks(bool enabled);
+// Video > Display > "Suit look" (`suit_look`): the suit Samus is drawn in, whatever she wears.
+// Models only: damage, heat, Phazon, the inventory and the save go by the suits held.
+// SuitLook: CPlayerState::EPlayerSuit, +4 for the Fusion Suit, or -1 for the suit worn (always
+// under Original experience). The choice is a row of PortSuitChoices, 0 for Automatic.
+int SuitLook();
+int SuitLookChoice();
+void SetSuitLookChoice(int choice);
 // The glyph set the on-screen prompts are forced to ("xbox", "playstation", "switch", "gamecube",
 // "keyboard"), or nullptr to follow the input in use. Thread-safe.
 const char* PromptGlyphs();
@@ -750,6 +757,8 @@ void SetInvulnerable(bool enabled);
 // tanks (F1 > Debug > cheats, the headset's VR menu). False, doing nothing, with no game
 // running. Main thread.
 bool CheatFullHealth();
+// Debug > Suit testing: the suit worn, a row of PortSuitChoices from 1. Unlike SuitLook it
+// changes heat immunity, is saved, and the next suit pickup replaces it.
 int CheatSuitChoice();
 bool CheatWearSuit(int choice);
 bool CheatGrantEverything();

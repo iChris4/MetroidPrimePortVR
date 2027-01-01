@@ -773,12 +773,12 @@ void TestDebug() {
   Check(actions.chosenSuit==-1,"suit action requires a running game");
   view.in_game=true;
   view.suit_choice=0;
-  Check(BuildRows(s,v,view)[13].value=="Power","suit row shows the equipped suit");
+  Check(BuildRows(s,v,view)[13].value=="Automatic","suit row shows the suit look");
   Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
-  Check(actions.chosenSuit==1,"suit action cycles to Varia");
-  view.suit_choice=7;
+  Check(actions.chosenSuit==1,"suit action cycles to Power");
+  view.suit_choice=8;
   Click(s,v,view,kLabelX,RowY(kDebugTab,13),now,actions);
-  Check(actions.chosenSuit==0,"last Fusion suit wraps to Power");
+  Check(actions.chosenSuit==0,"last Fusion suit wraps to Automatic");
   view.in_game=false;
   // No game: the cheats say so and do nothing.
   Check(BuildRows(s, v, view)[0].value == "NO GAME", "no game");

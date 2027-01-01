@@ -651,6 +651,13 @@
   the port's generator or the disc changes), and served with mods on or off, under every
   mod. A mod with its own look of a ball, such as the Remastered import (both balls), keeps
   its own; the other looks are still made.
+- Suit look (Video > Display "Suit look", persisted as `suit_look`: `auto`, `power`, `varia`,
+  `gravity`, `phazon`, `fusion`, `fusion_varia`, `fusion_gravity` or `fusion_phazon`; default
+  `auto`, the suit worn; off under Original experience): the suit Samus is drawn in, in the
+  body, arm cannon, morph ball, cutscenes and pause screen. Only the look: damage, heat,
+  Phazon, scripts, the inventory list and the save go by the suits held, and a suit pickup
+  keeps it. The Debug tab's "Equip suit" is separate: it changes the suit worn, so it gives
+  heat immunity, is saved and is lost at the next pickup. A picked look is drawn over it.
 - Suit colours (Video > Display "Suit colours": pick a suit, then its colours; "Random" picks
   random colours for every slot, "Apply suit colours" reloads the mods; persisted as `suit_colour_power`, `suit_colour_gravity`,
   `suit_colour_varia`, `suit_colour_phazon`, `suit_colour_fusion`,

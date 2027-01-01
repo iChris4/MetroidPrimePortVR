@@ -502,10 +502,22 @@ CPlayerState::EPlayerSuit CPlayerState::GetCurrentSuit() const {
   if (GetIsFusionEnabled())
     return kPS_FusionPower;
 
-  return x20_currentSuit;
+  return GetCurrentSuitRaw();
 }
 
+#ifdef TARGET_PC
+CPlayerState::EPlayerSuit CPlayerState::GetCurrentSuitRaw() const {
+  const int look = PortDebug::SuitLook();
+  return look < 0 ? x20_currentSuit : EPlayerSuit(look % 4);
+}
+
+bool CPlayerState::GetIsFusionEnabled() const {
+  const int look = PortDebug::SuitLook();
+  return look < 0 ? x0_26_fusion : look >= 4;
+}
+#else
 bool CPlayerState::GetIsFusionEnabled() const { return x0_26_fusion || false; }
+#endif
 
 void CPlayerState::SetIsFusionEnabled(bool val) { x0_26_fusion = val; }
 

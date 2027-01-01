@@ -18,6 +18,7 @@
 #include "port_gci.h"
 #include "port_discord.h"
 #include "port_beam_colours.h"
+#include "port_suit_choices.h"
 #include "port_suit_colours.h"
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
@@ -164,6 +165,14 @@ const SettingKey kSettingKeys[] = {
     BoolKey< &sPhazonShell >("phazon_shell"),
     BoolKey< &sSharpScanWindow >("sharp_scan_window"),
     BoolKey< &sGeneratedBallLooks >("power_spider_ball"),
+    {"suit_look",
+     [](const std::string& value) {
+       const int choice = PortSuitChoices::FromKey(value);
+       if (choice >= 0) {
+         sSuitLook = choice;
+       }
+     },
+     [](std::ostream& out) { out << PortSuitChoices::Keys[sSuitLook]; }, false, "phazon", "auto"},
     {"suit_colour_power", &ReadSuitColours< 0 >, &WriteSuitColours< 0 >, true, "FF4000,-", "-,2050FF"},
     {"suit_colour_gravity", &ReadSuitColours< 1 >, &WriteSuitColours< 1 >, true, "FF4000,-,-", "-,-,2050FF"},
     {"suit_colour_varia", &ReadSuitColours< 2 >, &WriteSuitColours< 2 >, true, "FF4000,-", "-,2050FF"},

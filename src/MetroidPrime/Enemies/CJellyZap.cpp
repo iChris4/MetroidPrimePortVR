@@ -161,7 +161,11 @@ void CJellyZap::Active(CStateManager& mgr, EStateMsg msg, float arg) {
 }
 
 void CJellyZap::Suck(CStateManager& mgr, EStateMsg msg, float arg) {
+#ifdef TARGET_PC
+  const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->PortWornSuit();
+#else
   const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->GetCurrentSuitRaw();
+#endif
   switch (msg) {
   case kStateMsg_Activate:
     SetAnimationState(kAS_Ready);

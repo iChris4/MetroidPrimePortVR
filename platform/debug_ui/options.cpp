@@ -17,6 +17,7 @@
 #include "port_paths.h"
 #include "port_mods.h"
 #include "port_ball_looks.h"
+#include "port_suit_choices.h"
 #include "port_suit_colours.h"
 #include "port_remastered_text.h"
 #include "port_discord.h"
@@ -27,6 +28,9 @@
 #include "MetroidPrime/Player/CGameOptions.hpp"
 #include "MetroidPrime/Player/CGameState.hpp"
 #include "MetroidPrime/Player/CPlayerState.hpp"
+#include "MetroidPrime/CStateManager.hpp"
+#include "MetroidPrime/Player/CMorphBall.hpp"
+#include "MetroidPrime/Player/CPlayer.hpp"
 
 #include <aurora/gfx.h>
 #include <musyx/port_voices.h>
@@ -546,6 +550,40 @@ void SetGeneratedBallLooks(bool enabled) {
   MarkDirty();
   if (PortBallLooks::Requested() != GeneratedBallLooks() && !PortMods::Suspended()) {
     PortSaveState::RequestModReload();
+  }
+}
+
+int SuitLook() {
+  EnsureInitialized();
+  return sOriginalExperience ? -1 : PortSuitChoices::Native[sSuitLook];
+}
+
+int SuitLookChoice() { return Loaded(sSuitLook); }
+
+namespace {
+// The arm and the ball load again, as after a suit pickup; the rest looks the suit up itself.
+void ReloadSuitModels() {
+  if (sStateManager == nullptr || sStateManager->Player() == nullptr ||
+      sStateManager->PlayerState() == nullptr) {
+    return;
+  }
+  CPlayer* player = sStateManager->Player();
+  player->AsyncLoadSuit(*sStateManager);
+  if (player->GetMorphballTransitionState() != CPlayer::kMS_Unmorphed) {
+    player->MorphBall()->LoadMorphBallModel(*sStateManager);
+  }
+}
+} // namespace
+
+void SetSuitLookChoice(int choice) {
+  EnsureInitialized();
+  if (choice < 0 || choice >= PortSuitChoices::Count || choice == sSuitLook) {
+    return;
+  }
+  sSuitLook = choice;
+  MarkDirty();
+  if (!sOriginalExperience) {
+    ReloadSuitModels();
   }
 }
 
@@ -1382,6 +1420,9 @@ void SetOriginalExperience(bool enabled) {
   sOriginalExperience = enabled;
   MarkDirty();
   PortLog::Write("port: original experience %s\n", enabled ? "on" : "off");
+  if (sSuitLook != 0) {
+    ReloadSuitModels();
+  }
   // The rest reads the getters each frame; these were applied once.
   sDynScale = 0.f;
   ResetDynamicRes();

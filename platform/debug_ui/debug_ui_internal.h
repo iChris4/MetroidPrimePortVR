@@ -95,6 +95,7 @@ extern bool sBallBars;
 extern bool sPhazonShell;
 extern bool sSharpScanWindow;
 extern bool sGeneratedBallLooks;
+extern int sSuitLook; // a row of PortSuitChoices
 extern bool sAutoAim;
 extern int sScanSpeed;
 extern int sHintDelay;

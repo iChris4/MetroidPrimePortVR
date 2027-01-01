@@ -526,6 +526,11 @@ bool CInventoryScreen::HasRightInventoryItem(int idx) const {
 
 bool CInventoryScreen::IsRightInventoryItemEquipped(int idx) const {
   const CPlayerState& playerState = *x4_mgr.GetPlayerState();
+#ifdef TARGET_PC
+  const CPlayerState::EPlayerSuit suit = playerState.PortWornSuit();
+#else
+  const CPlayerState::EPlayerSuit suit = playerState.GetCurrentSuitRaw();
+#endif
 
   switch (idx) {
   case 0:
@@ -549,13 +554,13 @@ bool CInventoryScreen::IsRightInventoryItemEquipped(int idx) const {
   case 9:
     return playerState.HasPowerUp(CPlayerState::kIT_PowerBombs);
   case 10:
-    return playerState.GetCurrentSuitRaw() == CPlayerState::kPS_Power;
+    return suit == CPlayerState::kPS_Power;
   case 11:
-    return playerState.GetCurrentSuitRaw() == CPlayerState::kPS_Varia;
+    return suit == CPlayerState::kPS_Varia;
   case 12:
-    return playerState.GetCurrentSuitRaw() == CPlayerState::kPS_Gravity;
+    return suit == CPlayerState::kPS_Gravity;
   case 13:
-    return playerState.GetCurrentSuitRaw() == CPlayerState::kPS_Phazon;
+    return suit == CPlayerState::kPS_Phazon;
   case 14:
     return playerState.HasPowerUp(CPlayerState::kIT_EnergyTanks);
   case 15:
