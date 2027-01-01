@@ -346,6 +346,7 @@ set(MP_PORT_SOURCES
     platform/debug_ui/android_jni.cpp
     platform/debug_ui/archipelago.cpp
     platform/debug_ui/audio.cpp
+    platform/debug_ui/characters.cpp
     platform/debug_ui/cheats.cpp
     platform/debug_ui/controls.cpp
     platform/debug_ui/debug.cpp
@@ -455,6 +456,8 @@ set(MP_PORT_SOURCES
     platform/port_pal_languages_import.cpp
     platform/port_flaahgra_music.cpp
     platform/port_flaahgra_music_import.cpp
+    platform/port_trilogy_hud.cpp
+    platform/port_trilogy_hud_import.cpp
     platform/port_actor_collision_bounds.cpp
     platform/port_importers.cpp
     platform/port_importers_lines.cpp
@@ -523,7 +526,23 @@ set(MP_PORT_SOURCES
     platform/port_remastered_import_remastered.cpp
     platform/port_dread_samus_import.cpp
     platform/port_dread_samus.cpp
+    platform/port_prime3_suits_import.cpp
+    platform/port_prime3_suits.cpp
     platform/port_echoes_suits_import.cpp
+    platform/port_prime_pirates_import.cpp
+    platform/port_alt_form.cpp
+    platform/port_gun_moves.cpp
+    platform/port_gun_moves_draw.cpp
+    platform/port_hunters.cpp
+    platform/port_hunters_import.cpp
+    platform/port_other_m.cpp
+    platform/port_other_m_import.cpp
+    platform/port_character_arms.cpp
+    platform/port_characters.cpp
+    platform/port_pirate_eyes.cpp
+    platform/port_trooper_lights.cpp
+    platform/port_character_textures.cpp
+    platform/port_character_textures_import.cpp
     platform/port_echoes_suits.cpp
     platform/port_dread_pkg.cpp
     platform/port_dread_bcmdl.cpp
@@ -1261,6 +1280,9 @@ if(MP_BUILD_TESTS)
             platform/port_mods_pak.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
+    mp_port_test(port_trilogy_hud_tests
+        SOURCES tests/port_trilogy_hud.cpp platform/port_trilogy_hud.cpp
+        INCLUDES platform/include)
     mp_port_test(port_flaahgra_music_tests
         SOURCES tests/port_flaahgra_music.cpp platform/port_flaahgra_music.cpp
         INCLUDES platform/include)
@@ -1268,7 +1290,7 @@ if(MP_BUILD_TESTS)
         SOURCES tests/port_mods.cpp platform/port_mods_pak.cpp
         INCLUDES platform/include)
     mp_port_test(port_mods_restart_tests
-        SOURCES tests/port_mods_restart.cpp platform/port_mods.cpp platform/port_mods_pak.cpp
+        SOURCES tests/port_mods_restart.cpp platform/port_mods.cpp platform/port_characters.cpp platform/port_mods_pak.cpp
             platform/port_room_geo_file.cpp
         INCLUDES platform/include include extern/aurora/include
         DEFINITIONS TARGET_PC AURORA AURORA_ENABLE_GX
@@ -1844,7 +1866,7 @@ if(MP_BUILD_TESTS)
         INCLUDES platform/include)
     mp_port_test(port_charge_locator_tests
         SOURCES tests/port_charge_locator.cpp
-        INCLUDES include extern/aurora/include
+        INCLUDES include platform/include extern/aurora/include
         DEFINITIONS TARGET_PC VERSION=0)
     mp_port_test(port_vr_arm_ik_tests
         SOURCES tests/port_vr_arm_ik.cpp
@@ -1972,6 +1994,21 @@ if(MP_BUILD_TESTS)
             platform/port_dread_bcmdl.cpp
         INCLUDES platform/include
         LIBRARIES ZLIB::ZLIB)
+    # The Prime 3 suits conversion: PAK table, blocks, passes, skin slots and joints on hand-built data.
+    mp_port_test(port_prime3_suits_tests
+        SOURCES tests/port_prime3_suits.cpp platform/port_prime3_suits.cpp platform/port_echoes_suits.cpp
+            platform/port_character_arms.cpp
+            platform/port_dread_reskin.cpp platform/port_dread_bcmdl.cpp
+        INCLUDES platform/include
+        LIBRARIES ZLIB::ZLIB)
+    # The names and hash a texture pack finds an imported character's textures by.
+    mp_port_test(port_character_textures_tests
+        SOURCES tests/port_character_textures.cpp platform/port_character_textures.cpp
+        INCLUDES platform/include)
+    # The moving parts of a gun from another game: clips, the way between them, a damaged file.
+    mp_port_test(port_gun_moves_tests
+        SOURCES tests/port_gun_moves.cpp platform/port_gun_moves.cpp
+        INCLUDES platform/include)
     # Every port_settings.ini key reads back as written (platform/debug_ui/settings.cpp,
     # kSettingKeys); the game binary checks itself and exits before starting.
     add_test(NAME port_settings_roundtrip COMMAND metroid_prime_port --settings-selftest)

@@ -58,6 +58,12 @@ public:
 
   // TODO these probably aren't real
   bool HasNormalModel() const { return x1c_normalModel; }
+#ifdef TARGET_PC
+  // The static model's CMDL; kInvalidAssetId for none or an animated one.
+  CAssetId PortNormalModelId() const {
+    return x1c_normalModel ? CToken(*x1c_normalModel).GetTag().GetId() : kInvalidAssetId;
+  }
+#endif
 
   CModelData();
   CModelData(const CAnimRes&);

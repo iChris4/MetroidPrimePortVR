@@ -21,7 +21,14 @@ inline constexpr const char* kStampName = ".echoes-suits-version";
 // 6: Dark Samus, one body per skeleton under DarkSamusId/DarkSamusSkinId (kDarkBodies).
 // 7: the Varia and Light balls also as the Varia and Phazon Spider Balls.
 // 8: Dark Samus's Morph Ball (kDarkBall).
-inline constexpr int kVersion = 8;
+// 9: her last form, the see-through one.
+// 10: Space Pirates (kForms).
+// 11: Echoes' pirates alone; Prime's are the prime-pirates mod.
+// 12: the Dark Pirate Commando.
+// 13: the arms of Dark Samus and the pirates.
+// 14: the characters' weapons straight before the eyes.
+// 15: left hands where Prime's is.
+inline constexpr int kVersion = 15;
 
 // The first-person arm cannon (CGunWeapon::LoadGunModels: characters 0 and 1 of each beam's ANCS).
 // Echoes' gun and hologram have Prime's ids and are skinned on its own CINF 46ED31E0, the same 50
@@ -47,10 +54,11 @@ inline constexpr uint32_t kBeamAncs[] = {0x41B63D84, 0xC1135EA3, 0x02B4357C, 0x6
 inline constexpr int kCannonKey = 0x4D5032;  // "MP2"
 inline uint32_t Cannon(uint32_t id) { return PortModelVariant::Id(id, kCannonKey); }
 // The ANCS CGunWeapon::LoadGunModels loads for a beam's ANCS: Cannon(ancs) while the mod serves it
-// and the setting echoes_first_person_cannon (SetFirstPersonCannonShown) is on, else ancs.
-uint32_t GunAncs(uint32_t ancs);
-void SetFirstPersonCannonShown(bool shown);
-bool FirstPersonCannonShown();
+// and it is the arm cannon picked (PortCharacters::kGun), else ancs.
+uint32_t GunAncs(uint32_t ancs, int suit);
+// Whether the body served there lets its inside show (Dark Samus' last form): it has no depth of its own
+// drawn first then.
+bool SeeThrough(uint32_t bodyCmdl);
 
 // The Prime body CMDLs the mod writes (PortEchoesSuits::kTargets and kCopies): cutscene Varia,
 // Gravity, Phazon, the Tallon Phazon copy, in-game Varia, Gravity, Phazon, then the doll's Varia,
@@ -68,12 +76,25 @@ inline bool IsBody(uint32_t id) {
 
 // Dark Samus (Echoes' ANCS 2B513FD9, character Dark_Samus), converted once per Prime skeleton and
 // written as CMDL DarkSamusId(cinf) and CSKR DarkSamusSkinId(cinf) (an id holds one type only).
-// While the setting echoes_dark_samus (SetPlayAsDarkSamus) is on, the loader serves that pair under
+// While she is played (PortCharacters), the loader serves that pair under
 // every body of the skeleton below, the Power Suit's included; the Fusion suits keep theirs. Takes effect when the mods next load.
 inline constexpr int kDarkSamusKey = 0x44534D;  // "DSM"
 inline constexpr int kDarkSamusSkinKey = 0x44534B;  // "DSK"
-constexpr uint32_t DarkSamusId(uint32_t cinf) { return PortModelVariant::Id(cinf, kDarkSamusKey); }
-constexpr uint32_t DarkSamusSkinId(uint32_t cinf) { return PortModelVariant::Id(cinf, kDarkSamusSkinKey); }
+// By number (PortCharacters; 0: Samus). 1 is the armoured Dark Samus, 2 her last form (ANCS 765330FA's
+// Dark_Samus_Form_2); then Echoes' pirates (PortPrime3Suits::ImportPirates).
+inline constexpr const char* kForms[] = {
+    "Samus", "Dark Samus", "Dark Samus, last form", "Space Pirate", "Dark Pirate", "Pirate Commando",
+    "Dark Pirate Commando"};
+inline constexpr int kFormCount = int(sizeof(kForms) / sizeof(kForms[0]));
+// A pirate for each suit (PortPrime3Suits::kSuitNames), from the weakest to the strongest.
+inline constexpr int kSuitForms[] = {3, 4, 5, 6};
+inline constexpr int kFirstPirate = 3;
+constexpr uint32_t DarkSamusId(uint32_t cinf, int form = 1) {
+  return PortModelVariant::Id(cinf, kDarkSamusKey + ((form - 1) << 24));
+}
+constexpr uint32_t DarkSamusSkinId(uint32_t cinf, int form = 1) {
+  return PortModelVariant::Id(cinf, kDarkSamusSkinKey + ((form - 1) << 24));
+}
 struct DarkBody {
   uint32_t cinf;
   uint32_t cmdl, cskr;  // 0: none
@@ -96,10 +117,4 @@ inline constexpr int kDarkBallKey = 0x445342;      // "DSB"
 inline constexpr int kDarkBallSkinKey = 0x445343;  // "DSC"
 constexpr uint32_t DarkBallId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallKey); }
 constexpr uint32_t DarkBallSkinId(uint32_t id) { return PortModelVariant::Id(id, kDarkBallSkinKey); }
-void SetPlayAsDarkSamus(bool on);
-bool PlayAsDarkSamus();
-// Whether the loaded mods serve Dark Samus: the setting was on when they last loaded, and the
-// import has her.
-bool DarkSamusServed();
-
 }  // namespace PortEchoesSuits

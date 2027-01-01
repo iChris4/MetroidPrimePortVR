@@ -44,6 +44,7 @@
 #include "vr/vr_pad.h"
 #include "port_ball_looks.h"
 #include "port_dread_samus_mod.h"
+#include "port_hunters_mod.h"
 #include "port_remastered_ball_light.h"
 #include "port_synthetic_effect.h"
 #include "Kyoto/Math/CPlane.hpp"
@@ -2128,12 +2129,31 @@ void CMorphBall::Render(const CStateManager& mgr, const CActorLights* lights) co
         CQuaternion::AxisAngle(ballToWorld.TransposeRotate(lookDir), x30_ballTiltAngle);
     ballToWorld = ballToWorld * tilt.BuildTransform4f();
   }
+#ifdef TARGET_PC
+  // Port: a hunter's alternate form that does not roll stands facing the way it goes.
+  if (const int hunter = PortHunters::BallOf(x0_player.x7cc_transitionSuit); hunter != 0 && !PortHunters::Rolls(hunter)) {
+    const CVector3f way(x0_player.x500_lookDir.GetX(), x0_player.x500_lookDir.GetY(), 0.f);
+    const CVector3f place = ballToWorld.GetTranslation();
+    ballToWorld = way.CanBeNormalized() ? CTransform4f::LookAt(place, place + way.AsNormalized()) : CTransform4f::Translate(place);
+    if (PortHunters::Spins(hunter)) {
+      ballToWorld = ballToWorld * CTransform4f::RotateZ(CRelAngle::FromDegrees(CMath::ModF(CGraphics::GetSecondsMod900() * 540.f, 360.f)));
+    }
+  }
+#endif
+
+#ifdef TARGET_PC
+  // Port: that form as it moves (PortAltForm), and without the ball's own glow.
+  const CModelData* const altForm = xPortAltForm.Get(x0_player.GetVelocityWR().Magnitude());
+  const CModelData& shownModel = altForm != nullptr ? *altForm : *x58_ballModel;
+#else
+  const CModelData& shownModel = *x58_ballModel;
+#endif
 
   const bool dying = x0_player.x9f4_deathTime > 0.f;
   if (x0_player.x9f4_deathTime > 0.f) {
     float deathFade = 1.f - x0_player.x9f4_deathTime / (0.2f * gkBallDeathTime);
     const float alpha = CMath::Clamp(0.f, deathFade, 1.f);
-    const CModelData& ballModel = *x58_ballModel;
+    const CModelData& ballModel = shownModel;
     const int ballModelShader = x5c_ballModelShader;
     ballModel.Render(mgr, ballToWorld, 0,
                      CModelFlags::Additive(CColor::White().WithAlphaOf(alpha))
@@ -2167,10 +2187,10 @@ void CMorphBall::Render(const CStateManager& mgr, const CActorLights* lights) co
       x1c14_worldShadow->EnableModelProjectedShadow(ballToWorld, lights->GetShadowLightArrIndex(),
                                                     1.f);
     }
-    x58_ballModel->Render(mgr, ballToWorld, lights, ballFlags);
+    shownModel.Render(mgr, ballToWorld, lights, ballFlags);
     x1c14_worldShadow->DisableModelProjectedShadow();
   } else {
-    x58_ballModel->Render(mgr, ballToWorld, 0, ballFlags);
+    shownModel.Render(mgr, ballToWorld, 0, ballFlags);
   }
 
   if (x1c1c_rainSplashGen.get() != nullptr && x1c1c_rainSplashGen->IsRaining()) {
@@ -2292,10 +2312,17 @@ void CMorphBall::Render(const CStateManager& mgr, const CActorLights* lights) co
     }
   }
 
+#ifdef TARGET_PC
+  if (altForm == nullptr)
+#endif
   PortGlowGen()->Render();
   x19d4_spiderBallMagnetEffectGen->Render();
   RenderEnergyDrainEffects(mgr);
-  if (x19d8_boostBallGlowGen->GetModulationColor().GetColor_u32() != 0) {
+  if (x19d8_boostBallGlowGen->GetModulationColor().GetColor_u32() != 0
+#ifdef TARGET_PC
+      && altForm == nullptr
+#endif
+  ) {
     x19d8_boostBallGlowGen->Render();
   }
 
@@ -2934,7 +2961,7 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
       x6c_lowPolyBallModelShader = skSpiderBallLowPoly[modelIdx].x4_shader;
       if (skSpiderBallGlass[modelIdx].x0_name != nullptr
 #ifdef TARGET_PC
-          && !PortDreadSamus::ReplacesBall(modelIdx, true)
+          && !PortDreadSamus::ReplacesBall(modelIdx, true) && !PortHunters::OwnBall(modelIdx, true)
 #endif
       ) {
         x60_spiderBallGlassModel =
@@ -2980,19 +3007,25 @@ void CMorphBall::LoadMorphBallModel(CStateManager& mgr) {
 
     const float scale = 2.f * gpTweakPlayer->GetPlayerBallHalfExtent();
 #ifdef TARGET_PC
-    if (PortDreadSamus::ReplacesBall(modelIdx, spiderBall)) {
+    if (PortDreadSamus::ReplacesBall(modelIdx, spiderBall) || PortHunters::OwnBall(modelIdx, spiderBall)) {
       x5c_ballModelShader = 0;
     }
-    if (PortDreadSamus::ReplacesLowBall(modelIdx, spiderBall)) {
+    if (PortDreadSamus::ReplacesLowBall(modelIdx, spiderBall) || PortHunters::OwnBall(modelIdx, spiderBall)) {
       x6c_lowPolyBallModelShader = 0;
     }
 #endif
     x58_ballModel->SetScale(CVector3f(scale, scale, scale));
+#ifdef TARGET_PC
+    xPortAltForm.Load(PortHunters::BallOf(modelIdx), scale);
+#endif
   }
 }
 
 #ifdef TARGET_PC
 uint CMorphBall::PortBallGlowColorIdx(int suit, bool spiderBall) {
+  if (PortHunters::OwnBall(suit, spiderBall)) {
+    return PortHunters::BallGlow(suit, spiderBall);
+  }
   if (spiderBall) {
     // The generated Power Suit spider ball is Varia's look, so it takes Varia's glow.
     if (suit == CPlayerState::kPS_Power && PortBallLooks::Active(PortBallLooks::Look::PowerSpider)) {

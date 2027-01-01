@@ -1,3 +1,4 @@
+#include "port_characters_mod.h"
 #include "MetroidPrime/Player/CPlayerGun.hpp"
 #include "port_beam_colours.h"
 #include "port_debug.h"
@@ -1250,6 +1251,7 @@ void CPlayerGun::Update(float grappleSwingT, float cameraBobT, float dt, CStateM
   if (!PortDebug::StackBeams()) {
     PortReleaseStackedBeams();
   }
+  PortFollowSuit(mgr);
 #endif
   CPlayer& player = *mgr.Player();
   const CGunMorph::EGunState gunState = x678_morph.GetGunState();
@@ -2211,6 +2213,32 @@ void CPlayerGun::EnableChargeFx(CPlayerState::EChargeStage, CStateManager& mgr) 
 }
 
 #ifdef TARGET_PC
+// Both arms are the suit's, and with the mods' characters so is the gun, which only a change of beam loads:
+// a new suit loads them again once the hands are free.
+void CPlayerGun::PortFollowSuit(CStateManager& mgr) {
+  const bool idle = x338_nextState == kNS_StatusQuo && x32c_chargePhase == kCP_NotCharging && !x832_26_comboFiring &&
+                    !IsWeaponStateSet(0x8) && !IsWeaponStateSet(0x10) && x33c_phazonBeamState == kPBS_Inactive &&
+                    !x835_25_inPhazonBeam && x678_morph.GetGunState() == CGunMorph::kGS_OutWipeDone &&
+                    x3a4_fidget.GetState() == CFidget::kS_NoFidget && !x740_grappleArm->GetActive() &&
+                    mgr.GetPlayer()->GetMorphballTransitionState() == CPlayer::kMS_Unmorphed &&
+                    x72c_currentBeam == x760_selectableBeams[x310_currentBeam] && x72c_currentBeam->IsLoaded();
+  if (!idle) {
+    return;
+  }
+  const int suit = PortCharacters::LookSuit(PortCharacters::kLeftArm, NWeaponTypes::get_current_suit(mgr));
+  if (suit != mPortArmSuit) {
+    if (mPortArmSuit != -1) {
+      AsyncLoadSuit(mgr);
+    }
+    mPortArmSuit = suit;
+  }
+  if (x72c_currentBeam->PortGunStale(mgr)) {
+    x72c_currentBeam->Unload(mgr);
+    x72c_currentBeam->Load(mgr, true);
+    x72c_currentBeam->x1bc_rainSplashGenerator = x748_rainSplashGenerator.get();
+  }
+}
+
 void CPlayerGun::PortStartRapidCharge() {
   mPortRapidCharge = PortDebug::RapidCharge();
   mPortRapidShots = 0;

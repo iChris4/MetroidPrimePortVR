@@ -6,6 +6,7 @@
 #include "port_remastered_import_internal.h"
 
 #include "port_echoes_suits.h"
+#include "port_prime3_suits.h"
 #include "port_utf8_path.h"
 
 #include <aurora/dvd.h>
@@ -242,7 +243,8 @@ void RunEchoes(std::string imagePath, fs::path mods) {
     SetMessage("Converting Samus's suits (" + std::to_string(done) + " of " + std::to_string(total) + ")");
   };
   PortEchoesSuits::Result result;
-  if (!PortEchoesSuits::Import(io, result, error)) {
+  size_t pirates = 0;
+  if (!PortEchoesSuits::Import(io, result, error) || !PortPrime3Suits::ImportPirates(io, pirates, error)) {
     fs::remove_all(staging, ec);
     fail(error);
     return;
@@ -261,7 +263,7 @@ void RunEchoes(std::string imagePath, fs::path mods) {
     return;
   }
   const bool placed = MoveEchoesIntoPlace(mods);
-  std::string message = std::to_string(result.converted + result.arms) + " suit models, " +
+  std::string message = std::to_string(result.converted + result.arms) + " suit models, " + std::to_string(pirates) + " Space Pirates, " +
                         std::to_string(result.balls) + " Morph Balls and the arm cannon converted";
   message += placed ? "." : "; it is installed at the next start.";
   Finish(true, message);

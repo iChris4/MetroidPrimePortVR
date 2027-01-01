@@ -4,6 +4,7 @@
 #include "MetroidPrime/Tweaks/CTweakAutoMapper.hpp"
 #include "MetroidPrime/Tweaks/CTweakPlayerRes.hpp"
 
+#include "port_beam_colours.h"
 #include "port_map_icons.h"
 
 #include "Kyoto/Basics/CBasics.hpp"
@@ -105,6 +106,15 @@ CMappableObject::GetDoorColors(int curAreaId, const CMapWorldInfo& mwInfo, float
         break;
       }
       firstColor = gpTweakAutoMapper->x100_doorColors[colorIdx];
+#ifdef TARGET_PC
+      // The map's Ice, Wave and Plasma doors, as the shields are drawn (port_beam_colours.h).
+      if (colorIdx >= 2) {
+        if (const std::optional< uint32_t > door = PortBeamColours::DoorColour(colorIdx - 1)) {
+          firstColor = CColor(static_cast< uchar >(*door >> 16), static_cast< uchar >(*door >> 8),
+                              static_cast< uchar >(*door), firstColor.GetAlphau8());
+        }
+      }
+#endif
     }
   } else if (doorVisited) {
     firstColor = gpTweakAutoMapper->x11c_openDoorColor;

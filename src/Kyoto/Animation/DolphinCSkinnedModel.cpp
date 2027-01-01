@@ -227,6 +227,11 @@ void CSkinnedModel::Draw(const CModelFlags& flags) const {
   if (x39_disableWorkspaces) {
     CTransform4f saved(CGraphics::GetModelMatrix());
     CGraphics::SetModelMatrix(saved * x10_skinRules->GetVirtualBones()[0].GetTransform());
+#ifdef TARGET_PC
+    if (mPortPositions != nullptr) {
+      x4_model->Draw(mPortPositions, mPortNormals, flags);
+    } else
+#endif
     x4_model->Draw(flags);
     CGraphics::SetModelMatrix(saved);
   } else if (x28_vertWorkspace.null()) {
@@ -250,6 +255,11 @@ void CSkinnedModel::Draw(const TDrawFunc func, void* data) {
   if (x39_disableWorkspaces) {
     CTransform4f saved(CGraphics::GetModelMatrix());
     CGraphics::SetModelMatrix(saved * x10_skinRules->GetVirtualBones()[0].GetTransform());
+#ifdef TARGET_PC
+    if (mPortPositions != nullptr) {
+      Draw(func, mPortPositions, mPortNormals, data);
+    } else
+#endif
     Draw(func, x4_model->GetPositions(), x4_model->GetNormals(), data);
     CGraphics::SetModelMatrix(saved);
   } else if (x28_vertWorkspace.null()) {

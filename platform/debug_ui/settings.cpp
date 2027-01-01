@@ -4,6 +4,11 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_characters_mod.h"
+#include "port_hunters_mod.h"
+#include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
+#include "port_character_arms_mod.h"
 #include "port_env.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
@@ -69,6 +74,12 @@ void WriteBool(std::ostream& out, bool value) { out << (value ? 1 : 0); }
 // whole text (and its render_scale) is in: only on a fixed scale does it stay on.
 int sLegacyDynamicRes = -1; // -1: not in the text
 bool sDynamicResRead = false; // dynamic_resolution, the new key, was
+
+template <PortCharacters::Part part, int suit>
+constexpr SettingKey CharacterKey(const char* key) {
+  return {key, [](const std::string& value) { PortCharacters::Set(part, suit, std::atoi(value.c_str())); },
+          [](std::ostream& out) { out << PortCharacters::Get(part, suit); }, false, "0", "101"};
+}
 
 // crosshair_color, crosshair_target_color: RRGGBB, or empty for none.
 void ReadColour(const std::string& value, bool& set, float rgb[3]) {
@@ -528,14 +539,72 @@ const SettingKey kSettingKeys[] = {
     BoolKey< &sOriginalExperience >("original_experience"),
     {"mods_disabled", [](const std::string& value) { sModsDisabled = value; },
      [](std::ostream& out) { out << sModsDisabled; }, false, "a,b", ""},
-    {"dread_first_person_cannon",
-     [](const std::string& value) { PortDreadSamus::SetFirstPersonCannonShown(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortDreadSamus::FirstPersonCannonShown()); }, false, "0", "1"},
-    {"echoes_first_person_cannon",
-     [](const std::string& value) { PortEchoesSuits::SetFirstPersonCannonShown(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortEchoesSuits::FirstPersonCannonShown()); }, false, "0", "1"},
-    {"echoes_dark_samus", [](const std::string& value) { PortEchoesSuits::SetPlayAsDarkSamus(ParseBool(value)); },
-     [](std::ostream& out) { WriteBool(out, PortEchoesSuits::PlayAsDarkSamus()); }, false, "0", "1"},
+    {"dread_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
+    {"echoes_first_person_cannon", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now a weapon arm
+    {"shot_door_colours", [](const std::string& value) { PortBeamColours::SetGameColours(std::atoi(value.c_str())); },
+     [](std::ostream& out) { out << PortBeamColours::GameColours(); }, false, "1", "0"},
+    {"cannon_beam_colours", [](const std::string&) {}, nullptr, false, nullptr, nullptr}, // now shot_door_colours
+    {"prime3_federation_weapon", [](const std::string& value) {
+       if (ParseBool(value)) {
+         PortCharacters::Set(PortCharacters::kGun, PortCharacters::kEverySuit, 304);
+       }
+     }, nullptr, false, nullptr, nullptr},
+    {"character_arms", [](const std::string& value) {
+       for (const PortCharacters::Part arm : {PortCharacters::kLeftArm, PortCharacters::kGun}) {
+         PortCharacters::Set(arm, PortCharacters::kEverySuit, ParseBool(value) ? PortCharacters::kOwn : PortCharacters::kSamus);
+       }
+     }, nullptr, false, nullptr, nullptr},
+    {"echoes_dark_samus", [](const std::string& value) { PortCharacters::SetOld(2, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_power", [](const std::string& value) { PortCharacters::SetOld(2, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_varia", [](const std::string& value) { PortCharacters::SetOld(2, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_gravity", [](const std::string& value) { PortCharacters::SetOld(2, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"echoes_dark_samus_phazon", [](const std::string& value) { PortCharacters::SetOld(2, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character", [](const std::string& value) { PortCharacters::SetOld(3, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_power", [](const std::string& value) { PortCharacters::SetOld(3, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_varia", [](const std::string& value) { PortCharacters::SetOld(3, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_gravity", [](const std::string& value) { PortCharacters::SetOld(3, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime3_character_phazon", [](const std::string& value) { PortCharacters::SetOld(3, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate", [](const std::string& value) { PortCharacters::SetOld(1, -1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_power", [](const std::string& value) { PortCharacters::SetOld(1, 0, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_varia", [](const std::string& value) { PortCharacters::SetOld(1, 1, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_gravity", [](const std::string& value) { PortCharacters::SetOld(1, 2, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    {"prime_pirate_phazon", [](const std::string& value) { PortCharacters::SetOld(1, 3, std::atoi(value.c_str())); }, nullptr,
+     false, nullptr, nullptr},
+    CharacterKey<PortCharacters::kBody, -1>("character"),
+    CharacterKey<PortCharacters::kBody, 0>("character_power"),
+    CharacterKey<PortCharacters::kBody, 1>("character_varia"),
+    CharacterKey<PortCharacters::kBody, 2>("character_gravity"),
+    CharacterKey<PortCharacters::kBody, 3>("character_phazon"),
+    CharacterKey<PortCharacters::kLeftArm, -1>("character_left_arm"),
+    CharacterKey<PortCharacters::kLeftArm, 0>("character_left_arm_power"),
+    CharacterKey<PortCharacters::kLeftArm, 1>("character_left_arm_varia"),
+    CharacterKey<PortCharacters::kLeftArm, 2>("character_left_arm_gravity"),
+    CharacterKey<PortCharacters::kLeftArm, 3>("character_left_arm_phazon"),
+    CharacterKey<PortCharacters::kGun, -1>("character_gun_arm"),
+    CharacterKey<PortCharacters::kGun, 0>("character_gun_arm_power"),
+    CharacterKey<PortCharacters::kGun, 1>("character_gun_arm_varia"),
+    CharacterKey<PortCharacters::kGun, 2>("character_gun_arm_gravity"),
+    CharacterKey<PortCharacters::kGun, 3>("character_gun_arm_phazon"),
+    {"hunters_smooth_textures", [](const std::string& value) { PortHunters::SetSmooth(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortHunters::Smooth()); }, false, "0", "1"},
+    {"trooper_beam_lights", [](const std::string& value) { PortCharacters::SetTrooperLights(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortCharacters::TrooperLights()); }, false, "0", "1"},
+    {"shadow_pirate_cloak", [](const std::string& value) { PortCharacters::SetCloak(ParseBool(value)); },
+     [](std::ostream& out) { WriteBool(out, PortCharacters::Cloak()); }, false, "0", "1"},
     BoolKey< &sVsyncEnabled >("vsync"),
     BoolKey< &sFullscreen >("fullscreen"),
     BoolKey< &sOverlayWindowed >("overlay_windowed"),

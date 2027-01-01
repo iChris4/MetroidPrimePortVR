@@ -1,3 +1,4 @@
+#include "port_characters_mod.h"
 #include "MetroidPrime/Cameras/CGameCamera.hpp"
 #include "MetroidPrime/Player/CWorldTransManager.hpp"
 #include "port_debug.h"
@@ -134,6 +135,11 @@ int CWorldTransManager::GetSuitCharIdx() {
       break;
     }
   }
+#ifdef TARGET_PC
+  else {
+    suit = PortCharacters::LookSuit(PortCharacters::kBody, suit);
+  }
+#endif
   return suit;
 }
 

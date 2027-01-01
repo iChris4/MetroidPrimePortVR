@@ -349,6 +349,10 @@ extern bool sSettingsLogged;
 
 using namespace DebugUi;
 
+namespace PortMods {
+struct Status;
+}
+
 namespace PortDebug {
 // Flick Stick's turn this tick (radians, right positive) for the right stick at
 // (x, y); false when the stick aims as usual instead (input.cpp).
@@ -455,6 +459,18 @@ extern std::string sDreadPick;
 // Which 6 of the same picker: the Metroid Prime 2: Echoes GameCube image for the Echoes suits import.
 inline constexpr int kEchoesPick = 6;
 extern std::string sEchoesPick;
+// Which 7 of the same picker: the Metroid Prime Trilogy image for the radial menus import.
+inline constexpr int kTrilogyPick = 7;
+extern std::string sTrilogyPick;
+// Which 8 of the same picker: the Metroid Prime 3 or Trilogy image for the Prime 3 suits import.
+inline constexpr int kPrime3Pick = 8;
+extern std::string sPrime3Pick;
+// Which 9 of the same picker: the Metroid Prime Hunters image for the hunters import.
+inline constexpr int kHuntersPick = 9;
+extern std::string sHuntersPick;
+// Which 10 of the same picker: the Metroid: Other M image for its import.
+inline constexpr int kOtherMPick = 10;
+extern std::string sOtherMPick;
 std::string RemasteredPickFile(int which);
 void TakeRemasteredPickFiles();
 void OpenRemasteredDialog(int which);
@@ -499,10 +515,13 @@ void DrawDiscReadFailedAlert();
 void DrawImportKeys();
 void DrawRemasteredImport();
 void DrawDreadSamusImport();
-void DrawEchoesSuitsImport();
+void DrawTrilogyHudImport();
 void DrawMods();
 // remastered.cpp: the Mods page's built-in mods (Remastered's models, Dread's Samus).
 void DrawBuiltinMods();
+// characters.cpp: who is played (port_characters_mod.h).
+void DrawCharacterMenu();
+bool ModImportStale(const PortMods::Status& status, const char* modName);
 
 // game_sections.cpp
 void DrawCutscenesSection();

@@ -1,3 +1,7 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#include "port_trilogy_hud.h"
+#endif
 #include "MetroidPrime/Player/CPlayer.hpp"
 
 #include "port_console.h"
@@ -970,7 +974,7 @@ bool CPlayer::PortLockFreeAim(const CStateManager& mgr) const {
 // show-crosshairs input opens it, as on the Wii. The GameCube and Remastered styles draw from
 // the open crosshair in place of Trilogy's cursor.
 bool CPlayer::PortAimCrosshairsOpen(const CStateManager& mgr) const {
-  if (PortDisc::IsTrilogy(PortDisc::Current()) &&
+  if (PortTrilogyHud::Aim() &&
       PortDebug::CrosshairStyle() == PortDebug::kCrosshairStyle_Classic) {
     return false;
   }
@@ -2906,6 +2910,9 @@ void CPlayer::AddToRenderer(const CFrustumPlanes& frustum, const CStateManager& 
   } else {
     x490_gun->AddToRenderer(frustum, mgr);
     CActor::AddToRenderer(frustum, mgr);
+#ifdef TARGET_PC
+    PortThirdPersonBody::AddToRenderer();
+#endif
   }
 }
 
@@ -3007,6 +3014,9 @@ void CPlayer::Render(const CStateManager& mgr) const {
   if (PortFreeCam::ShowPlayer() || PortThirdPerson::Active()) {
     firstPerson = false;
   }
+#endif
+#ifdef TARGET_PC
+  PortTrooperLights::SetBody(PortDreadSamus::InGameBody(x7cc_transitionSuit));
 #endif
   if (!firstPerson && doRender) {
     bool doTransitionRender = false;

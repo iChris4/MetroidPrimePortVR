@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "MetroidPrime/Weapons/CGunWeapon.hpp"
 #ifdef TARGET_PC
 #include "port_log.h"
@@ -55,6 +58,8 @@
 
 #include "port_beam_colours.h"
 #include "port_dread_samus_mod.h"
+#include "port_character_arms_mod.h"
+#include "port_characters_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_model_variant.h"
 #endif
@@ -142,8 +147,23 @@ CVelocityInfo::~CVelocityInfo() {}
 CGunWeapon::~CGunWeapon() {
 #ifdef TARGET_PC
   PortUnlockStackTokens();
+  PortRestGun();
 #endif
 }
+
+#ifdef TARGET_PC
+bool CGunWeapon::PortGunStale(const CStateManager& mgr) const {
+  return x218_26_loaded &&
+         mPortGunAncs != PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
+}
+// The gun's model is shared: it is not left with the points mPortGunMoves has.
+void CGunWeapon::PortRestGun() {
+  if (mPortGunMoves.Loaded() && x10_solidModelData) {
+    x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal).PortSetShape(nullptr, nullptr);
+  }
+  mPortGunMoves = PortGunMoves();
+}
+#endif
 
 const SWeaponInfo& CGunWeapon::GetWeaponInfo() const {
   return gpTweakPlayerGun->GetBeamInfo(x200_beamId);
@@ -166,7 +186,10 @@ void CGunWeapon::LoadGunModels(CStateManager& mgr) {
   }
 #ifdef TARGET_PC
   // Echoes' arm cannon (echoes-suits mod): the beam's ANCS with Echoes' gun and hologram.
-  const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId);
+  const CAssetId ancsId = PortEchoesSuits::GunAncs(x214_ancsId, NWeaponTypes::get_current_suit(mgr));
+  mPortGunHasArm = PortArms::GunHasArm(ancsId);
+  mPortGunAncs = ancsId;
+  mPortGunMoves.Load(PortArms::GunModel(ancsId));
   x10_solidModelData = CAnimRes(ancsId, 0, x4_scale, defaultAnim, false);
   x60_holoModelData = CAnimRes(ancsId, 1, x4_scale, defaultAnim, false);
 #else
@@ -239,6 +262,9 @@ bool CGunWeapon::PlayPasAnim(SamusGun::EAnimationState state, CStateManager& mgr
   switch (state) {
   case SamusGun::kAS_ComboFire:
     x100_gunController->EnterComboFire(mgr, x200_beamId);
+#ifdef TARGET_PC
+    mPortGunMoves.PlayCombo();
+#endif
     break;
   default:
     return false;
@@ -265,6 +291,9 @@ void CGunWeapon::PlayAnim(NWeaponTypes::EGunAnimType type, bool loop) {
   }
   CAnimData& animData = *x10_solidModelData->AnimationData();
   animData.EnableLooping(loop);
+#ifdef TARGET_PC
+  mPortGunMoves.Play(type, loop);
+#endif
 
   const CAnimPlaybackParms parms(skAnimTypeList[type], -1, 1.f, true);
   animData.SetAnimation(parms, false);
@@ -284,6 +313,12 @@ void CGunWeapon::Reset(CStateManager& mgr) {
 void CGunWeapon::Update(float dt, CStateManager& mgr) {
   if (x218_26_loaded) {
     x10_solidModelData->AdvanceAnimation(dt, mgr, kInvalidAreaId, true);
+#ifdef TARGET_PC
+    if (mPortGunMoves.Loaded()) {
+      mPortGunMoves.Update(dt);
+      mPortGunMoves.Apply(x10_solidModelData->PickAnimatedModel(CModelData::kWM_Normal));
+    }
+#endif
     x100_gunController->Update(dt, mgr);
     if (x218_28_suitArmLocked) {
       LoadSuitArm(mgr);
@@ -581,7 +616,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     }
 
 #ifdef TARGET_PC
-    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon) {
+    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon && !mPortGunHasArm) {
 #else
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
@@ -626,6 +661,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
       const CModelData& gunData = mPortDreadCannon ? *xb0_suitArmModelData : *x10_solidModelData;
       const CModel* gunModel = PortRenderedModel(gunData, mgr);
       const bool tint = gunModel != nullptr && mgr.GetThermalDrawFlag() == kTD_Bypass;
+      PortTrooperLights::SetGun(x200_beamId);
       if (tint) {
         CCubeModel::PortSetBeamGlow(gunModel->GetCubeModel(), x200_beamId,
                                     gunModel->PortBeamGlowMask());
@@ -634,7 +670,15 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
         // The cannon is drawn whether or not the suit arm is: it is the gun model too.
         xb0_suitArmModelData->Render(mgr, cannonXf, lights, flags.UseShaderSet(x20c_shaderIdx));
       } else {
-        x10_solidModelData->Render(mgr, xf, lights, flags.UseShaderSet(x20c_shaderIdx));
+        // The Shadow Pirate's cloak.
+        const float cloak = PortCharacters::CloakAlpha(mPortGunAncs, CGraphics::GetSecondsMod900());
+        const CModelFlags cloaked(CModelFlags::kT_Blend, 0,
+                               static_cast< CModelFlags::EFlags >(CModelFlags::kF_DepthCompare |
+                                                                  CModelFlags::kF_DepthUpdate |
+                                                                  CModelFlags::kF_DrawNormal),
+                               CColor(1.f, 1.f, 1.f, cloak));
+        x10_solidModelData->Render(mgr, xf, lights,
+                                   (cloak < 1.f ? cloaked : flags).UseShaderSet(x20c_shaderIdx));
       }
       if (tint) {
         CCubeModel::PortSetBeamGlow(nullptr, -1, 0);
@@ -648,7 +692,7 @@ void CGunWeapon::Draw(const bool drawSuitArm, const CStateManager& mgr, const CT
     }
 
 #ifdef TARGET_PC
-    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon) {
+    if (drawSuitArm && xb0_suitArmModelData && !mPortDreadCannon && !mPortGunHasArm) {
 #else
     if (drawSuitArm && xb0_suitArmModelData) {
 #endif
@@ -681,7 +725,7 @@ void CGunWeapon::PortDrawDepth(const bool drawSuitArm, const CStateManager& mgr,
     return;
   }
   x10_solidModelData->Render(mgr, xf, nullptr, flags);
-  if (drawSuitArm && xb0_suitArmModelData) {
+  if (drawSuitArm && xb0_suitArmModelData && !mPortGunHasArm) {
     xb0_suitArmModelData->Render(
         mgr, xf * x10_solidModelData->GetScaledLocatorTransform(rstl::string_l(skElbowLocator)),
         nullptr, CModelFlags::Normal());
@@ -779,7 +823,7 @@ void CGunWeapon::PortDrawHologramTransition(const CStateManager& mgr, const CTra
   GXSetClipPlane(GX_FALSE, NULL);
 
   // The Dread cannon (mPortDreadCannon) went with the solid gun, below the plane.
-  if (!xb0_suitArmModelData || mPortDreadCannon)
+  if (!xb0_suitArmModelData || mPortDreadCannon || mPortGunHasArm)
     return;
   const CTransform4f armXf =
       xf * x10_solidModelData->GetScaledLocatorTransform(rstl::string_l(skElbowLocator));
@@ -972,6 +1016,9 @@ void CGunWeapon::Fire(const bool underwater, const float dt,
   animData.EnableLooping(false);
   CAnimPlaybackParms parms(skShootAnim[chargeState], -1, 1.f, true);
   animData.SetAnimation(parms, false);
+#ifdef TARGET_PC
+  mPortGunMoves.Play(chargeState == CPlayerState::kCS_Normal ? NWeaponTypes::kGAT_Shoot : NWeaponTypes::kGAT_ChargeShoot, false);
+#endif
 }
 
 void CGunWeapon::ReturnToDefault(CStateManager& mgr) {
@@ -1057,6 +1104,9 @@ void CGunWeapon::Unload(CStateManager& mgr) {
   UnlockTokens();
   x210_loadFlags = 0;
   x204_frozenEffect = kFFT_None;
+#ifdef TARGET_PC
+  PortRestGun();
+#endif
   x10_solidModelData = rstl::optional_object_null();
   x60_holoModelData = rstl::optional_object_null();
   xb0_suitArmModelData = rstl::optional_object_null();

@@ -63,6 +63,8 @@ struct Settings {
   // (the C-stick) springs, once the Morph Ball Bombs are found.
   bool springBall = true;
   bool swapScanXray = false;
+  bool trilogyHud = false;   // trilogy-hud mod: Trilogy's HUD in place of the GameCube one
+  int trilogyHudParts = 0x3f; // which parts of it, a bit each (PortTrilogyHud::Part)
   bool radialMenus = false;  // Trilogy discs: the Wii's radial beam and visor menus
   bool fastMorph = false;
   bool lockOnToggle = false;

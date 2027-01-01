@@ -383,8 +383,13 @@
 - Swap the Scan and X-Ray visor buttons (Controls > Options, persisted as
   `swap_scan_xray`, off by default): each visor takes the other's D-pad
   direction, as in Remastered (D-pad right Scan, left X-Ray).
+- Look (Mods > Built-in mods > Metroid Prime Trilogy, persisted as `trilogy_hud`, off by
+  default): with the `trilogy-hud` mod imported on a GameCube disc, 1 shows the game as from a Trilogy
+  disc in place of the GameCube's look, from the next game loaded ([`MODS.md`](MODS.md)). `trilogy_hud_parts`
+  (63, all) has a bit for each part of the HUD (1 the Combat Visor's, the crosshair's too); the page keeps them together.
 - Radial beam and visor menus (Controls > Options, persisted as `radial_menus`,
-  off by default; Metroid Prime Trilogy discs only): holding the Beam menu or
+  off by default; Metroid Prime Trilogy discs, or the `trilogy-hud` mod imported from one
+  under F1 > Mods > Built-in mods): holding the Beam menu or
   Visor menu action (Remap, unbound by default) opens the Wii version's radial
   menu. Mouse, stick, gyro or C-stick point at an entry, the view holds still,
   and letting go picks it. On touch, add a Beam menu or Visor menu button in the
@@ -1193,12 +1198,22 @@
 - Settings other pages keep, described with them: F1 > Mods' "Load mods"
   (`mods`, on by default) and every mod's box, the built-in ones included
   (`mods_disabled`, the names left out, `/`-separated), read at startup
-  (`MODS.md`); the Metroid Dread section's "Dread arm cannon in first person"
-  (`dread_first_person_cannon`, on by default; off keeps Prime's arm cannon,
-  `DREAD_SAMUS.md`); the Metroid Prime 2: Echoes section's "Echoes arm cannon in
-  first person" (`echoes_first_person_cannon`, on by default; off keeps Prime's arm
-  cannon from the next beam selected, `MODS.md`); its "Play as Dark Samus"
-  (`echoes_dark_samus`, off by default; from the next mod reload, `MODS.md`); the Remastered import's "What to import" (`remastered_skip`: the
+  (`MODS.md`); "Select a character"'s Character, Left arm and Weapon arm (`character`,
+  `character_left_arm`, `character_gun_arm`; 0 to 7 Samus by game, 100 Prime's, 200 Echoes', 300 Corruption's, 400
+  Hunters' and 500 Other M's plus the
+  character's number, -2 for an arm of the character's own; `MODS.md`), with one of its own for each suit
+  (`character_power`, `character_varia`, `character_gravity`, `character_phazon`, `character_left_arm_power`,
+  `character_left_arm_varia`, `character_left_arm_gravity`, `character_left_arm_phazon`, `character_gun_arm_power`,
+  `character_gun_arm_varia`, `character_gun_arm_gravity`, `character_gun_arm_phazon`; -1 for the same) and "The Shadow
+  Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) and "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default); the Metroid Prime Hunters section's "Smooth
+  the hunters' textures" (`hunters_smooth_textures`, off by default); the names those
+  replace are only read: `prime_pirate`, `prime_pirate_power`, `prime_pirate_varia`, `prime_pirate_gravity`,
+  `prime_pirate_phazon`, `echoes_dark_samus`, `echoes_dark_samus_power`, `echoes_dark_samus_varia`,
+  `echoes_dark_samus_gravity`, `echoes_dark_samus_phazon`, `prime3_character`, `prime3_character_power`,
+  `prime3_character_varia`, `prime3_character_gravity`, `prime3_character_phazon`, `character_arms`, `echoes_first_person_cannon`,
+  `prime3_federation_weapon`; (`dread_first_person_cannon` is only read);
+  "Shots and doors"
+  (`shot_door_colours`: 0 normal, the default, 1 Prime 2's, 2 Prime 3's, `MODS.md`; `cannon_beam_colours` is only read); the Remastered import's "What to import" (`remastered_skip`: the
   parts left out, comma-separated from `geometry`, `effects`, `hud`, `text`,
   `movies` and `gallery`; `MODS.md`); its "Parts to use" (`remastered_hide`:
   the installed parts the mods load without, comma-separated from `geometry`,

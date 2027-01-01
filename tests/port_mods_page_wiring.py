@@ -19,7 +19,7 @@ cannot see:
   * each section's own header is the only wrapper of its content: the import and
     gallery are drawn straight into the indented body, so nothing nests under a
     section and the Dread one is a sibling of Prime Remastered, not a child;
-  * the Dread image picker says "Load Metroid Dread image" and both imports say
+  * the Dread image picker says "Load disc" and both imports say
     "Import": the settings index tells the two apart by hidden id, which the
     search matches exactly, so a jump lands on the right one with either section
     open or closed;
@@ -66,15 +66,29 @@ def builtin_bodies():
     prime = body[body.index('if (ImGui::CollapsingHeader("Prime Remastered"))'):]
     prime = prime[prime.index("\n") + 1:prime.index('if (StartSection("Mods", "Metroid Dread"))')]
     dread = body[body.index('if (ImGui::CollapsingHeader("Metroid Dread"))'):]
-    dread = dread[dread.index("\n") + 1:dread.index('if (StartSection("Mods", "Metroid Prime 2: Echoes"))')]
+    dread = dread[dread.index("\n") + 1:dread.index('if (StartSection("Mods", "Metroid Prime Trilogy"))')]
     return text, body, prime, dread
 
 
 def echoes_body():
-    """The Metroid Prime 2: Echoes body, the last section of DrawBuiltinMods."""
+    """The Metroid Prime 2: Echoes body, up to the Metroid Prime 3 section."""
     body = builtin_bodies()[1]
     echoes = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes"))'):]
-    return echoes[echoes.index("\n") + 1:]
+    return echoes[echoes.index("\n") + 1:echoes.index('if (StartSection("Mods", "Metroid Prime 3: Corruption"))')]
+
+
+def prime3_body():
+    """The Metroid Prime 3: Corruption body, up to the Metroid Prime Hunters section."""
+    body = builtin_bodies()[1]
+    prime3 = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption"))'):]
+    return prime3[prime3.index("\n") + 1:prime3.index('if (StartSection("Mods", "Metroid Prime Hunters"))')]
+
+
+def trilogy_body():
+    """The Metroid Prime Trilogy body, the last section of DrawBuiltinMods."""
+    body = builtin_bodies()[1]
+    trilogy = body[body.index('if (ImGui::CollapsingHeader("Metroid Prime Trilogy"))'):]
+    return trilogy[trilogy.index("\n") + 1:]
 
 
 class Wiring(WiringCase):
@@ -145,9 +159,10 @@ class Wiring(WiringCase):
         self.assertLess(text.index("DrawBuiltinMods();"), text.index('ImGui::SeparatorText("Other mods");'))
         # The built-in mods are never listed again under Other mods.
         other = text[text.index('ImGui::SeparatorText("Other mods");'):]
-        self.assertIn("mod.name == PortRemastered::kImportModName", other)
-        self.assertIn("mod.name == PortDreadSamus::kModName", other)
-        self.assertIn('ImGui::TextDisabled("No other mods.");', other)
+        own = text[text.index("DrawCharacterMenu();"):text.index('ImGui::SeparatorText("Other mods");')]
+        self.assertIn("mod.name == PortRemastered::kImportModName", own)
+        self.assertIn("PortCharacters::LoadsByChoice(mod.name)", own)
+        self.assertIn("if (own(mod)) {", other)
 
     def test_each_built_in_mod_has_a_section_with_its_switch_and_import(self):
         text, _body, prime, dread = builtin_bodies()
@@ -156,8 +171,8 @@ class Wiring(WiringCase):
             'DrawBuiltinModToggle(PortRemastered::kImportModName, "Use the Remastered models"', prime)
         self.assertIn("DrawRemasteredWarning();", prime)
         self.assertIn("DrawRemasteredImport();", prime)
-        # Metroid Dread: its own switch and import, a sibling of the Prime section.
-        self.assertIn('DrawBuiltinModToggle(PortDreadSamus::kModName, "Use the Dread Suit models"', dread)
+        # Metroid Dread: no switch, as its suits are picked in Select a character; a sibling of the Prime section.
+        self.assertNotIn("DrawBuiltinModToggle", dread)
         self.assertIn("DrawDreadSamusImport();", dread)
         # Nothing to switch while the mod is not installed.
         self.assertIn('ImGui::TextDisabled("Not imported yet.");', text)
@@ -188,7 +203,7 @@ class Wiring(WiringCase):
         mods = MODS.read_text()
         # No header inside either section: the import controls and the gallery are drawn straight
         # into the indented body, which ends before the next top-level header.
-        for body_text in (prime, dread, echoes_body()):
+        for body_text in (prime, dread, echoes_body(), prime3_body(), trilogy_body()):
             self.assertNotIn("CollapsingHeader", body_text)
             self.assertIn("ImGui::Indent();", body_text)
             self.assertIn("ImGui::Unindent();", body_text)
@@ -212,7 +227,7 @@ class Wiring(WiringCase):
         self.assertIn('ImGui::Button("Import##dread")', mods)
         self.assertNotIn("Import the Dread Samus models", mods)
         # The image picker keeps the text the user asked for, on both platforms.
-        self.assertEqual(mods.count('"Load Metroid Dread image##dread-image"'), 2)
+        self.assertEqual(mods.count('"Load disc##dread"'), 2)
         for gone in ("Pick the Dread image...", "Browse the Dread image..."):
             self.assertNotIn(gone, mods)
         # A typed Dread path still reaches the shared key file.
@@ -245,7 +260,7 @@ class Wiring(WiringCase):
         # The Dread import's controls have rows of their own, on the same page.
         dread = [row for row in rows if row["section"].startswith("Built-in mods > Metroid Dread")]
         self.assertTrue(dread)
-        images = [row for row in dread if row["label"] == "Load Metroid Dread image"]
+        images = [row for row in dread if row["label"] == "Load disc##dread"]
         self.assertEqual(len(images), 2, images)  # one row per platform
         for row in images:
             self.assertEqual(row["section"], "Built-in mods > Metroid Dread > Import")
@@ -258,7 +273,7 @@ class Wiring(WiringCase):
     def test_the_search_reaches_both_built_in_mods_on_the_mods_page(self):
         rows = index_rows(INDEX.read_text())
         for label, keywords in (("Use the Remastered models", "remastered"),
-                                ("Use the Dread Suit models", "dread")):
+                                ("Import##dread", "dread")):
             found = [row for row in rows if row["label"] == label]
             self.assertEqual(len(found), 1, label)
             self.assertEqual(found[0]["page"], "Mods")

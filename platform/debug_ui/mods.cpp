@@ -4,14 +4,17 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_prime3_suits_mod.h"
 #include "port_debug.h"
 #include "port_pointer.h"
 #include "port_mods.h"
+#include "port_trilogy_hud.h"
 #include "port_importers.h"
 #include "port_remastered_import.h"
 #include "port_remastered_storage.h"
 #include "port_disc.h"
 #include "port_disc_verify.h"
+#include "port_characters_mod.h"
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
 #include "port_remastered_text.h"
@@ -451,13 +454,9 @@ void DrawDreadSamusImport() {
 #endif
   // Drawn straight into the Metroid Dread section body, like the Remastered import in its own.
   const PortRemastered::ImportState state = PortRemastered::ImportStatus();
-  ImGui::TextWrapped(
-      "Puts Samus's Power, Varia, Gravity and Phazon Suit bodies and Morph Balls from your own Metroid Dread in place "
-      "of Prime's. Needs the game's .nsp or .xci and your console's prod.keys. "
-      "Phazon takes Dread's Metroid Suit. It is the dread-samus mod: switch it off above.");
   ImGui::BeginDisabled(state.running);
 #if defined(__ANDROID__)
-  if (ImGui::Button("Load Metroid Dread image##dread-image")) {
+  if (ImGui::Button("Load disc##dread")) {
     OpenRemasteredDialog(kDreadPick);
   }
   ImGui::SameLine();
@@ -470,11 +469,11 @@ void DrawDreadSamusImport() {
   // would clip the label otherwise.
   const ImGuiStyle& style = ImGui::GetStyle();
   const float avail = ImGui::GetContentRegionAvail().x;
-  const float buttonWidth = ImGui::CalcTextSize("Load Metroid Dread image").x + style.FramePadding.x * 2.f;
+  const float buttonWidth = ImGui::CalcTextSize("Load disc").x + style.FramePadding.x * 2.f;
   ImGui::SetNextItemWidth(std::max(120.f, std::min(avail * 0.6f, avail - buttonWidth - style.ItemSpacing.x)));
   ImGui::InputTextWithHint("##dread-image", "Metroid Dread .nsp or .xci", sImage, sizeof(sImage));
   ImGui::SameLine();
-  if (ImGui::Button("Load Metroid Dread image##dread-image")) {
+  if (ImGui::Button("Load disc##dread")) {
     OpenRemasteredDialog(kDreadPick);
   }
 #endif
@@ -501,8 +500,10 @@ void DrawDreadSamusImport() {
   ImGui::EndDisabled();
   ImGui::EndDisabled();
   if (!state.running) {
-    DrawImportFileProblem(image, "the Metroid Dread .nsp or .xci");
-    DrawImportFileProblem(keys, "the prod.keys file");
+    if (sImage[0] != '\0') {
+      DrawImportFileProblem(image, "the Metroid Dread .nsp or .xci");
+      DrawImportFileProblem(keys, "the prod.keys file");
+    }
   }
   if (!sStarted) {
     return;
@@ -535,107 +536,116 @@ void DrawDreadSamusImport() {
   }
 }
 
-// The Echoes suits import (port_echoes_suits.h): the Varia, Dark and Light Suit bodies from the
-// player's own Metroid Prime 2: Echoes GameCube or Metroid Prime Trilogy disc into the echoes-suits mod. Same progress, notes
-// and mods reload as the Dread import, with which it shares the one import worker.
-void DrawEchoesSuitsImport() {
-  static char sImage[1024] = "";
-  static bool sStarted = false;  // the shared state is this import's
+// Trilogy's HUD, radial beam and visor menus and languages for a GameCube disc (port_trilogy_hud.h).
+void DrawTrilogyHudImport() {
+  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+    ImGui::TextWrapped("This Trilogy disc has its own HUD, languages and radial menus (F1 > Controls > Options).");
+    return;
+  }
+  static std::string sDisc;
+  std::string picked;
   {
     std::lock_guard lock(sRemasteredPickMutex);
 #if defined(__ANDROID__)
-    // A pick the previous process never saw (the game was killed behind the picker). The content
-    // URI goes to the disc reader as is, as the Flaahgra theme's does.
+    // A pick the previous process never saw (the game was killed behind the picker).
     static bool sTookFile = false;
     if (!sTookFile) {
       sTookFile = true;
-      std::ifstream in(RemasteredPickFile(kEchoesPick));
+      std::ifstream in(RemasteredPickFile(kTrilogyPick));
       std::string uri;
-      if (sEchoesPick.empty() && std::getline(in, uri) && !uri.empty()) {
-        sEchoesPick = uri;
+      if (std::getline(in, uri) && !uri.empty()) {
+        sTrilogyPick = uri;
       }
     }
 #endif
-    if (!sEchoesPick.empty()) {
-      std::snprintf(sImage, sizeof(sImage), "%s", sEchoesPick.c_str());
-      sEchoesPick.clear();
-    }
+    picked.swap(sTrilogyPick);
   }
-  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
-  // Trilogy's MP2 folder holds Echoes' PAKs: playing from a Trilogy disc, it is the Echoes image.
-  const std::string trilogyDisc = PortDisc::IsTrilogy(PortDisc::Current()) ? PortDiscVerify::ImagePath() : "";
-  if (!trilogyDisc.empty()) {
-    ImGui::TextWrapped(
-        "Puts the Varia, Dark and Light Suit bodies from Metroid Prime 2: Echoes, on this Trilogy disc, in place "
-        "of Prime's Varia, Gravity and Phazon Suits; the Power Suit stays. It is the echoes-suits mod: switch it "
-        "off above.");
-    ImGui::BeginDisabled(state.running);
-    if (ImGui::Button("Import##echoes")) {
-      sStarted = StartEchoesSuitsImport(trilogyDisc) || !state.running;
-    }
-    ImGui::EndDisabled();
-  } else {
-    ImGui::TextWrapped(
-        "Puts the Varia, Dark and Light Suit bodies from your own Metroid Prime 2: Echoes (GameCube) in place of "
-        "Prime's Varia, Gravity and Phazon Suits; the Power Suit stays. Needs the game's disc image, or Metroid "
-        "Prime Trilogy's. It is the echoes-suits mod: switch it off above.");
-    ImGui::BeginDisabled(state.running);
+  if (!picked.empty()) {
 #if defined(__ANDROID__)
-    if (ImGui::Button("Load Echoes disc image##echoes-image")) {
-      OpenRemasteredDialog(kEchoesPick);
-    }
-    ImGui::SameLine();
-    ImGui::TextUnformatted(sImage[0] == '\0' ? "Metroid Prime 2: Echoes disc image"
-                                             : RemasteredPickName(sImage).c_str());
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::TextWrapped("Android may close the game while you pick a file. The pick is kept: open this page again.");
-    ImGui::PopStyleColor();
-#else
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float avail = ImGui::GetContentRegionAvail().x;
-    const float buttonWidth = ImGui::CalcTextSize("Load Echoes disc image").x + style.FramePadding.x * 2.f;
-    ImGui::SetNextItemWidth(std::max(120.f, std::min(avail * 0.6f, avail - buttonWidth - style.ItemSpacing.x)));
-    ImGui::InputTextWithHint("##echoes-image", "Metroid Prime 2: Echoes disc image", sImage, sizeof(sImage));
-    ImGui::SameLine();
-    if (ImGui::Button("Load Echoes disc image##echoes-image")) {
-      OpenRemasteredDialog(kEchoesPick);
-    }
+    std::remove(RemasteredPickFile(kTrilogyPick).c_str());
 #endif
-    ImGui::BeginDisabled(sImage[0] == '\0');
-    if (ImGui::Button("Import##echoes")) {
-      sStarted = StartEchoesSuitsImport(sImage) || !state.running;
+    sDisc = picked;
+  }
+  const PortTrilogyHud::State state = PortTrilogyHud::Status();
+  const bool installed = PortTrilogyHud::Installed();
+  // One choice for all of it, the HUD's parts and the videos' mod.
+  std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
+  const auto menuOff = std::find(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName);
+  int look = TrilogyHudPart(PortTrilogyHud::kPart_Combat) ? 1 : 0;
+  const bool mixed = installed && ((sInput.trilogyHud && sInput.trilogyHudParts != 0x3f) ||
+                                   (menuOff == disabled.end()) != (look == 1));
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Combo("Look", &look, "Classic (GameCube)\0Trilogy (Wii)\0") || mixed) {
+    SetTrilogyHud(look == 1);
+    if (look == 1) {
+      disabled.erase(std::remove(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName), disabled.end());
+    } else if (menuOff == disabled.end()) {
+      disabled.push_back(PortTrilogyHud::kMenuModName);
     }
-    ImGui::EndDisabled();
-    ImGui::EndDisabled();
+    SetModsDisabled(PortMods::JoinDisabled(disabled));
   }
-  if (!sStarted) {
-    return;
+  ItemHelp("The game as on its GameCube disc, or as the port shows it from a Trilogy one: the HUD, the scan visor, the "
+           "crosshair and lock-on, the beam and visor menus, the pause screen with its Wii, the map's legend and the "
+           "widescreen videos. The visors change at once; the rest with Apply, and the title's videos from the next start.");
+  // The helmet, the menus and the crosshair are made with the game.
+  if (installed && StateManager() != nullptr &&
+      PortTrilogyHud::Shown() != TrilogyHudPart(PortTrilogyHud::kPart_Base)) {
+    if (ImGui::Button("Apply##trilogy-hud")) {
+      PortSaveState::RequestModReload();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Part of it changes when the game is loaded again.");
   }
+  ImGui::EndDisabled();
+  if (installed && !PortTrilogyHud::Complete()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+    ImGui::TextWrapped("Imported by an older version: import the disc again for the crosshair and lock-on, the pause "
+                       "screen's Wii and the rest of the videos.");
+    ImGui::PopStyleColor();
+  }
+  bool radial = sInput.radialMenus;
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Checkbox("Use the radial menus", &radial)) {
+    SetRadialMenus(radial);
+  }
+  ImGui::EndDisabled();
+  ItemHelp("Hold Beam menu or Visor menu (F1 > Controls > Remap), point with the mouse, stick or C-stick, and let go "
+           "to pick.");
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Load disc##trilogy")) {
+    OpenRemasteredDialog(kTrilogyPick);
+  }
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+#if defined(__ANDROID__)
+  const std::string name = sDisc.empty() ? std::string() : RemasteredPickName(sDisc);
+#else
+  const std::string name = sDisc.substr(sDisc.find_last_of("/\\") + 1);
+#endif
+  ImGui::TextDisabled("%s", sDisc.empty() ? "No disc loaded" : name.c_str());
+  ImGui::BeginDisabled(sDisc.empty());
+  if (ImGui::Button("Import##trilogy") && PortTrilogyHud::Start(sDisc)) {
+    SetTrilogyHud(true);
+    SetRadialMenus(true);
+  }
+  ImGui::EndDisabled();
+  if (installed) {
+    ImGui::SameLine();
+    if (ImGui::Button("Remove##trilogy-hud")) {
+      PortTrilogyHud::Remove();
+    }
+    ImGui::SetItemTooltip("Deletes the imported menus. Reload mods or restart to be rid of them.");
+  }
+  ImGui::EndDisabled();
   if (state.running) {
-    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
-    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.cancelling ? "Cancelling..." : state.message.c_str());
-    ImGui::BeginDisabled(state.cancelling || state.installing);
-    if (ImGui::Button("Cancel##echoes")) {
-      PortRemastered::CancelImport();
-    }
-    ImGui::EndDisabled();
-  } else if (state.finished && state.ok) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)));
+    ImGui::TextDisabled("%s...", state.message.c_str());
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
     ImGui::TextWrapped("%s", state.message.c_str());
     ImGui::PopStyleColor();
-    DrawModReloadMessage();
-  } else if (state.finished && state.cancelled) {
-    ImGui::TextDisabled("The import was cancelled.");
-  } else if (state.finished) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ThemeBadColor());
-    ImGui::TextWrapped("The import failed: %s", state.message.c_str());
-    ImGui::PopStyleColor();
-  }
-  if (!state.lines.empty() && ImGui::TreeNode("echoes-log", "%d notes", int(state.lines.size()))) {
-    for (const std::string& line : state.lines) {
-      ImGui::TextWrapped("%s", line.c_str());
+    if (state.ok) {
+      DrawModReloadMessage();
     }
-    ImGui::TreePop();
   }
 }
 
@@ -713,7 +723,8 @@ void DrawMods() {
   {
     const std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
     for (const PortMods::ModInfo& mod : status.mods) {
-      const bool on = std::find(disabled.begin(), disabled.end(), mod.name) == disabled.end();
+      const bool on = std::find(disabled.begin(), disabled.end(), mod.name) == disabled.end() ||
+                      PortCharacters::LoadsByChoice(mod.name);
       const bool wanted = ModsEnabled() && on;
       restartRequired = restartRequired || (wanted && mod.pendingRestart);
       changed = changed || (wanted != mod.enabled && !(wanted && mod.pendingRestart));
@@ -758,15 +769,22 @@ void DrawMods() {
 
   DrawBuiltinMods();
 
+  DrawCharacterMenu();
+
   // The mods folder's other mods: the port's own are the sections above.
-  ImGui::SeparatorText("Other mods");
+  const auto own = [](const PortMods::ModInfo& mod) {
+    return mod.name == PortRemastered::kImportModName ||
+           mod.name.rfind("trilogy-", 0) == 0 || PortCharacters::LoadsByChoice(mod.name);
+  };
+  const bool others = !std::all_of(status.mods.begin(), status.mods.end(), own);
+  if (others) {
+    ImGui::SeparatorText("Other mods");
+  }
   std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
-  bool listed = false;
   for (const PortMods::ModInfo& mod : status.mods) {
-    if (mod.name == PortRemastered::kImportModName || mod.name == PortDreadSamus::kModName) {
+    if (own(mod)) {
       continue;
     }
-    listed = true;
     const auto found = std::find(disabled.begin(), disabled.end(), mod.name);
     bool on = found == disabled.end();
     ImGui::BeginDisabled(!sModsEnabled);
@@ -795,9 +813,6 @@ void DrawMods() {
       ImGui::SameLine();
       ImGui::TextColored(ThemeWarnColor(), "re-import needed");
     }
-  }
-  if (!listed) {
-    ImGui::TextDisabled("No other mods.");
   }
   if (PortMods::NativeTextureCount() > 0) {
     ImGui::TextDisabled("Native textures: %zu, %zu in use", PortMods::NativeTextureCount(), PortMods::NativeTexturesBound());

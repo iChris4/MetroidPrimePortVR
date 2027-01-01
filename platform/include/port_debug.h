@@ -667,10 +667,15 @@ void SetSpringBall(bool enabled);
 // layout), off by default.
 bool SwapScanXray();
 void SetSwapScanXray(bool enabled);
-// Trilogy discs only: holding Beam menu / Visor menu opens the Wii's radial menus
+// Trilogy discs, or the trilogy-hud mod: holding Beam menu / Visor menu opens the Wii's radial menus
 // (CHudRadialSelect); the aim travel or C-stick picks. Off by default.
 bool RadialMenus();
 void SetRadialMenus(bool enabled);
+// The trilogy-hud mod's HUD in place of the GameCube one, from the next HUD made. Off by default.
+bool TrilogyHud();
+void SetTrilogyHud(bool enabled);
+// Which parts of it (PortTrilogyHud::Part), all by default. A visor's changes at once.
+bool TrilogyHudPart(int part);
 // The beam shift's bindings (read by PortInputDevices, which pairs each with the D-pad
 // into the beam chords): slots 0 and 1 are keys
 // or mouse buttons (scancode or PAD_KEY_MOUSE_*), slot 2 a controller button
@@ -737,6 +742,14 @@ bool StartRemasteredImport(const std::string& image, const std::string& keys);
 bool StartDreadSamusImport(const std::string& image, const std::string& keys);
 // The Echoes suits import (PortRemastered::StartEchoesSuitsImport), likewise.
 bool StartEchoesSuitsImport(const std::string& image);
+// The Prime 3 suits import (PortRemastered::StartPrime3SuitsImport), likewise.
+bool StartPrime3SuitsImport(const std::string& image);
+// The Prime pirates import (PortRemastered::StartPrimePiratesImport), likewise.
+bool StartPrimePiratesImport();
+// The hunters import (PortRemastered::StartHuntersImport), likewise.
+bool StartHuntersImport(const std::string& image);
+// The Other M import (PortRemastered::StartOtherMImport), likewise.
+bool StartOtherMImport(const std::string& image);
 // Memory card transfer to and from Dolphin (port_gci.h), for the overlay and
 // the console. Each returns a message for the user. Imports are refused in
 // game; `path` may be a .gci, a raw card image, a folder of .gci files or an

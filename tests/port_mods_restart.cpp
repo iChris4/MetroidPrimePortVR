@@ -2,6 +2,11 @@
 // renderer/disc/settings and generated resources are stubbed; no game data needed.
 #include "port_mods.h"
 #include "port_ball_looks.h"
+#include "port_characters_mod.h"
+#include "port_dread_samus_mod.h"
+#include "port_echoes_suits_mod.h"
+#include "port_hunters_mod.h"
+#include "port_prime3_suits_mod.h"
 #include "port_suit_colours.h"
 #include "port_debug.h"
 #include "port_disc.h"
@@ -178,6 +183,123 @@ int main() {
   scan();
   Check(!PortMods::CurrentStatus().mods[0].enabled && !PortMods::CurrentStatus().mods[0].pendingRestart &&
         PortMods::NativeTextureCount() == 0 && overlays == 0, "global mods-off not preserved");
+  modsOn = true;
+
+  // Samus' suits by game: every import's are there, and what is picked decides.
+  fs::remove_all(root / "dread-samus");
+  const uint32_t body = PortEchoesSuits::kDarkBodies[0].cmdl;
+  const int suit = PortPrime3Suits::kBodySuits[0];
+  const uint32_t gun = PortEchoesSuits::Cannon(PortEchoesSuits::kGuns[0].cmdl);
+  for (const char* const name : {"dread-samus", "echoes-suits", "prime3-suits"}) {
+    fs::create_directories(root / name);
+    for (const uint32_t id : {body, gun}) {
+      if (id == gun && std::string(name) == "dread-samus") {
+        continue;
+      }
+      char file[16];
+      std::snprintf(file, sizeof(file), "%08X.CMDL", id);
+      std::ofstream(root / name / file) << "fixture";
+    }
+  }
+  const auto from = [&](uint32_t id) {
+    return fs::path(PortMods::ResourceProvider(0x434d444c, id)).filename().string();
+  };
+  using namespace PortCharacters;
+  PortMods::Initialize();
+  Check(from(body).empty() && from(gun).empty(), "a suit nobody picked was served");
+  disabled = "dread-samus/prime3-suits";
+  PortMods::Initialize();
+  Check(from(body).empty() && from(gun).empty(), "a suit nobody picked was served");
+  Set(kBody, kEverySuit, kSamusPrime3);
+  PortMods::Initialize();
+  Check(from(body) == "prime3-suits" && from(gun) == "prime3-suits", "Prime 3's Samus was not served");
+  Set(kGun, kEverySuit, kSamusEchoes);
+  PortMods::Initialize();
+  Check(from(body) == "prime3-suits" && from(gun) == "echoes-suits", "one game's Samus with another's cannon");
+  Set(kBody, kEverySuit, kSamusDread);
+  PortMods::Initialize();
+  Check(from(body) == "dread-samus", "Dread's Samus was not served while its mod is off");
+  Set(kBody, kEverySuit, kSamusPrime);
+  Set(kGun, kEverySuit, kOwn);
+  PortMods::Initialize();
+  Check(from(body).empty(), "Prime's own Samus was replaced"); // GunAncs leaves the cannon out
+  // The balls that are another game's, with the Spider Ball too.
+  {
+    const auto& ball = PortDreadSamus::kBallTargets[2]; // Varia's, 2 for the ball
+    const auto& spider = PortDreadSamus::kBallTargets[6];
+    for (const char* const name : {"echoes-suits", "prime3-suits"}) {
+      for (const uint32_t id : {ball.ancs, spider.ancs}) {
+        char file[16];
+        std::snprintf(file, sizeof(file), "%08X.ANCS", PortModelVariant::Id(id, 2));
+        std::ofstream(root / name / file) << "fixture";
+      }
+    }
+    Check(!PortHunters::OwnBall(2, false) && !PortHunters::OwnBall(2, true), "Prime's balls taken for another's");
+    Set(kBody, kEverySuit, kSamusPrime3);
+    PortMods::Initialize();
+    Check(PortHunters::OwnBall(2, false) && PortHunters::OwnBall(2, true), "Prime 3's balls");
+    Set(kBody, kEverySuit, kSamusEchoes);
+    PortMods::Initialize();
+    Check(PortHunters::OwnBall(2, false) && PortHunters::OwnBall(2, true), "Echoes' Varia balls");
+    // Not Samus: Prime's, whatever the mods that are on have.
+    char file[16];
+    std::snprintf(file, sizeof(file), "%08X.ANCS", PortModelVariant::Id(ball.ancs, 2));
+    std::ofstream(root / "dread-samus" / file) << "fixture";
+    disabled.clear();
+    const auto served = [&] {
+      PortMods::Initialize();
+      return fs::path(PortMods::ResourceProvider(0x414e4353, PortModelVariant::Id(ball.ancs, 2))).filename().string();
+    };
+    Set(kBody, kEverySuit, kSamusDread);
+    Check(served() == "dread-samus", "Dread's ball");
+    Set(kBody, kEverySuit, kSamus);
+    Check(served().empty(), "Dread's ball with nothing picked");
+    Set(kBody, kEverySuit, 102);
+    Check(served().empty(), "a pirate in Dread's ball");
+  }
+  // Zero Suit Samus' pistol is Other M's while that is there; the blue Power Beam goes with the weapon.
+  {
+    const uint32_t hers = PortPrime3Suits::CharacterId(PortPrime3Suits::kZeroSuit, PortEchoesSuits::kDarkBodies[0].cinf);
+    const auto file = [&](const char* name, uint32_t id) {
+      char text[16];
+      std::snprintf(text, sizeof(text), "%08X.CMDL", id);
+      fs::create_directories(root / name);
+      std::ofstream(root / name / text) << "fixture";
+    };
+    file("prime3-suits", hers);
+    file("other-m", PortPrime3Suits::PistolId(hers));
+    PortMods::Initialize();
+    Check(from(hers) == "other-m",
+          "Other M's pistol was not served");
+    fs::remove_all(root / "other-m");
+    PortMods::Initialize();
+    Check(from(hers) == "prime3-suits", "Other M's pistol without Other M");
+    SetArmed(301);
+    Check(BluePowerBeam(), "Dark Samus' beam");
+    SetArmed(102);
+    Check(!BluePowerBeam(), "a trooper's beam");
+  }
+  // The sets: one for each suit.
+  const auto set = [](int which, int a, int b, int c, int d) {
+    Set(kBody, kEverySuit, which);
+    return Wanted(kBody, 0) == a && Wanted(kBody, 1) == b && Wanted(kBody, 2) == c && Wanted(kBody, 3) == d;
+  };
+  Check(set(100, 101, 106, 108, 109), "a pirate for each suit");
+  Load();
+  Check(LookSuit(kBody, 0) == 0 && Flies(kBody, 0) && Flies(kGun, 1) && !Flies(kBody, 2), "whose boots count");
+  SetSpaceJump(true);
+  Check(LookSuit(kBody, 0) == kFlyingSuit && LookSuit(kGun, 2) == kFlyingSuit && LookSuit(kBody, 1) == 1 &&
+            LookSuit(kBody, 3) == 3,
+        "a pirate for each suit, with the Space Jump Boots");
+  SetSpaceJump(false);
+  Check(set(400, 401, 404, 407, 405), "a hunter for each suit");
+  Check(set(399, 304, 304, 305, 305) && set(599, 505, 505, 506, 506), "a Federation soldier for each suit");
+  Set(kBody, kEverySuit, kSamusHunters);
+  Check(Wanted(kBody, suit) == 403 && Wanted(kGun, suit) == 403, "Hunters' Samus");
+  Set(kBody, kEverySuit, kSamusOtherM);
+  Check(Wanted(kBody, 0) == 501 && Wanted(kBody, 1) == 502, "Other M's Samus");
+  Check(SameArm(kGun, 109) == 102 && SameArm(kGun, 306) == 304 && SameArm(kLeftArm, 303) == 303 &&
+        SameArm(kLeftArm, 504) == 504 && SameArm(kGun, 312) == 310, "arms that are the same");
   fs::remove_all(root); // only this test's fixture
   return 0;
 }

@@ -337,6 +337,11 @@ public:
   // materials in `mask` (CModel::PortBeamGlowMask) take the beam's matrix, a PBR surface on its
   // glow term alone, the rest none. A null model ends it.
   static void PortSetBeamGlow(const CCubeModel* model, int beam, uint64_t mask);
+  // Port: while `model` draws, the light its materials' second stage adds is times GX_TEVREG1, as the Power
+  // Trooper's is (port_trooper_lights.h). A light that is coloured in its texture is read by its strongest
+  // channel, `channel` (0 red, 2 blue), and the metal under it by green, which has none of either; -1 for a
+  // grey one. Null ends it.
+  static void PortSetLightRegister(const CCubeModel* model, int channel = -1);
   // The override as it is now, to put back after a nested one (PortRestoreThermalOverride).
   static void PortGetThermalOverride(bool& on, float& x, float& y);
   static void PortRestoreThermalOverride(bool on, float x, float y);

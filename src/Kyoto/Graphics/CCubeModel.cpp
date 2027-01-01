@@ -44,6 +44,9 @@ static struct {
   int beam = -1;
   uint64_t mask = 0;
 } sPortBeamGlow;
+static const CCubeModel* sPortLightRegister = nullptr; // PortSetLightRegister
+static int sPortLightChannel = -1;
+static void PortSwapLight(int channel);
 bool CCubeModel::sUsingPackedLightmaps = false;
 
 inline uint GetMaterialOffset(const uchar* materialData, const int idx) {
@@ -1005,6 +1008,13 @@ void CCubeModel::DrawSurface(const CCubeSurface& surface, const CModelFlags& mod
     }
   }
   material.SetCurrent(drawFlags, surface, *this);
+  const bool lightRegister = sPortLightRegister == this && !material.IsFlagSet(kStateFlag_PortPBR);
+  if (sPortLightRegister != nullptr) {
+    PortSwapLight(lightRegister ? sPortLightChannel : -1);
+  }
+  if (lightRegister) {
+    CGX::SetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_TEXC, GX_CC_C1, GX_CC_CPREV);
+  }
   CCubeMaterial::sPortTevLightSkip = 0;
   if (material.IsFlagSet(kStateFlag_PortHudGlow) && !material.IsFlagSet(kStateFlag_PortPBR)) {
     // Remastered's 3853595c on FRME_Helmet: rgb = T*v1 + T*ICNC (ICNC white), alpha T.a^2*v1.a,
@@ -1055,7 +1065,7 @@ void CCubeModel::DrawSurface(const CCubeSurface& surface, const CModelFlags& mod
     const uint idx = surface.GetMaterialIndex();
     float rows[3][3];
     if (!icy && !inventory && (pbr || (idx < 64 && ((sPortBeamGlow.mask >> idx) & 1) != 0)) &&
-        PortBeamColours::Matrix(sPortBeamGlow.beam, rows)) {
+        PortBeamColours::GunMatrix(sPortBeamGlow.beam, rows)) {
       GXSetColorMatrix(rows, pbr ? GX_TRUE : GX_FALSE);
     } else {
       GXSetColorMatrix(nullptr, GX_FALSE);
@@ -1663,6 +1673,35 @@ void CCubeModel::PortSetBeamGlow(const CCubeModel* model, const int beam, const 
   sPortBeamGlow.model = model;
   sPortBeamGlow.beam = beam;
   sPortBeamGlow.mask = mask;
+}
+
+static void PortSwapLight(int channel) {
+  static int sNow = -1;
+  if (channel == sNow) {
+    return;
+  }
+  sNow = channel;
+  if (channel >= 0) {
+    const GXTevColorChan light = static_cast< GXTevColorChan >(GX_CH_RED + channel);
+    GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_GREEN, GX_CH_GREEN, GX_CH_GREEN, GX_CH_ALPHA);
+    GXSetTevSwapModeTable(GX_TEV_SWAP3, light, light, light, GX_CH_ALPHA);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP2);
+    GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP0, GX_TEV_SWAP3);
+  } else {
+    // As CGX::ResetGXStatesFull has them.
+    GXSetTevSwapModeTable(GX_TEV_SWAP2, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_GREEN);
+    GXSetTevSwapModeTable(GX_TEV_SWAP3, GX_CH_RED, GX_CH_GREEN, GX_CH_BLUE, GX_CH_BLUE);
+    GXSetTevSwapMode(GX_TEVSTAGE0, GX_TEV_SWAP0, GX_TEV_SWAP0);
+    GXSetTevSwapMode(GX_TEVSTAGE1, GX_TEV_SWAP0, GX_TEV_SWAP0);
+  }
+}
+
+void CCubeModel::PortSetLightRegister(const CCubeModel* model, int channel) {
+  sPortLightRegister = model;
+  sPortLightChannel = channel;
+  if (model == nullptr) {
+    PortSwapLight(-1);
+  }
 }
 
 void CCubeModel::PortGetThermalOverride(bool& on, float& x, float& y) {

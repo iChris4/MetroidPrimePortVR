@@ -19,6 +19,12 @@
 #include "port_remastered_import.h"
 #include "port_dread_samus_mod.h"
 #include "port_echoes_suits_mod.h"
+#include "port_prime3_suits_mod.h"
+#include "port_characters_mod.h"
+#include "port_character_arms_mod.h"
+#include "port_prime_pirates_mod.h"
+#include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
 #include "port_room_env.h"
 #include "port_room_geo.h"
 #include "port_room_effects.h"
@@ -83,16 +89,33 @@ std::set<uint32_t> sDreadLowBalls;
 std::set<uint32_t> sDreadCannons;  // first-person cannon variants (PortDreadSamus::FirstPersonCannon)
 // The Dread-proportioned CINFs it serves (PortDreadSamus::Skeleton).
 std::set<uint32_t> sDreadSkeletons;
-// The CMDLs the echoes-suits mod serves (PortDreadSamus::Replaces too: its bodies carry their boots
+// The Prime 3 bodies' own, by the body CMDL they are served under (PortPrime3Suits::SkeletonId).
+std::map<uint32_t, uint32_t> sBodySkeletons;
+// The CMDLs the echoes-suits or prime3-suits mod serves (PortDreadSamus::Replaces too: its bodies carry their boots
 // and visor, though not the suits' cannon).
 std::set<uint32_t> sEchoesBodies;
 // Of those, the ones Dark Samus stands in for: her body carries her cannon (PortDreadSamus::HasOwnCannon).
 std::set<uint32_t> sDarkSamusBodies;
 // The beam ANCS whose Echoes cannon variant it serves (PortEchoesSuits::GunAncs).
 std::set<uint32_t> sEchoesGuns;
-// Whether it serves Dark Samus in place of the suit bodies (PortEchoesSuits::DarkSamusServed).
-bool sDarkSamusServed = false;
-bool sPlayAsDarkSamus = false;  // the setting echoes_dark_samus
+// The game they are from (PortEchoesSuits::GunGame).
+int sGunGame = 0;
+// The beam ANCS whose Federation weapon it serves, and the bodies whose arm it is drawn on.
+std::set<uint32_t> sWeapons;
+std::map<std::pair<int, bool>, int> sBallGlows; // PortHunters::OwnBall, by CPlayerState::EPlayerSuit
+std::set<uint32_t> sMuzzleBodies; // PortPrime3Suits::OwnMuzzle
+// The first-person gun of each suit (PortPrime3Suits::kSuitNames), when it is a character's: the one the
+// PortArms::GunId ids are of, or the Federation's weapon.
+uint32_t sSuitGun[PortPrime3Suits::kSuitCount + 1] = {}; // the last, of PortCharacters::kFlyingSuit
+bool sSuitWeapon[PortPrime3Suits::kSuitCount + 1] = {};
+std::map<uint32_t, int> sServedCharacters; // PortCharacters::ServedCharacter
+std::map<uint32_t, uint32_t> sServedBodies; // PortCharacters::ServedBody
+// PortHunters::BallOf: the hunter whose alternate form (or PortOtherM::BallKey) is each suit's ball, by CPlayerState::EPlayerSuit, the
+// setting hunters_smooth_textures and what the mods last loaded with.
+int sHunterBalls[4] = {};
+bool sHuntersSmooth = false, sHuntersSmoothLoaded = false;
+std::set<uint32_t> sArmGuns; // the PortArms::GunId ANCS served
+std::set<uint32_t> sSeeThrough;
 // thermal.lut: the thermal visor's heat gradient (port_thermal.h).
 std::string sThermalLut;
 // envfx.bin: Remastered's EnvironmentFX textures (port_envfx_assets.h).
@@ -322,6 +345,34 @@ struct Replacement {
 } // namespace
 
 namespace {
+// Whether `loose` has the model and each of its material sets has a material: one without stops the
+// game when it is drawn (the Federation weapon of prime3-suits version 9, imported on Windows).
+bool HasMaterials(const std::map<std::pair<uint32_t, uint32_t>, LooseResource>& loose, uint32_t cmdl) {
+  const auto found = loose.find({0x434D444Cu, cmdl}); // 'CMDL'
+  std::ifstream in;
+  if (found != loose.end()) {
+    in.open(FromUtf8(found->second.hostPath), std::ios::binary);
+  }
+  if (!in.is_open()) {
+    return false;
+  }
+  const std::string data = port::ReadAllText(in);
+  const auto word = [&data](size_t at) {
+    return at + 4 <= data.size() ? port::ReadBE32(reinterpret_cast<const uint8_t*>(data.data()) + at) : 0u;
+  };
+  const uint32_t sections = word(36), sets = word(40);
+  size_t at = (44 + size_t(sections) * 4 + 31) & ~size_t(31);
+  for (uint32_t set = 0; set < sets; ++set) {
+    // The set's textures, then its number of materials.
+    if (at >= data.size() || word(at + 4 + size_t(word(at)) * 4) == 0) {
+      PortLog::Write("mods: %08X has no materials; it is left out (import again)\n", cmdl);
+      return false;
+    }
+    at += word(44 + size_t(set) * 4);
+  }
+  return sets != 0;
+}
+
 
 // The mod folders a scan loads: the mods folder's own folders, plus the built-in Remastered import
 // when it is installed outside it (port_remastered_storage.h). The import takes part in the same
@@ -469,28 +520,79 @@ bool PortDreadSamus::ReplacesBall(int suit, bool spider) {
 bool PortDreadSamus::ReplacesLowBall(int suit, bool spider) {
   return PortMods::sDreadLowBalls.count(BallModel(suit, spider)) != 0;
 }
-namespace {
-bool sDreadCannonShown = true;
-}
-void PortDreadSamus::SetFirstPersonCannonShown(bool shown) { sDreadCannonShown = shown; }
-bool PortDreadSamus::FirstPersonCannonShown() { return sDreadCannonShown; }
 bool PortDreadSamus::ReplacesFirstPersonCannon(int suit) {
   const uint32_t id = FirstPersonCannon(suit);
-  return sDreadCannonShown && id != 0 && PortMods::sDreadCannons.count(id) != 0;
+  if (id == 0 || PortMods::sDreadCannons.count(id) == 0) {
+    return false;
+  }
+  // CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
+  static constexpr int kSuits[] = {0, 2, 1, 3};
+  const int gun = PortCharacters::Loaded(PortCharacters::kGun, kSuits[suit]);
+  return gun == PortCharacters::kSamusDread;
 }
-namespace {
-bool sEchoesCannonShown = true;
+bool PortArms::GunHasArm(uint32_t ancs) { return PortMods::sArmGuns.count(ancs) != 0; }
+int PortCharacters::ServedCharacter(uint32_t cmdl) {
+  const auto found = PortMods::sServedCharacters.find(cmdl);
+  return found != PortMods::sServedCharacters.end() ? found->second : 0;
 }
-void PortEchoesSuits::SetFirstPersonCannonShown(bool shown) { sEchoesCannonShown = shown; }
-void PortEchoesSuits::SetPlayAsDarkSamus(bool on) { PortMods::sPlayAsDarkSamus = on; }
-bool PortEchoesSuits::PlayAsDarkSamus() { return PortMods::sPlayAsDarkSamus; }
-bool PortEchoesSuits::DarkSamusServed() { return PortMods::sDarkSamusServed; }
-bool PortEchoesSuits::FirstPersonCannonShown() { return sEchoesCannonShown; }
-uint32_t PortEchoesSuits::GunAncs(uint32_t ancs) {
-  return sEchoesCannonShown && PortMods::sEchoesGuns.count(ancs) != 0 ? Cannon(ancs) : ancs;
+uint32_t PortCharacters::ServedBody(uint32_t cmdl) {
+  const auto found = PortMods::sServedBodies.find(cmdl);
+  return found != PortMods::sServedBodies.end() ? found->second : 0;
+}
+uint32_t PortArms::GunModel(uint32_t ancs) {
+  for (const uint32_t body : PortMods::sSuitGun) {
+    for (const uint32_t beam : PortEchoesSuits::kBeamAncs) {
+      if (body != 0 && GunId(beam, body) == ancs) {
+        return GunId(PortEchoesSuits::kGuns[0].cmdl, body);
+      }
+    }
+  }
+  return 0;
+}
+bool PortEchoesSuits::SeeThrough(uint32_t bodyCmdl) { return PortMods::sSeeThrough.count(bodyCmdl) != 0; }
+void PortHunters::SetSmooth(bool on) { PortMods::sHuntersSmooth = on; }
+bool PortHunters::Smooth() { return PortMods::sHuntersSmooth; }
+bool PortHunters::SmoothApplied() { return PortMods::sHuntersSmooth == PortMods::sHuntersSmoothLoaded; }
+int PortHunters::BallOf(int suit) {
+  return suit >= 0 && suit < 4 ? PortMods::sHunterBalls[suit] : 0;
+}
+bool PortHunters::OwnBall(int suit, bool spider) { return PortMods::sBallGlows.count({suit, spider}) != 0; }
+int PortHunters::BallGlow(int suit, bool spider) {
+  const auto found = PortMods::sBallGlows.find({suit, spider});
+  return found != PortMods::sBallGlows.end() ? found->second : 0;
+}
+bool PortPrime3Suits::OwnMuzzle(uint32_t bodyCmdl) { return PortMods::sMuzzleBodies.count(bodyCmdl) != 0; }
+uint32_t PortEchoesSuits::GunAncs(uint32_t ancs, int suit) {
+  // By CPlayerState::EPlayerSuit: Power, Gravity, Varia, Phazon.
+  static constexpr int kSuits[] = {0, 2, 1, 3};
+  const bool flying = PortCharacters::LookSuit(PortCharacters::kGun, suit) == PortCharacters::kFlyingSuit && suit < 4;
+  const int own = flying ? PortPrime3Suits::kSuitCount : suit >= 0 && suit < 4 ? kSuits[suit] : 0;
+  PortCharacters::SetArmed(flying ? 100 + PortPrimePirates::kFlying : PortCharacters::Loaded(PortCharacters::kGun, own));
+  const uint32_t gun = PortArms::GunId(ancs, PortMods::sSuitGun[own]);
+  if (PortMods::sSuitGun[own] != 0 && PortMods::sArmGuns.count(gun) != 0) {
+    return gun;
+  }
+  if (PortMods::sSuitWeapon[own] && PortMods::sWeapons.count(ancs) != 0) { // a trooper's
+    return PortPrime3Suits::Weapon(ancs);
+  }
+  if (flying) {
+    return ancs;
+  }
+  // Samus' arm cannon, of the game picked.
+  const int samus = PortCharacters::Loaded(PortCharacters::kGun, own);
+  const int game = samus == PortCharacters::kSamusEchoes ? 1 : samus == PortCharacters::kSamusPrime3 ? 2 : 0;
+  if (PortMods::sEchoesGuns.count(ancs) == 0 ||
+      game == 0 || game != PortMods::sGunGame ||
+      PortDreadSamus::ReplacesFirstPersonCannon(suit)) {
+    return ancs;
+  }
+  return Cannon(ancs);
 }
 
 uint32_t PortDreadSamus::Skeleton(uint32_t bodyCmdl) {
+  if (const auto own = PortMods::sBodySkeletons.find(bodyCmdl); own != PortMods::sBodySkeletons.end()) {
+    return own->second;
+  }
   const uint32_t cinf = DreadCinf(bodyCmdl);
   return cinf != 0 && ReplacesWithDread(bodyCmdl) && PortMods::sDreadSkeletons.count(cinf) != 0 ? cinf : 0;
 }
@@ -634,6 +736,57 @@ void FinishReload() {
   sRebind.clear();
 }
 
+namespace {
+// One of the resources Samus' suits are made of, which the imports of several games replace.
+struct SuitKey {
+  int suit; // PortPrime3Suits::kSuitNames
+  PortCharacters::Part part;
+};
+struct SuitFile {
+  LooseResource resource;
+  std::string folder;
+  size_t mod;
+};
+std::map<std::pair<uint32_t, uint32_t>, SuitKey> SuitKeys() {
+  constexpr uint32_t kCMDL = 0x434D444C, kCSKR = 0x43534B52, kANCS = 0x414E4353;
+  std::map<std::pair<uint32_t, uint32_t>, SuitKey> out;
+  for (size_t b = 0; b < std::size(PortEchoesSuits::kDarkBodies); ++b) {
+    const auto& body = PortEchoesSuits::kDarkBodies[b];
+    const int suit = PortPrime3Suits::kBodySuits[b];
+    if (body.cmdl != 0) {
+      out[{kCMDL, body.cmdl}] = {suit, PortCharacters::kBody};
+    }
+    if (body.cskr != 0) {
+      out[{kCSKR, body.cskr}] = {suit, PortCharacters::kBody};
+    }
+  }
+  for (const auto& ball : PortDreadSamus::kBallTargets) {
+    // The balls' suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
+    static constexpr int kSuits[] = {0, 2, 1, 3};
+    const SuitKey key{kSuits[ball.suit], PortCharacters::kBody};
+    // The skins of Prime's three balls.
+    const uint32_t skin = ball.cmdl == 0x4E57CE08 ? 0x257861DE : ball.cmdl == 0x223353FE ? 0x491CFC28 : 0x720D40AA;
+    out[{kANCS, PortModelVariant::Id(ball.ancs, ball.suit)}] = key;
+    out[{kCMDL, PortModelVariant::Id(ball.cmdl, ball.suit)}] = key;
+    out[{kCMDL, PortModelVariant::Id(ball.low, ball.suit)}] = key;
+    out[{kCSKR, PortModelVariant::Id(skin, ball.suit)}] = key;
+  }
+  for (int suit = 0; suit < PortPrime3Suits::kSuitCount; ++suit) {
+    out[{kCMDL, PortArms::kLeftArms[suit].cmdl}] = {suit, PortCharacters::kLeftArm};
+    out[{kCSKR, PortArms::kLeftArms[suit].cskr}] = {suit, PortCharacters::kLeftArm};
+  }
+  // The arm cannon: the ids are the same for Echoes' and Corruption's.
+  for (const auto& gun : PortEchoesSuits::kGuns) {
+    out[{kCMDL, PortEchoesSuits::Cannon(gun.cmdl)}] = {0, PortCharacters::kGun};
+    out[{kCSKR, PortEchoesSuits::Cannon(gun.cskr)}] = {0, PortCharacters::kGun};
+  }
+  for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+    out[{kANCS, PortEchoesSuits::Cannon(ancs)}] = {0, PortCharacters::kGun};
+  }
+  return out;
+}
+} // namespace
+
 void Initialize() {
   ++sResourceGeneration;
   sResourceProviders.clear();
@@ -660,10 +813,24 @@ void Initialize() {
   sDreadCannons.clear();
   sDreadLowBalls.clear();
   sDreadSkeletons.clear();
+  sBodySkeletons.clear();
+  sServedBodies.clear();
+  sServedCharacters.clear();
   sEchoesBodies.clear();
   sDarkSamusBodies.clear();
   sEchoesGuns.clear();
-  sDarkSamusServed = false;
+  sGunGame = 0;
+  PortCharacters::Load();
+  PortCharacters::ClearCloaked();
+  sWeapons.clear();
+  sBallGlows.clear();
+  sMuzzleBodies.clear();
+  std::fill(std::begin(sSuitGun), std::end(sSuitGun), 0u);
+  std::fill(std::begin(sHunterBalls), std::end(sHunterBalls), 0);
+  sHuntersSmoothLoaded = sHuntersSmooth;
+  std::fill(std::begin(sSuitWeapon), std::end(sSuitWeapon), false);
+  sArmGuns.clear();
+  sSeeThrough.clear();
   {
     std::lock_guard<std::mutex> lock(sEffectIdsMutex);
     sEffectIdMapPath.clear();
@@ -696,10 +863,15 @@ void Initialize() {
   std::map<std::pair<uint32_t, uint32_t>, LooseResource> loose;
   std::map<std::pair<uint32_t, uint32_t>, size_t> looseMod;
   std::string dreadDir;  // the Dread Samus import's folder, when it is on
+  // Samus' suits by the mod they are of, whichever ends up served (PortCharacters::ESamus).
+  std::map<std::string, std::map<std::pair<uint32_t, uint32_t>, SuitFile>> suitFiles;
+  const std::map<std::pair<uint32_t, uint32_t>, SuitKey> suitKeys = SuitKeys();
   for (const fs::path& modDir : modDirs) {
     ModInfo& info = sStatus.mods.emplace_back();
     info.name = ToUtf8(modDir.filename());
-    info.enabled = sStatus.active && std::find(disabled.begin(), disabled.end(), info.name) == disabled.end();
+    // Off in the settings, one of the port's own still loads for what is picked of it.
+    const bool on = std::find(disabled.begin(), disabled.end(), info.name) == disabled.end();
+    info.enabled = sStatus.active && (on || PortCharacters::LoadsByChoice(info.name));
     // An import is told by its stamp, or by the folder name an import without one (before the
     // stamp existed) was installed under. Checked even when disabled: it is still out of date.
     {
@@ -722,6 +894,34 @@ void Initialize() {
         if (ImportStampStale(echoesStamp.is_open() ? port::ReadAllText(echoesStamp) : std::string(),
                              PortEchoesSuits::kVersion)) {
           Message(info.name + " was imported by an older version; import the Echoes suits again");
+        }
+      }
+      if (info.name == PortPrime3Suits::kModName) {
+        std::ifstream prime3Stamp(modDir / PortPrime3Suits::kStampName);
+        if (ImportStampStale(prime3Stamp.is_open() ? port::ReadAllText(prime3Stamp) : std::string(),
+                             PortPrime3Suits::kVersion)) {
+          Message(info.name + " was imported by an older version; import the Prime 3 suits again");
+        }
+      }
+      if (info.name == PortPrimePirates::kModName) {
+        std::ifstream piratesStamp(modDir / PortPrimePirates::kStampName);
+        if (ImportStampStale(piratesStamp.is_open() ? port::ReadAllText(piratesStamp) : std::string(),
+                             PortPrimePirates::kVersion)) {
+          Message(info.name + " was imported by an older version; import the Space Pirates again");
+        }
+      }
+      if (info.name == PortHunters::kModName) {
+        std::ifstream huntersStamp(modDir / PortHunters::kStampName);
+        if (ImportStampStale(huntersStamp.is_open() ? port::ReadAllText(huntersStamp) : std::string(),
+                             PortHunters::kVersion)) {
+          Message(info.name + " was imported by an older version; import Metroid Prime Hunters again");
+        }
+      }
+      if (info.name == PortOtherM::kModName) {
+        std::ifstream otherStamp(modDir / PortOtherM::kStampName);
+        if (ImportStampStale(otherStamp.is_open() ? port::ReadAllText(otherStamp) : std::string(),
+                             PortOtherM::kVersion)) {
+          Message(info.name + " was imported by an older version; import Metroid: Other M again");
         }
       }
       if (info.importStale && sStatus.staleImport.empty()) {
@@ -916,6 +1116,13 @@ void Initialize() {
           ++hudLeftOut;
           continue;
         }
+        if (suitKeys.count({type, id}) != 0) {
+          suitFiles[info.import ? PortRemastered::kImportModName : info.name][{type, id}] =
+              SuitFile{{type, id, ToUtf8(file), size, info.name}, ToUtf8(modDir), modIndex};
+          if (!on || PortCharacters::LoadsByChoice(info.name)) {
+            continue; // only as picked, below
+          }
+        }
         loose[{type, id}] = {type, id, ToUtf8(file), size, info.name};
         sResourceProviders[{type, id}] = ToUtf8(modDir);
         looseMod[{type, id}] = modIndex;
@@ -961,20 +1168,94 @@ void Initialize() {
     }
   }
 
-  // Dark Samus (PortEchoesSuits::kDarkBodies): the Echoes import's fit for each skeleton under
-  // every suit body of it, over whichever mod served that body, when the setting is on.
-  if (sPlayAsDarkSamus) {
-    const auto echoes = [&](uint32_t type, uint32_t id) -> const LooseResource* {
-      const auto it = loose.find({type, id});
-      return it != loose.end() && it->second.mod == PortEchoesSuits::kModName ? &it->second : nullptr;
-    };
+  // Samus' suits as picked: her body and ball by the suit's choice, her left arm by that arm's, and the
+  // one arm cannon served by the first suit that asks for one of these.
+  {
+    int cannon = PortCharacters::kSamus;
+    for (int suit = PortPrime3Suits::kSuitCount - 1; suit >= 0; --suit) {
+      const int gun = PortCharacters::Loaded(PortCharacters::kGun, suit);
+      cannon = gun == PortCharacters::kSamusEchoes || gun == PortCharacters::kSamusPrime3 ? gun : cannon;
+    }
+    for (const auto& [key, of] : suitKeys) {
+      const int samus = of.part == PortCharacters::kGun ? cannon : PortCharacters::Loaded(of.part, of.suit);
+      if (!PortCharacters::IsSamus(samus)) {
+        continue; // Prime's balls, unless one of its own is served below
+      }
+      if (samus == PortCharacters::kSamus) {
+        continue; // as the other mods have it
+      }
+      const auto from = suitFiles.find(PortCharacters::SamusMod(samus));
+      if (from == suitFiles.end()) {
+        continue; // not imported
+      }
+      loose.erase(key);
+      looseMod.erase(key);
+      sResourceProviders.erase(key);
+      if (const auto file = from->second.find(key); file != from->second.end()) {
+        loose[key] = file->second.resource;
+        looseMod[key] = file->second.mod;
+        sResourceProviders[key] = file->second.folder;
+      }
+    }
+  }
+
+  // Zero Suit Samus of Corruption holds Other M's pistol while that is imported too, whichever came first
+  // (PortPrime3Suits::WithOtherMPistol).
+  if (std::any_of(sStatus.mods.begin(), sStatus.mods.end(),
+                  [](const ModInfo& mod) { return mod.name == PortOtherM::kModName && mod.enabled; })) {
+    std::vector<std::pair<uint32_t, uint32_t>> hers;
+    for (const auto& [key, resource] : loose) {
+      if (resource.mod == PortPrime3Suits::kModName && loose.count({key.first, PortPrime3Suits::PistolId(key.second)}) != 0) {
+        hers.push_back(key);
+      }
+    }
+    for (const auto& key : hers) {
+      LooseResource armed = loose.find({key.first, PortPrime3Suits::PistolId(key.second)})->second;
+      armed.id = key.second;
+      armed.mod = PortPrime3Suits::kModName; // whose character she is
+      loose[key] = std::move(armed);
+      sResourceProviders[key] = std::string(sResourceProviders[{key.first, PortPrime3Suits::PistolId(key.second)}]);
+    }
+  }
+
+  // The characters played (PortCharacters): the import's fit for each skeleton under the suit's bodies of
+  // it, over whichever mod served those.
+  static_assert(std::size(PortPrime3Suits::kBodySuits) == std::size(PortEchoesSuits::kDarkBodies));
+  {
     size_t served = 0;
-    for (const auto& body : PortEchoesSuits::kDarkBodies) {
-      const LooseResource* cmdl = echoes(0x434D444Cu, PortEchoesSuits::DarkSamusId(body.cinf));      // 'CMDL'
-      const LooseResource* cskr = echoes(0x43534B52u, PortEchoesSuits::DarkSamusSkinId(body.cinf));  // 'CSKR'
-      if (cmdl == nullptr || cskr == nullptr) continue;
-      for (const auto& [from, to] : {std::pair{cmdl, body.cmdl}, std::pair{cskr, body.cskr}}) {
-        if (to == 0) continue;
+    bool darkSuits[PortPrime3Suits::kSuitCount] = {};
+    struct Place {
+      uint32_t cinf, cmdl, cskr;
+      int suit, character;
+    };
+    std::vector<Place> places;
+    for (size_t b = 0; b < std::size(PortEchoesSuits::kDarkBodies); ++b) {
+      const auto& body = PortEchoesSuits::kDarkBodies[b];
+      const int suit = PortPrime3Suits::kBodySuits[b];
+      places.push_back({body.cinf, body.cmdl, body.cskr, suit, PortCharacters::Loaded(PortCharacters::kBody, suit)});
+    }
+    if (PortCharacters::Flies(PortCharacters::kBody, 0) || PortCharacters::Flies(PortCharacters::kBody, 1)) {
+      for (const auto& body : PortCharacters::kFlyingBody) {
+        places.push_back({body.cinf, body.cmdl, body.cskr, 0, 100 + PortPrimePirates::kFlying});
+      }
+    }
+    for (const Place& body : places) {
+      const int suit = body.suit, character = body.character;
+      const int game = PortCharacters::Game(character), number = PortCharacters::Number(character);
+      if (PortCharacters::IsSamus(character)) {
+        continue;
+      }
+      const uint32_t modelId = PortCharacters::BodyId(character, body.cinf);
+      const auto cmdl = loose.find({0x434D444Cu, modelId});                                       // 'CMDL'
+      const auto cskr = loose.find({0x43534B52u, PortCharacters::SkinId(character, body.cinf)}); // 'CSKR'
+      if (cmdl == loose.end() || cskr == loose.end() || cmdl->second.mod != PortCharacters::kGames[game].mod) {
+        continue;
+      }
+      const LooseResource model = cmdl->second, skin = cskr->second;
+      for (const auto& [from, to] : {std::pair{&model, body.cmdl}, std::pair{&skin, body.cskr}}) {
+        if (to == 0) {
+          continue;
+        }
         LooseResource resource = *from;
         resource.id = to;
         loose[{resource.type, to}] = std::move(resource);
@@ -982,34 +1263,169 @@ void Initialize() {
           sResourceProviders[{from->type, to}] = provider->second;
         }
       }
-      // Her own boots, visor and cannon: PortDreadSamus::Replaces, HasOwnCannon.
-      if (body.cmdl != 0) {
-        sEchoesBodies.insert(body.cmdl);
-        sDarkSamusBodies.insert(body.cmdl);
-        ++served;
+      if (body.cmdl == 0) {
+        continue;
       }
+      sServedBodies[body.cmdl] = modelId;
+      sServedCharacters[body.cmdl] = character;
+      // Its own feet, visor and hands: PortDreadSamus::Replaces, HasOwnCannon.
+      sEchoesBodies.insert(body.cmdl);
+      sDarkSamusBodies.insert(body.cmdl);
+      const uint32_t cinf = PortPrime3Suits::SkeletonId(modelId);
+      sBodySkeletons.erase(body.cmdl);
+      if (loose.count({0x43494E46u, cinf}) != 0) { // 'CINF'
+        sBodySkeletons[body.cmdl] = cinf;
+      }
+      if (game == 1 || (game == 2 && number >= PortEchoesSuits::kFirstPirate) || (game == 3 && ((number >= 2 && number <= 6) || number >= 9)) || game >= 4) {
+        sMuzzleBodies.insert(body.cmdl);
+      }
+      if (game == 2 && number == 2) {
+        sSeeThrough.insert(body.cmdl);
+      }
+      if (character == PortCharacters::ShadowPirate()) {
+        PortCharacters::AddCloaked(body.cmdl);
+      }
+      darkSuits[suit] = darkSuits[suit] || (game == 2 && number < PortEchoesSuits::kFirstPirate) ||
+                        (game == 3 && number == 1);
+      ++served;
     }
-    // Her Morph Ball, as every suit's (CMorphBall::GetMorphBallModel's variant ANCS and low-poly ball).
-    size_t balls = 0;
+    // A hunter's alternate form as the suit's, or the ball of Other M's Samus.
     for (const auto& t : PortDreadSamus::kBallTargets) {
-      const LooseResource* ancs = echoes(0x414E4353u, PortEchoesSuits::DarkBallId(t.ancs));  // 'ANCS'
-      const LooseResource* low = echoes(0x434D444Cu, PortEchoesSuits::DarkBallId(t.low));    // 'CMDL'
-      if (ancs == nullptr || low == nullptr) continue;
-      for (const LooseResource* from : {ancs, low}) {
-        const uint32_t to = PortModelVariant::Id(from == ancs ? t.ancs : t.low, t.suit);
-        LooseResource resource = *from;
-        resource.id = to;
-        loose[{resource.type, to}] = std::move(resource);
-        if (const auto provider = sResourceProviders.find({from->type, from->id}); provider != sResourceProviders.end()) {
-          sResourceProviders[{from->type, to}] = provider->second;
+      // The ball's suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
+      static constexpr int kBallSuits[] = {0, 2, 1, 3};
+      const int character = PortCharacters::Loaded(PortCharacters::kBody, kBallSuits[t.suit]);
+      const int game = PortCharacters::Game(character), number = PortCharacters::Number(character);
+      const int hunter = number == 0 ? 0 : game == 4 ? number : game == 5 ? PortOtherM::BallKey(number) : 0;
+      if (hunter == 0) {
+        continue;
+      }
+      const auto ancs = loose.find({0x414E4353u, PortHunters::BallId(t.ancs, hunter)}); // 'ANCS'
+      const auto low = loose.find({0x434D444Cu, PortHunters::BallId(t.low, hunter)});   // 'CMDL'
+      if (ancs == loose.end() || low == loose.end() || ancs->second.mod != PortCharacters::kGames[game].mod) {
+        continue;
+      }
+      LooseResource ball = ancs->second, plain = low->second;
+      ball.id = PortModelVariant::Id(t.ancs, t.suit);
+      plain.id = PortModelVariant::Id(t.low, t.suit);
+      loose[{ball.type, ball.id}] = std::move(ball);
+      loose[{plain.type, plain.id}] = std::move(plain);
+      sHunterBalls[t.suit] = hunter;
+    }
+    // The hunters' textures as asked for: each is there with its pixels and smoothed.
+    if (sHuntersSmooth) {
+      std::vector<std::pair<uint32_t, uint32_t>> smoothed;
+      for (const auto& [key, resource] : loose) {
+        if (key.first == 0x54585452u && resource.mod == PortHunters::kModName && // 'TXTR'
+            loose.count({key.first, PortHunters::SmoothId(key.second)}) != 0) {
+          smoothed.push_back(key);
         }
       }
-      ++balls;
+      for (const auto& key : smoothed) {
+        LooseResource resource = loose.find({key.first, PortHunters::SmoothId(key.second)})->second;
+        resource.id = key.second;
+        loose[key] = std::move(resource);
+      }
     }
-    sDarkSamusServed = served != 0 || balls != 0;
-    if (sDarkSamusServed) {
-      PortLog::Write("mods: %s serves Dark Samus as %zu Samus body model(s) and %zu Morph Ball(s)\n",
-                     PortEchoesSuits::kModName, served, balls);
+    // Dark Samus' Morph Ball as every suit's (CMorphBall::GetMorphBallModel's variant ANCS and low-poly
+    // ball). Corruption has none for its own: hers from the Echoes import, when that was made, on or off
+    // (PortEchoesSuits::kDarkBall).
+    if (std::any_of(std::begin(darkSuits), std::end(darkSuits), [](bool dark) { return dark; })) {
+      const fs::path echoes = FromUtf8(Folder()) / PortEchoesSuits::kModName;
+      const auto take = [&](uint32_t type, uint32_t from, uint32_t to) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "%08X.", from);
+        const fs::path file = echoes / (name + FourCCString(type));
+        std::error_code failed;
+        const uint64_t size = fs::file_size(file, failed);
+        if (failed) {
+          return false;
+        }
+        loose[{type, to}] = LooseResource{type, to, ToUtf8(file), size, PortEchoesSuits::kModName};
+        return true;
+      };
+      constexpr uint32_t kANCS = 0x414E4353, kCMDL = 0x434D444C, kCSKR = 0x43534B52, kTXTR = 0x54585452;
+      size_t balls = 0;
+      for (const auto& t : PortDreadSamus::kBallTargets) {
+        // The ball's suits are in CPlayerState's order: Power, Gravity, Varia, Phazon.
+        static constexpr int kBallSuits[] = {0, 2, 1, 3};
+        if (!darkSuits[kBallSuits[t.suit]]) {
+          continue;
+        }
+        const uint32_t model = PortEchoesSuits::DarkBallId(t.cmdl), low = PortEchoesSuits::DarkBallId(t.low);
+        std::ifstream in(echoes / (([&] {
+                           char name[16];
+                           std::snprintf(name, sizeof(name), "%08X.CMDL", model);
+                           return std::string(name);
+                         })()),
+                         std::ios::binary);
+        const std::string cmdl = in ? port::ReadAllText(in) : std::string();
+        // Its textures: the first section starts with their count and ids.
+        const auto word = [&cmdl](size_t at) {
+          return at + 4 <= cmdl.size() ? port::ReadBE32(reinterpret_cast<const uint8_t*>(cmdl.data()) + at) : 0u;
+        };
+        const size_t set = (44 + size_t(word(36)) * 4 + 31) & ~size_t(31);
+        const uint32_t textures = word(set);
+        if (cmdl.empty() || textures == 0 || textures > 64 ||
+            !take(kCMDL, model, model) || !take(kCSKR, PortEchoesSuits::DarkBallSkinId(t.cmdl),
+                                                PortEchoesSuits::DarkBallSkinId(t.cmdl)) ||
+            !take(kANCS, PortEchoesSuits::DarkBallId(t.ancs), PortModelVariant::Id(t.ancs, t.suit)) ||
+            !take(kCMDL, low, PortModelVariant::Id(t.low, t.suit))) {
+          break;
+        }
+        for (uint32_t i = 0; i < textures; ++i) {
+          take(kTXTR, word(set + 4 + size_t(i) * 4), word(set + 4 + size_t(i) * 4));
+        }
+        ++balls;
+      }
+      PortLog::Write("mods: Dark Samus's Morph Ball %s\n",
+                     balls != 0 ? "is the Echoes import's" : "needs the Echoes suits imported");
+    }
+    if (served != 0) {
+      const auto name = [](int suit) {
+        return PortCharacters::Name(PortCharacters::Loaded(PortCharacters::kBody, suit));
+      };
+      PortLog::Write("mods: %zu character bodies served (Power %s, Varia %s, Gravity %s, Phazon %s)\n", served, name(0),
+                     name(1), name(2), name(3));
+    }
+  }
+
+  // The characters' arms in first person (PortArms): the left one under each suit's, and the guns
+  // GunAncs picks.
+  for (int suit = 0; suit <= PortPrime3Suits::kSuitCount; ++suit) {
+    const auto loaded = [suit](PortCharacters::Part part) {
+      return suit < PortPrime3Suits::kSuitCount                               ? PortCharacters::Loaded(part, suit)
+             : PortCharacters::Flies(part, 0) || PortCharacters::Flies(part, 1) ? 100 + PortPrimePirates::kFlying
+                                                                                : 0;
+    };
+    const uint32_t arm = suit < PortPrime3Suits::kSuitCount ? PortArms::kLeftArms[suit].cmdl : PortCharacters::kFlyingArm;
+    const uint32_t armSkin = suit < PortPrime3Suits::kSuitCount ? PortArms::kLeftArms[suit].cskr : PortCharacters::kFlyingArmSkin;
+    const uint32_t skeleton = PortEchoesSuits::kDarkBodies[0].cinf;
+    const uint32_t body = PortCharacters::BodyId(loaded(PortCharacters::kLeftArm), skeleton);
+    const uint32_t left = PortArms::LeftId(body), cinf = PortPrime3Suits::SkeletonId(left);
+    const auto cmdl = loose.find({0x434D444Cu, left});                       // 'CMDL'
+    const auto cskr = loose.find({0x43534B52u, PortArms::LeftSkinId(body)}); // 'CSKR'
+    if (body != 0 && cmdl != loose.end() && cskr != loose.end() && loose.count({0x43494E46u, cinf}) != 0) { // 'CINF'
+      LooseResource model = cmdl->second, skin = cskr->second;
+      model.id = arm;
+      skin.id = armSkin;
+      loose[{model.type, model.id}] = std::move(model);
+      loose[{skin.type, skin.id}] = std::move(skin);
+      sBodySkeletons[arm] = cinf;
+    }
+    const int armed = loaded(PortCharacters::kGun);
+    const uint32_t gun = PortCharacters::BodyId(armed, skeleton);
+    if (gun != 0 && HasMaterials(loose, PortArms::GunId(PortEchoesSuits::kGuns[0].cmdl, gun))) {
+      sSuitGun[suit] = gun;
+      for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+        if (loose.count({0x414E4353u, PortArms::GunId(ancs, gun)}) != 0) { // 'ANCS'
+          sArmGuns.insert(PortArms::GunId(ancs, gun));
+          if (armed == PortCharacters::ShadowPirate()) {
+            PortCharacters::AddCloaked(PortArms::GunId(ancs, gun));
+          }
+        }
+      }
+    } else if (gun != 0) {
+      sSuitWeapon[suit] = armed >= 303 && armed <= 306; // those who carry the Federation's
     }
   }
 
@@ -1073,6 +1489,30 @@ void Initialize() {
     PortSuitColours::SetServed(served);
   }
 
+  // The balls that are another game's (PortHunters::OwnBall), the same with the Spider Ball.
+  for (const auto& t : PortDreadSamus::kBallTargets) {
+    const uint32_t ancs = PortModelVariant::Id(t.ancs, t.suit);
+    const auto found = loose.find({0x414E4353u, ancs}); // 'ANCS'
+    if (found == loose.end()) {
+      continue;
+    }
+    static constexpr int kBallSuits[] = {0, 2, 1, 3};
+    const std::string& mod = found->second.mod;
+    const int character = PortCharacters::Loaded(PortCharacters::kBody, kBallSuits[t.suit]);
+    const int hunter = PortHunters::BallOf(t.suit);
+    const bool samus = PortCharacters::IsSamus(character), echoes = mod == PortEchoesSuits::kModName;
+    // By CMorphBall::skBallHullGlowColors: 0 ochre, 1 sky blue, 3 blue, 4 red, 5 teal, 6 lime, 7 lavender.
+    static constexpr int kHunterGlows[] = {0, 0, 7, 0, 4, 5, 4, 0};
+    static constexpr int kEchoesGlows[] = {0, 4, 0, 1}, kPrime3Glows[] = {0, 1, 0, 3};
+    if (hunter != 0) {
+      sBallGlows[{t.suit, t.spider}] = hunter < 8 ? kHunterGlows[hunter] : 0;
+    } else if (echoes) {
+      sBallGlows[{t.suit, t.spider}] = samus ? kEchoesGlows[t.suit] : 3; // Dark Samus'
+    } else if (mod == PortPrime3Suits::kModName) {
+      sBallGlows[{t.suit, t.spider}] = kPrime3Glows[t.suit];
+    }
+  }
+
   // The bodies the Dread Samus import serves, for the game to leave out Prime's cannon on them.
   {
     std::string ids;
@@ -1109,33 +1549,48 @@ void Initialize() {
       PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", PortDreadSamus::kModName, sDreadBodies.size(),
                      ids.c_str());
     }
-    ids.clear();
-    for (const auto& [key, resource] : loose) {
-      if (key.first == 0x434D444C && resource.mod == PortEchoesSuits::kModName && PortEchoesSuits::IsBody(key.second)) {
-        sEchoesBodies.insert(key.second);
-        char text[12];
-        std::snprintf(text, sizeof(text), " %08X", key.second);
-        ids += text;
+    // The Prime 3 suits are the same bodies and cannon variants as the Echoes ones, from another game.
+    for (const char* const suits : {PortEchoesSuits::kModName, PortPrime3Suits::kModName}) {
+      ids.clear();
+      const size_t bodiesBefore = sEchoesBodies.size(), gunsBefore = sEchoesGuns.size();
+      for (const auto& [key, resource] : loose) {
+        if (key.first == 0x434D444C && resource.mod == suits && PortEchoesSuits::IsBody(key.second)) {
+          sEchoesBodies.insert(key.second);
+          const uint32_t cinf = PortPrime3Suits::SkeletonId(key.second);
+          if (std::string_view(suits) == PortPrime3Suits::kModName && loose.count({0x43494E46u, cinf}) != 0) { // 'CINF'
+            sBodySkeletons.emplace(key.second, cinf); // a character's is already there
+          }
+          char text[12];
+          std::snprintf(text, sizeof(text), " %08X", key.second);
+          ids += text;
+        }
       }
-    }
-    if (!sEchoesBodies.empty()) {
-      PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", PortEchoesSuits::kModName, sEchoesBodies.size(),
-                     ids.c_str());
-    }
-    // A beam's cannon variant: its ANCS and both models it names, all the mod's.
-    const auto echoes = [&](uint32_t type, uint32_t id) {
-      const auto it = loose.find({type, id});
-      return it != loose.end() && it->second.mod == PortEchoesSuits::kModName;
-    };
-    bool gunModels = true;
-    for (const auto& gun : PortEchoesSuits::kGuns) {
-      gunModels = gunModels && echoes(0x434D444Cu, PortEchoesSuits::Cannon(gun.cmdl));  // 'CMDL'
-    }
-    for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
-      if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
-    }
-    if (!sEchoesGuns.empty()) {
-      PortLog::Write("mods: %s serves the arm cannon of %zu beam(s)\n", PortEchoesSuits::kModName, sEchoesGuns.size());
+      if (sEchoesBodies.size() > bodiesBefore) {
+        PortLog::Write("mods: %s serves %zu Samus body model(s):%s\n", suits, sEchoesBodies.size() - bodiesBefore,
+                       ids.c_str());
+      }
+      // A beam's cannon variant: its ANCS and both models it names, all the mod's.
+      const auto echoes = [&](uint32_t type, uint32_t id) {
+        const auto it = loose.find({type, id});
+        return it != loose.end() && it->second.mod == suits;
+      };
+      bool gunModels = true;
+      for (const auto& gun : PortEchoesSuits::kGuns) {
+        gunModels = gunModels && echoes(0x434D444Cu, PortEchoesSuits::Cannon(gun.cmdl));  // 'CMDL'
+      }
+      for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+        if (gunModels && echoes(0x414E4353u, PortEchoesSuits::Cannon(ancs))) sEchoesGuns.insert(ancs);  // 'ANCS'
+      }
+      if (std::string_view(suits) == PortPrime3Suits::kModName &&
+          HasMaterials(loose, PortPrime3Suits::Weapon(PortEchoesSuits::kGuns[0].cmdl))) {
+        for (const uint32_t ancs : PortEchoesSuits::kBeamAncs) {
+          if (echoes(0x414E4353u, PortPrime3Suits::Weapon(ancs))) sWeapons.insert(ancs);  // 'ANCS'
+        }
+      }
+      if (sEchoesGuns.size() > gunsBefore) {
+        sGunGame = std::string_view(suits) == PortPrime3Suits::kModName ? 2 : 1;
+        PortLog::Write("mods: %s serves the arm cannon of %zu beam(s)\n", suits, sEchoesGuns.size() - gunsBefore);
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+#include "port_characters_mod.h"
 #include "MetroidPrime/Player/CPlayer.hpp"
 #include "port_debug.h"
 #include "port_motion_watch.h"
@@ -2220,6 +2221,11 @@ void CPlayer::UpdateMorphBallTransition(float dt, CStateManager& mgr) {
     if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
       suit = static_cast< CPlayerState::EPlayerSuit >(suit + 4);
     }
+#ifdef TARGET_PC
+    else {
+      suit = CPlayerState::EPlayerSuit(PortCharacters::LookSuit(PortCharacters::kBody, suit));
+    }
+#endif
     if (x7cc_transitionSuit != suit) {
       x7cc_transitionSuit = suit;
       const bool canLoop = x7d0_animRes.CanLoop();

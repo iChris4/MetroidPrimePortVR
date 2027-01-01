@@ -263,7 +263,7 @@ each), named by Remastered's language codes (`EUFR`, `EUSP`, `EUGE`, `EUIT`, `EU
   the disc's wording: a PAL disc's own translation where it has one, else English.
 - A PAL disc's French, German, Spanish and Italian work without the mod too.
 - Without the mod a USA disc stays in English unless a PAL image's languages are added: F1 > Game
-  > Language > "Add languages from a PAL disc..." (or `--import-pal-languages <image>`) reads the
+  > Language > "Add languages from a PAL or Trilogy disc..." (or `--import-pal-languages <image>`) reads the
   PAL image once and copies its French, German, Spanish and Italian text tables and fonts to
   `<user>/languages/`. The game keeps running from the USA disc, and the PAL image isn't needed
   afterwards. "Remove" deletes the copy. The same pass adds the PAL disc's
@@ -328,6 +328,86 @@ otherwise.
 | `MP_REMASTERED_TEXTURE_FORMAT` | by GPU | `bc` or `astc` forces the texture format (for testing). |
 | `MP_FFMPEG` | — | The ffmpeg program to decode the movies with. |
 
+### Characters
+
+Under F1 > Mods > Select a character, below the imports: whose suits Samus wears or who is played in her place,
+from the imports of all the games in one list. Each choice is for every suit, and the table under them (**Suit by suit**) shows what that comes to and gives one its own.
+
+- **Character** (`character`) puts a body in place of the suit's, in third person, cutscenes and the pause
+  screen. Each has a skeleton of its own, and a pirate fires from the weapon it carries.
+- **Samus** has an entry for each game: her suits, Morph Balls, left arms and arm cannon as Prime (0), Echoes (2),
+  Corruption (3), Hunters (4), Other M (5), Dread (6) or Prime Remastered (7) has them. Every import can be there
+  at once; what is picked is what shows, and a suit that game lacks is Prime's own (Echoes and Corruption have no
+  Power Suit here). She rolls in that game's Morph Balls with the Spider Ball too; Hunters has one, Other M two. The
+  other characters roll in Prime's, but Dark Samus and the hunters. Prime 1 (Normal) (0, the default; 1 is read as 0) is the game as it is,
+  with Remastered's suits if that mod is on. The mods
+  `prime-pirates`, `echoes-suits`, `prime3-suits`, `hunters` and `other-m` load whenever they are there, since
+  nothing of theirs shows unless picked, and so does `dread-samus`. Echoes' and Corruption's arm
+  cannons cannot both be in use in one mix: the first suit that asks for one decides.
+- **Left arm** (`character_left_arm`) and **Weapon arm** (`character_gun_arm`) are the first person's: the
+  character's own (-2, the default), one of Samus' or any other's; arms that are the same are listed once. The left arm is
+  cut from the body and laid on Prime's arm skeleton, the hand where Prime's is. The gun is its right forearm with the weapon that is part of it, straight before the
+  eyes with its muzzle where the arm cannon has its own, and its lights take the beam's colour. Those with free
+  hands carry the Federation's weapon, and Zero Suit Samus a sidearm made for the port, or her pistol of Other M
+  while that is imported too, whichever came first. Dark Samus' and the Phazon Trooper's Power Beam is blue, unless a
+  colour is picked for it.
+- For a suit, `_power`, `_varia`, `_gravity` or `_phazon` after the name; -1, the default, is as every suit.
+- The numbers: 0 to 7 Samus, as above. Prime's Space Pirates: 101 the common one, 102 the Trooper,
+  106 the Shadow Pirate, 107 the Flying Pirate, 108 the Aqua Pirate, 109 the Phazon Trooper
+  (made for the port). Echoes: 201 Dark Samus, 202 her
+  last form, 203 a Space Pirate, 204 the Dark Pirate, 205 the Pirate Commando, 206 the dark one. Corruption: 301
+  Dark Samus, 302 Zero Suit Samus, 303 Gandrayda, 304 a Federation Trooper, 305 a PED Trooper, 306 Admiral Dane,
+  307 Rundas, 308 Ghor (out of his armour), 309 a Space Pirate, 310 a Phazon one, 311 an armoured one, 312 a Shield
+  Pirate. Hunters: 401 Kanden, 402 Noxus, 403 Samus, 404 Spire, 405 Sylux, 406 Trace, 407 Weavel. Other M:
+  501 Samus in the Power Suit, 502 in the Varia Suit, 503 in the Zero Suit, 504 Adam Malkovich, 505 a Galactic
+  Federation soldier, 506 a heavy one, 507 Melissa Bergman, 508 the Cyborg Zebesian. 100, 200, 300, 400 and 500 are
+  one of that game for each suit (Power, Varia, Gravity, Phazon): Prime's Space Pirate, Shadow Pirate, Aqua Pirate
+  and Phazon Trooper, the first two giving way to the Flying Pirate once the Space Jump Boots are there, at
+  once; the hunters as the adventure brings them, Kanden, Spire, Weavel and Sylux. 399 and 599 are the
+  Federation's two of Corruption and of Other M, the stronger from the Gravity Suit on.
+- "The Shadow Pirate cloaks now and then" (`shadow_pirate_cloak`, on by default) lets it fade from sight for a
+  moment every few seconds.
+
+- "The troopers' lights follow the beam" (`trooper_beam_lights`, on by default) gives the enemy
+  troopers' lights the colour chosen for the beam that hurts them, in Video > Display > Beam colours or Shots and
+  doors, and a trooper played as, on the body and both arms, that of the beam selected. Off, each keeps its own.
+  Prime's pirates but the troopers have the fire of their eyes, in the third person, cutscenes and the pause screen.
+
+They apply when the mods reload; the gun, from the next beam selected. Console: `character [body|left|gun]
+[power|varia|gravity|phazon] [number]`. The settings of before (`prime_pirate`, `echoes_dark_samus`,
+`prime3_character`, `character_arms`) are read once and replaced.
+
+### Metroid Prime Space Pirates
+
+Under F1 > Mods > Built-in mods > Metroid Prime: this game's own Space Pirates to play as, made from
+the disc being played, as the mod `prime-pirates`. The Flying and Aqua Pirates carry their gun on the left; they
+are turned round to have it on the right. The Shadow Pirate, who has none, holds the common pirate's cannon in its
+own skin.
+
+### Metroid Prime Hunters
+
+Under F1 > Mods > Built-in mods > Metroid Prime Hunters: the seven bounty hunters to play as (Select a
+character, 401 to 407), from your own Metroid Prime Hunters `.nds`, or any file of the `archives` folder of one
+already taken apart, as the mod `hunters`. No keys are needed. Each body stands on a skeleton of its own; the
+first-person gun is the game's own model of it, its lights in the beam's colour; and the alternate form takes the
+place of the suit's Morph Ball: Samus' and Spire's roll, the others stand on the ground facing the way they go, with
+the game's own animations: Trace's and Weavel's walk, Sylux' turns and Noxus' spins, opening its blades with its
+speed. Kanden's, which the game moves by its code, waves along its body. Their guns move as well: they open for the
+missiles, kick with each shot and work as they charge. They are the game's shapes: only how the
+textures look can change.
+
+"Smooth the hunters' textures" (`hunters_smooth_textures`, off by default) under Select a character > Extras, shows them without the
+DS' pixels, from the next mod reload. Both versions are in the mod.
+
+### Metroid: Other M
+
+Under F1 > Mods > Built-in mods > Metroid: Other M: eight of its characters to play as (Select a character, 501 to
+508), from your own disc image (`R3O`), as the mod `other-m`. The two suits have Samus' arm cannon and bring their
+Morph Balls; Zero Suit Samus holds her own pistol, which Corruption's takes too while this is there; Melissa has a
+  pistol too, in Zero Suit Samus' hand with her own skin; Adam and the soldiers carry their rifles, the hand turned so that
+these stand upright. Melissa Bergman and the Cyborg Zebesian have their bare right arm. The Gravity Suit is left out:
+in Other M it is the Varia Suit in a purple glow the game adds.
+
 ### Metroid Dread Samus models
 
 The other model import, under F1 > Mods > Built-in mods > Metroid Dread: Samus's Power, Varia,
@@ -335,8 +415,8 @@ Gravity and Phazon Suit bodies and Morph Balls from your own Metroid Dread `.nsp
 `prod.keys`, in place of Prime's, in cutscenes, the Morph Ball transitions and the third-person
 camera.
 
-- It is a mod of its own, `dread-samus`, so it has a switch of its own and turns off without
-  touching the Remastered models. Its section sits beside Prime Remastered, not under it.
+- It is a mod of its own, `dread-samus`, with no switch: its suits, Morph Balls and arm cannon show when Samus
+  (Dread) is picked in Select a character, and are gone when another is.
 - It shares the `prod.keys` row above both sections and the import worker with the Remastered
   import (only one of the two runs at a time).
 - From a terminal: `--import-dread-samus`, with the same arguments as `--import-remastered`.
@@ -344,6 +424,50 @@ camera.
   only.
 
 See [`docs/DREAD_SAMUS.md`](DREAD_SAMUS.md) for the import and its limits.
+
+### Metroid Prime 3: Corruption suits
+
+Under F1 > Mods > Built-in mods > Metroid Prime 3: Corruption: Samus's suits from your own Metroid
+Prime 3 disc image (tested with USA `RM3E01`), or a Metroid Prime Trilogy one (its `MP3` folder; USA
+`R3ME01`), as the mod `prime3-suits`.
+
+- Corruption's Varia Suit is Prime's Varia, its PED Suit Gravity and its most corrupted PED Suit
+  Phazon: in cutscenes, the Morph Ball transitions, the third-person camera and the pause screen,
+  with their left arms and Morph Balls. The Power Suit and the right arms stay Prime's.
+- Corruption's people to play as (Select a character, 301 to 312).
+- Gandrayda, the troopers and Dane wear the PED Troopers' arm weapon, and Zero Suit Samus holds a sidearm; both are
+  part of the body, so Prime's cannon is not drawn on them. In first person the weapon's lights take the beam's
+  colour; shots and doors keep the game's. They and the suits keep their own proportions: each body comes
+  with a skeleton of its own (a CINF, `SkeletonId`), which Prime's animations are carried over to. The first-person arms and the Morph Ball stay the suit's;
+  Corruption has no ball for its Dark Samus, who takes Echoes' when `echoes-suits` was imported (on or
+  off).
+- The cutscene Varia is Corruption's detailed model; the PED Suits are its in-game ones everywhere.
+- **Shots and doors**, in Select a character, gives the shots Echoes' or Corruption's colours, and so the
+  doors each beam opens, in the rooms and on the map, whatever the cannon (`shot_door_colours`: 0 normal,
+  1 Prime 2, 2 Prime 3). Blue doors stay blue, and so do white Ice doors with Corruption's, whose Ice is
+  blue. A picked beam colour comes first.
+- The first-person arm cannon is Corruption's, a look per beam; **Weapon arm** picks another.
+- From a terminal: `--import-prime3-suits <disc image>` (the Prime disc from `MP_DISC`).
+
+### Metroid Prime Trilogy HUD, radial menus and languages
+
+Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's HUD and radial beam and
+visor menus on a GameCube disc, from your own Trilogy image (USA `R3ME01` or PAL `R3MP01`). The port
+has their code; the import copies their frames, the HUD's text and the models, textures and fonts
+they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
+gets an id of its own, so the rest of the game is unchanged.
+
+- **Look** picks Classic (GameCube) or Trilogy (Wii), all of it at once (`trilogy_hud`, and the mod `trilogy-menu`):
+  as the port shows the game from a Trilogy disc. That is the HUD, the scan visor's lens and reticle, the aiming
+  cursor and the lock-on with its zones, the beam and visor menus, the pause screen's panels and its Wii, `???` in
+  the map's legend for the doors whose beam is not there yet, and the videos: title, file select, demos, game over
+  and endings. The visors change at once; the rest with the next game loaded, or **Apply**; the title's videos from
+  the next start.
+- The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
+  Remote's. An import made before this needs importing again.
+- **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and
+  visor menus" in [`SETTINGS.md`](SETTINGS.md).
+- The image's [languages](#languages) are added too, unless some were imported already.
 
 ### Metroid Prime 2: Echoes suits
 
@@ -358,21 +482,15 @@ Power Suit stays Prime's.
 - It is the mod `echoes-suits`. Its bodies carry their own arm cannon, so Prime's is not drawn on
   them. They are skinned onto Prime's skeleton: joints Prime lacks fold into their nearest parent
   Prime has.
-- It replaces the same body models as `dread-samus`: switch one of the two off.
 - A Metroid Prime Trilogy (Wii) image works as the Echoes image: its `MP2` folder holds the same
   PAKs. Playing from a Trilogy disc, the page has no disc picker: Import reads the running disc.
 - From a terminal: `--import-echoes-suits <Echoes disc image>` (the Prime disc from `MP_DISC`).
 - The first-person arm cannon is Echoes' too, for every suit: Power, Ice, Wave, Plasma and Phazon
   Beam take its Power, Dark, Annihilator, Light and fifth look, moved by Prime's gun animations
-  (the two guns share one skeleton). "Echoes arm cannon in first person"
-  (`echoes_first_person_cannon`, on by default; console `echoescannon 0|1`) switches it, from the
-  next beam selected.
-- "Play as Dark Samus" (`echoes_dark_samus`, off by default; console `darksamus 0|1`) puts Echoes'
-  Dark Samus body in place of every suit's, in third person, cutscenes and the pause screen, and
-  her Morph Ball (the one from the Aerie fight) in place of every suit's ball, from the next mod
-  reload. Her skeleton and bind pose are Echoes Samus's, so she is fitted like the suits. The
-  first-person arm stays the suit's (Echoes has none for her). Imports from before mod version 8
-  have no ball; import again.
+  (the two guns share one skeleton). **Weapon arm** picks another.
+- Dark Samus and Echoes' Space Pirates to play as (Select a character, 201 to 206). Dark Samus brings her Morph
+  Ball, the one from the Aerie fight, in place of every suit's. Her skeleton and bind pose are Echoes Samus's, so
+  she is fitted like the suits; the pirates have one of their own.
 
 ## Texture packs
 
@@ -398,6 +516,14 @@ Texture packs replace the game's textures with Aurora-format images named
 
 Priorities: built-in folder 0, user pack 1, binding icons 2, so a remapped action still shows
 its binding.
+
+### HD textures for the imported characters
+
+"HD texture pack..." in the Echoes, Corruption and Other M sections of Mods > Built-in mods takes the unpacked folder
+of a pack for that game (Dolphin's, or a port's). The imports keep the texels of most textures, so the pack's names
+find them: the files that match an imported character's are copied to `character_textures/<mod>` in the user folder and
+load under `user_textures`. Prime's pirates take a Prime pack from `user_textures` as they are. What an import had to
+paint anew (lights by beam, cut-outs) stays as it was. Pick the pack again after importing a game anew.
 
 ### Button prompts
 

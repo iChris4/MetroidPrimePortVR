@@ -1,5 +1,7 @@
 #include "MetroidPrime/Cameras/CGameCamera.hpp"
 #ifdef TARGET_PC
+#include "port_disc.h"
+#include "port_trilogy_hud.h"
 #include "vr/vr_view.h"
 #endif
 #include "MetroidPrime/CGameCubeDoll.hpp"
@@ -17,7 +19,15 @@
 #include "rstl/math.hpp"
 
 CGameCubeDoll::CGameCubeDoll()
+#ifdef TARGET_PC
+// Port: a Wii with Trilogy's look, as on its disc.
+: x0_model(PortTrilogyHud::Shown() && !PortDisc::IsTrilogy(PortDisc::Current()) &&
+                   PortTrilogyHud::Has(PortTrilogyHud::kConsole)
+               ? gpSimplePool->GetObj(SObjectTag(PortTrilogyHud::kConsole.type, PortTrilogyHud::kConsole.id))
+               : gpSimplePool->GetObj("CMDL_GameCube"))
+#else
 : x0_model(gpSimplePool->GetObj("CMDL_GameCube"))
+#endif
 , x8_lights(1, CLight::BuildDirectional(CVector3f::Forward(), CColor(0xFFFFFFFF)),
             rstl::rmemory_allocator())
 , x18_actorLights(rs_new CActorLights(8, CVector3f::Zero(), 4, 4,

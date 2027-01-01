@@ -538,6 +538,8 @@ private:
   void PortStartRapidCharge();
   bool PortRapidChargeShot(float dt, CStateManager& mgr);
   bool mPortRapidCharge;
+  int mPortArmSuit = -1; // the suit both arms were last asked for
+  void PortFollowSuit(CStateManager& mgr);
   // Phazon Beam cheat: it was on last frame (so turning it off releases the beam), and the
   // beam picked while in the Phazon Beam, switched to once the exit morph is done (-1: none).
   bool mPortPhazonCheat = false;

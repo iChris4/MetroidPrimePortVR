@@ -34,6 +34,9 @@ void Poll();
 // reload the user pack.
 void RequestUserPackReload();
 
+// Thread-safe: ask the next Poll to load PortCharacterTextures' folder again.
+void RequestCharacterReload();
+
 // Thread-safe: ask the next Poll to unload and delete the user pack.
 void RequestUserPackRemoval();
 

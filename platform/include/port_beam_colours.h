@@ -34,10 +34,33 @@ uint32_t DefaultColour(int beam);
 std::optional<uint32_t> Colour(int beam);
 void SetColour(int beam, std::optional<uint32_t> rgb);
 
+// Whose colours a beam nobody picked one for has, and the door it opens, whatever the cannon worn
+// (setting shot_door_colours). An imported cannon's own glow is its own colour already.
+enum Game { kPrime = 0, kPrime2, kPrime3, kGameCount };
+void SetGameColours(int game);
+int GameColours();
+// The colour of a beam's doors with those; nullopt = the game's.
+std::optional<uint32_t> DoorColour(int beam);
+// The colour a beam's shots show now when it is not Prime's own: picked, a game's, or the blue Power Beam.
+std::optional<uint32_t> ShownColour(int beam);
+// The same without the blue Power Beam, which is only a character's.
+std::optional<uint32_t> ChosenColour(int beam);
+// Prime's troopers' lights by the beam that hurts them (CSpacePirate's x8cc_trooperColor), and what a Scope
+// takes for one: kTrooper + the beam.
+inline constexpr uint32_t kTrooperColours[] = {0xFDEF56, 0xFFFFFF, 0xC60EFF, 0xFE0028};
+inline constexpr int kTrooper = 16;
+// What a Scope takes for a door's shield: kDoor + the beam. DoorOfModel and DoorOfTexture find it by
+// the shield's CMDL and by the force field's colour texture; -1 = no beam door.
+inline constexpr int kDoor = 8;
+int DoorOfModel(uint32_t cmdl);
+int DoorOfTexture(uint32_t txtr);
+
 // The matrix taking the beam's colour to its pick (rows, rgb' = rows * rgb).
 // False when it is the identity: nothing picked, a pick equal to the beam's
 // colour, the original experience, or no such beam.
 bool Matrix(int beam, float rows[3][3]);
+// The same for the arm cannon's glow.
+bool GunMatrix(int beam, float rows[3][3]);
 // A light's colour through the beam's matrix, clamped to 0..1.
 void TintRgb(int beam, float rgb[3]);
 

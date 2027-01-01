@@ -121,6 +121,12 @@ inline constexpr Target kTargets[] = {
      0xA496DA02},
     {"Dark Samus", "doll49", 0xD2C3805B, 0xB9EC2F8D, 0x4ABC8A50, DarkSamusId(0xF76E70A6), DarkSamusSkinId(0xF76E70A6),
      0xF76E70A6},
+    {"Dark Samus, last form", "cine50", 0xFAA12C05, 0x918E83D3, 0x4ABC8A50, DarkSamusId(0x19C53902, 2),
+     DarkSamusSkinId(0x19C53902, 2), 0x19C53902},
+    {"Dark Samus, last form", "game20", 0xFAA12C05, 0x918E83D3, 0x4ABC8A50, DarkSamusId(0xA496DA02, 2),
+     DarkSamusSkinId(0xA496DA02, 2), 0xA496DA02},
+    {"Dark Samus, last form", "doll49", 0xFAA12C05, 0x918E83D3, 0x4ABC8A50, DarkSamusId(0xF76E70A6, 2),
+     DarkSamusSkinId(0xF76E70A6, 2), 0xF76E70A6},
 };
 // Copies the mod also serves (port_dread_samus.h): the cutscene Varia skin under ANCS 863C1B6A's
 // 8C72FDAC, and the cutscene Phazon body under Tallon ANCS BAD39B59's B333E1D7.

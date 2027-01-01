@@ -7,6 +7,10 @@
 #include <cstring>
 
 #include "port_dread_samus_mod.h"
+#include "port_prime3_suits_mod.h"
+#include "port_characters_mod.h"
+#include "port_pirate_eyes.h"
+#include "port_trooper_lights.h"
 #include "port_shell.h"
 #include "port_third_person.h"
 
@@ -293,6 +297,9 @@ struct State {
   // The muzzle as Render last posed it, for the charge effect (TakeMuzzle).
   CTransform4f muzzle = CTransform4f::Identity();
   bool muzzleDrawn = false;
+  PortPirateEyes eyes;
+  CTransform4f eyesXf = CTransform4f::Identity(); // where the body was drawn
+  bool eyesDrawn = false;
 };
 State s;
 // The procedural backpedal: the walk-back clip covers 0.88 u/s, so at Samus's ~1.9 u/s backward
@@ -302,7 +309,7 @@ BackWalk sBackWalk = BackWalk::Procedural;
 
 int CharIdx(const CStateManager& mgr) {
   const CPlayerState::EPlayerSuit suit = mgr.GetPlayerState()->GetCurrentSuitRaw();
-  int charIdx = suit;
+  int charIdx = PortCharacters::LookSuit(PortCharacters::kBody, suit);
   if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:
@@ -332,6 +339,7 @@ void Drop() {
   s.allSets = false;
   s.setNotes.clear();
   s.body.reset();
+  s.eyes.Clear();
   s.beamData.reset();
   s.beamModel.reset();
   s.phazonTex = rstl::optional_object_null();
@@ -443,6 +451,10 @@ void TurnSeg(CHierarchyPoseBuilder& pb, const CCharLayoutInfo& layout, CSegId se
 CVector3f BoreTip(const CTransform4f& gun, const CVector3f& charge, float scale) {
   if (PortDreadSamus::ReplacesWithDread(PortDreadSamus::CutsceneBody(s.loadedChar))) {
     return charge;
+  }
+  // A pirate's own weapon: GUN_LCTR is its muzzle already. A step along it, for the bore.
+  if (PortPrime3Suits::OwnMuzzle(PortDreadSamus::CutsceneBody(s.loadedChar))) {
+    return gun * CVector3f(0.05f * scale, 0.f, 0.f);
   }
   // Until the beam's model loads, as far out as Charge_LCTR.
   const float reach =
@@ -1488,8 +1500,7 @@ void PumpBeam(const CStateManager& mgr) {
     }
   }
   if (s.beamModel && !s.beamData && s.beamModel->IsLoaded()) {
-    // The id is the one the token was made from.
-    const CAssetId id = gpTweakPlayerRes->GetCinematicBeamResId(CPlayerState::EBeamId(s.beam));
+    const CAssetId id = CToken(*s.beamModel).GetTag().GetId();
     s.beamData.reset(new CModelData(CStaticRes(id, CVector3f(kBodyScale, kBodyScale, kBodyScale))));
   }
 }
@@ -1746,6 +1757,9 @@ void Update(CStateManager& mgr, float dt) {
     s.stride = Wrap(s.stride + dt * (s.legsBack ? -speed : speed) / stride);
   }
 
+  if (s.body) {
+    s.eyes.Update(PortDreadSamus::CutsceneBody(s.loadedChar), &*s.body, s.eyesXf, dt);
+  }
   Aim(mgr, gunUp, dt);
   s.aimWeight = s.haveAim ? std::min(s.aimWeight + dt / kAimInSeconds, 1.f)
                           : std::max(s.aimWeight - dt / kAimOutSeconds, 0.f);
@@ -1843,10 +1857,22 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
   }
   const float fade = std::clamp(std::sqrt(near2) / kFadeDistance, kFadeAlpha, 1.f);
   const CModelFlags flags = fade < 1.f ? CModelFlags(CModelFlags::kT_Blend, fade) : CModelFlags::Normal();
+  // The Shadow Pirate's cloak: its depth first, so that its far side does not show through.
+  const float cloak = PortCharacters::CloakAlpha(PortDreadSamus::CutsceneBody(s.loadedChar), CGraphics::GetSecondsMod900());
+  s.eyesXf = xf;
+  s.eyesDrawn = cloak >= 1.f;
+  PortTrooperLights::SetBody(PortDreadSamus::CutsceneBody(s.loadedChar));
   s.body->Touch(mgr, 0);
-  s.body->Render(mgr, xf, lights, flags);
+  s.body->Render(mgr, xf, lights,
+                 cloak < 1.f ? CModelFlags(CModelFlags::kT_Blend, 0,
+                               static_cast< CModelFlags::EFlags >(CModelFlags::kF_DepthCompare |
+                                                                  CModelFlags::kF_DepthUpdate |
+                                                                  CModelFlags::kF_DrawNormal),
+                               CColor(1.f, 1.f, 1.f, cloak * fade))
+                             : flags);
   // Prime's cannon at the hand locator, unless a mod's body carries its own.
-  const bool drawGun = s.beamData && !PortDreadSamus::HasOwnCannon(PortDreadSamus::CutsceneBody(s.loadedChar));
+  const uint32_t bodyId = PortDreadSamus::CutsceneBody(s.loadedChar);
+  const bool drawGun = s.beamData && !PortDreadSamus::HasOwnCannon(bodyId);
   const CTransform4f gun = drawGun ? xf * s.body->GetScaledLocatorTransform("GUN_LCTR") : xf;
   if (drawGun) {
     s.beamData->Touch(mgr, 0);
@@ -1880,6 +1906,12 @@ bool Render(const CStateManager& mgr, const CTransform4f& feet, const CActorLigh
                                            0.5f * CMath::FastSinR(s.phazonAngle));
   }
   return true;
+}
+
+void AddToRenderer() {
+  if (Ready() && PortThirdPerson::Active() && s.eyesDrawn) {
+    s.eyes.AddToRenderer();
+  }
 }
 
 bool CannonPosition(const CPlayer& player, CVector3f& out) {

@@ -4,6 +4,7 @@
 // Every reply ends with a line `=> ok` or `=> err: <why>`. tools/mpcon.py is
 // the client. Commands that touch the game run inside the state manager's
 // tick, where every object pointer is live; the rest run once per frame.
+#include "port_characters_mod.h"
 #include "port_ap_world.h"
 #include "port_apclient.h"
 #include "port_beam_doors.h"
@@ -3590,37 +3591,36 @@ void CmdHelmetVisorFx() {
   Finish();
 }
 
-void CmdDreadCannon() {
-  const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortDreadSamus::SetFirstPersonCannonShown(value == "1");
-  } else if (!value.empty()) {
-    return Finish("usage: dreadcannon [0|1]");
+void CmdCharacter() {
+  using namespace PortCharacters;
+  static constexpr const char* kParts[] = {"body", "left", "gun"};
+  static constexpr const char* kSuits[] = {"power", "varia", "gravity", "phazon"};
+  size_t at = 1;
+  int part = kBody, suit = kEverySuit;
+  const auto word = [&](const auto& words, int& out) {
+    for (size_t i = 0; at < sCmd.args.size() && i < std::size(words); ++i) {
+      if (sCmd.args[at] == words[i]) {
+        out = int(i);
+        ++at;
+        return;
+      }
+    }
+  };
+  word(kParts, part);
+  word(kSuits, suit);
+  if (at < sCmd.args.size()) {
+    char* end = nullptr;
+    const long value = std::strtol(sCmd.args[at].c_str(), &end, 10);
+    if (*end != '\0' || end == sCmd.args[at].c_str() || at + 1 < sCmd.args.size()) {
+      return Finish("usage: character [body|left|gun] [power|varia|gravity|phazon] [number]");
+    }
+    Set(Part(part), suit, int(value));
   }
-  Out(PortDreadSamus::FirstPersonCannonShown() ? "dreadcannon 1" : "dreadcannon 0");
-  Finish();
-}
-
-void CmdEchoesCannon() {
-  const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortEchoesSuits::SetFirstPersonCannonShown(value == "1");
-  } else if (!value.empty()) {
-    return Finish("usage: echoescannon [0|1]");
+  for (int p = 0; p < kPartCount; ++p) {
+    Out("%s %d, by suit %d %d %d %d", kParts[p], Get(Part(p), kEverySuit), Get(Part(p), 0), Get(Part(p), 1),
+        Get(Part(p), 2), Get(Part(p), 3));
   }
-  Out(PortEchoesSuits::FirstPersonCannonShown() ? "echoescannon 1" : "echoescannon 0");
-  Finish();
-}
-
-void CmdDarkSamus() {
-  const std::string value = sCmd.args.size() > 1 ? sCmd.args[1] : "";
-  if (value == "0" || value == "1") {
-    PortEchoesSuits::SetPlayAsDarkSamus(value == "1");
-  } else if (!value.empty()) {
-    return Finish("usage: darksamus [0|1]");
-  }
-  Out("darksamus %d (served %d)", PortEchoesSuits::PlayAsDarkSamus() ? 1 : 0,
-      PortEchoesSuits::DarkSamusServed() ? 1 : 0);
+  Out("%s", Applied() ? "applied" : "reload the mods to apply");
   Finish();
 }
 
@@ -5253,14 +5253,9 @@ const CommandSpec kCommands[] = {
     {"helmet", CmdHelmetVisorFx, nullptr,
      "helmet <0|1>, visorfx <0|1> show (1) or hide (0) the helmet and visor effects"},
     {"visorfx", CmdHelmetVisorFx, nullptr, ""},
-    {"dreadcannon", CmdDreadCannon, nullptr,
-     "dreadcannon [0|1]   the Dread arm cannon in first person (dread_first_person_cannon); prints it"},
-    {"echoescannon", CmdEchoesCannon, nullptr,
-     "echoescannon [0|1]  the Echoes arm cannon in first person (echoes_first_person_cannon), from the "
-     "next beam selected; prints it"},
-    {"darksamus", CmdDarkSamus, nullptr,
-     "darksamus [0|1]     play as Echoes' Dark Samus (echoes_dark_samus), from the next mod reload; prints it "
-     "and whether this load serves her"},
+    {"character", CmdCharacter, nullptr,
+     "character [body|left|gun] [suit] [n]  who is played and with whose arms: 100 Prime's, 200 Echoes', 300 "
+     "Corruption's plus the character's number, 0 Samus, -1 as every suit, -2 the body's own; from the next mod reload"},
     {"interp", CmdInterp, nullptr,
      "interp [actor|pose|particle|all <0|1>]   frame interpolation settings (F1 Video > Frame rate)"},
     {"present", CmdPresent, nullptr,

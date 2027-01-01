@@ -1,3 +1,6 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
 #include "MetroidPrime/Cameras/CGameCamera.hpp"
 #ifdef TARGET_PC
 #include "vr/vr_view.h"
@@ -19,6 +22,9 @@
 #include "Kyoto/Graphics/CCubeModel.hpp"
 #ifdef TARGET_PC
 #include "port_dread_samus_mod.h"
+#include "port_hunters_mod.h"
+#include "port_echoes_suits_mod.h"
+#include "port_characters_mod.h"
 #endif
 #include "rstl/math.hpp"
 #include "MetroidPrime/CAnimRes.hpp"
@@ -67,16 +73,22 @@ static SObjectTag PortSuitVariantTag(const char* name, int suit) {
 
 // Whether a mod serves this suit's doll body: one mesh with its own boots and visor, so the suit's
 // other parts, boots and visor models are not drawn.
+static uint PortDollBody(int suit) { // of the body shown (PortCharacters::LookSuit)
+  return PortDreadSamus::DollBody(PortCharacters::LookSuit(PortCharacters::kBody, suit));
+}
 static bool PortDreadDoll(int suit) {
-  return PortDreadSamus::Replaces(PortDreadSamus::DollBody(suit));
+  return PortDreadSamus::Replaces(PortDollBody(suit));
 }
 // Whether that body has its own cannon too (Dread, Dark Samus), so the beam model is not drawn.
 static bool PortDollHasCannon(int suit) {
-  return PortDreadSamus::HasOwnCannon(PortDreadSamus::DollBody(suit));
+  return PortDreadSamus::HasOwnCannon(PortDollBody(suit));
 }
 #endif
 
 #ifdef TARGET_PC
+bool CSamusDoll::PortOwnBall() const {
+  return PortDreadSamus::ReplacesBall(x44_suit, x270_24_hasSpiderBall) || PortHunters::OwnBall(x44_suit, x270_24_hasSpiderBall);
+}
 int CSamusDoll::PortSuitCharacter(int suit) { return skSuitToCharacterType[suit]; }
 const char* CSamusDoll::PortVisorModel(int suit) { return skVisorModels[suit]; }
 #endif
@@ -123,7 +135,11 @@ CSamusDoll::CSamusDoll(const CDependencyGroup& suitDgrp, const CDependencyGroup&
                                       : CMorphBall::skBallGlowColorIdx[suit])
 #endif
 , x1ec_itemScreenSamus(gpSimplePool->GetObj("ANCS_ItemScreenSamus"))
+#ifdef TARGET_PC
 , x1f4_invBeam(gpSimplePool->GetObj(skBeamModels[beam]))
+#else
+, x1f4_invBeam(gpSimplePool->GetObj(skBeamModels[beam]))
+#endif
 , x200_invVisor(gpSimplePool->GetObj(skVisorModels[suit]))
 , x20c_invGrappleBeam(gpSimplePool->GetObj(skGrappleModel))
 , x218_invFins(gpSimplePool->GetObj(skFinModels[suit]))
@@ -176,7 +192,11 @@ bool CSamusDoll::CheckLoadComplete() {
       return false;
     }
   }
+#ifdef TARGET_PC
+  xc8_suitModel0 = BuildSuitModelData1(CPlayerState::EPlayerSuit(PortCharacters::LookSuit(PortCharacters::kBody, x44_suit)));
+#else
   xc8_suitModel0 = BuildSuitModelData1(x44_suit);
+#endif
   for (int i = 0; i < 2; ++i) {
     const int character = skSuitToCharacterType2[x44_suit][i];
 #ifdef TARGET_PC
@@ -203,6 +223,12 @@ bool CSamusDoll::CheckLoadComplete() {
 #endif
   x184_ballModelData = CModelData(res);
   x1e0_ballMatIdx = characters[x44_suit].x4_shader;
+#ifdef TARGET_PC
+  if (PortOwnBall()) {
+    x1e0_ballMatIdx = 0;
+  }
+  xPortAltForm.Load(PortHunters::BallOf(x44_suit), 1.f);
+#endif
   x270_31_loaded = true;
   return true;
 }
@@ -358,6 +384,9 @@ void CSamusDoll::Update(float dt, CRandom16& rand) {
     gpRender->AllocatePhazonSuitMaskTexture();
   }
   xc8_suitModel0->AdvanceAnimationIgnoreParticles(dt, rand, true);
+#ifdef TARGET_PC
+  mPortEyes.Update(PortDollBody(x44_suit), &*xc8_suitModel0, CTransform4f::Identity(), dt);
+#endif
   x134_suitModelBoots->AdvanceAnimationIgnoreParticles(dt, rand, true);
   x184_ballModelData->AdvanceAnimationIgnoreParticles(dt, rand, true);
   SetupLights();
@@ -479,19 +508,35 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
     }
 #ifdef TARGET_PC
     float portBallAlpha = 0.f;
+    PortTrooperLights::SetBody(PortDollBody(x44_suit));
+    // Port: the Shadow Pirate's cloak.
+    const float bodyAlpha =
+        drawAlpha * PortCharacters::CloakAlpha(PortDollBody(x44_suit), CGraphics::GetSecondsMod900());
+#else
+    const float bodyAlpha = drawAlpha;
 #endif
     for (int i = 0; i <= x118_suitModel1and2.size(); ++i) {
       TLockedToken< CSkinnedModel > backupModel = xc8_suitModel0->AnimationData()->GetModelData();
       if (i < x118_suitModel1and2.size()) {
         xc8_suitModel0->AnimationData()->SubstituteModelData(x118_suitModel1and2[i]);
       }
+#ifdef TARGET_PC
+      // A body whose inside shows: the depth of its skin, drawn first below, would hide it.
+      if (drawAlpha > 0.99f && PortEchoesSuits::SeeThrough(PortDollBody(x44_suit))) {
+        xc8_suitModel0->Render(CModelData::kWM_Normal, CTransform4f::Identity(),
+                               x24c_actorLights.get(), CModelFlags::Normal());
+        xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);
+        continue;
+      }
+#endif
       xc8_suitModel0->MultiLightingDraw(CModelData::kWM_Normal, CTransform4f::Identity(),
                                         x24c_actorLights.get(),
-                                        CColor::White().WithAlphaOf(drawAlpha),
-                                        CColor::White().WithAlphaOf(drawAlpha * suitPulse));
+                                        CColor::White().WithAlphaOf(bodyAlpha),
+                                        CColor::White().WithAlphaOf(bodyAlpha * suitPulse));
       xc8_suitModel0->AnimationData()->SubstituteModelData(backupModel);
     }
 #ifdef TARGET_PC
+    mPortEyes.Render(bodyAlpha);
     // Port: a mod's body has its own boots and visor (PortDreadDoll), and maybe cannon.
     const bool portDread = PortDreadDoll(x44_suit);
     if (!portDread)
@@ -581,9 +626,15 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
                 .DepthCompareUpdate(true, true)
                 .UseShaderSet(x1e0_ballMatIdx),
             CModelFlags::AlphaBlended(ballAlpha * drawAlpha).UseShaderSet(x1e0_ballMatIdx)};
-        x184_ballModelData->MultipassDraw(CModelData::kWM_Normal, x10_ballTransform,
+#ifdef TARGET_PC
+        const CModelData* const altForm = xPortAltForm.Get(0.f);
+        const CModelData* const ballModel = altForm != nullptr ? altForm : &*x184_ballModelData;
+#else
+        const CModelData* const ballModel = &*x184_ballModelData;
+#endif
+        ballModel->MultipassDraw(CModelData::kWM_Normal, x10_ballTransform,
                                           x24c_actorLights.get(), flags, 2);
-        x184_ballModelData->Render(
+        ballModel->Render(
             mgr, x10_ballTransform, nullptr,
             CModelFlags::Additive(x6c_ballPulseFactor * (itemPulse * (ballAlpha * drawAlpha)))
                 .UseShaderSet(x1e0_ballMatIdx));
@@ -614,7 +665,11 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
                                          .UseShaderSet(x1e0_ballMatIdx));
         }
       }
-      if (x270_24_hasSpiderBall && ballAlpha > 0.f) {
+      if (x270_24_hasSpiderBall && ballAlpha > 0.f
+#ifdef TARGET_PC
+          && !PortOwnBall()
+#endif
+      ) {
         CGraphics::SetModelMatrix(x10_ballTransform);
         glass->Draw(CModelFlags::AlphaBlended(0.f)
                         .DepthCompareUpdate(true, true)
@@ -684,15 +739,25 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
     CModelFlags flags[2] = {
         CModelFlags::AlphaBlended(0.f).DepthCompareUpdate(true, true).UseShaderSet(x1e0_ballMatIdx),
         CModelFlags::AlphaBlended(drawAlpha).UseShaderSet(x1e0_ballMatIdx)};
-    x184_ballModelData->MultipassDraw(CModelData::kWM_Normal, x10_ballTransform,
-                                      x24c_actorLights.get(), flags, 2);
-    x184_ballModelData->Render(mgr, x10_ballTransform, nullptr,
-                               CModelFlags::Additive(x6c_ballPulseFactor * (drawAlpha * itemPulse))
-                                   .UseShaderSet(x1e0_ballMatIdx));
+#ifdef TARGET_PC
+    const CModelData* const altForm = xPortAltForm.Get(0.f);
+    const CModelData* const ballModel = altForm != nullptr ? altForm : &*x184_ballModelData;
+#else
+    const CModelData* const ballModel = &*x184_ballModelData;
+#endif
+    ballModel->MultipassDraw(CModelData::kWM_Normal, x10_ballTransform,
+                             x24c_actorLights.get(), flags, 2);
+    ballModel->Render(mgr, x10_ballTransform, nullptr,
+                      CModelFlags::Additive(x6c_ballPulseFactor * (drawAlpha * itemPulse))
+                          .UseShaderSet(x1e0_ballMatIdx));
     const CMorphBall::SColorRgb& glow = CMorphBall::skBallInnerGlowColors[x1e8_ballGlowColorIdx];
     x22c_ballInnerGlowGen->SetModulationColor(
         CColor(glow.x0_r, glow.x1_g, glow.x2_b).WithAlphaOf(drawAlpha));
-    if (drawAlpha > 0.f) {
+    if (drawAlpha > 0.f
+#ifdef TARGET_PC
+        && altForm == nullptr
+#endif
+    ) {
       if (x22c_ballInnerGlowGen->GetNumActiveChildParticles() > 0) {
         CParticleGen* child = x22c_ballInnerGlowGen->GetActiveChildParticle(0);
         const CMorphBall::SColorRgb& hull = CMorphBall::skBallHullGlowColors[x1e8_ballGlowColorIdx];
@@ -706,7 +771,11 @@ void CSamusDoll::Draw(const CStateManager& mgr, float alpha) {
       }
       x22c_ballInnerGlowGen->Render();
     }
-    if (x270_24_hasSpiderBall) {
+    if (x270_24_hasSpiderBall
+#ifdef TARGET_PC
+        && !PortOwnBall()
+#endif
+    ) {
       CGraphics::SetModelMatrix(x10_ballTransform);
       glass->Draw(CModelFlags::AlphaBlended(0.f).DepthCompareUpdate(true, true));
       glass->Draw(CModelFlags::AlphaBlended(drawAlpha).UseShaderSet(x1e4_glassMatIdx));

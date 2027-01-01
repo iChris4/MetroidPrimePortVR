@@ -16,6 +16,7 @@
 #include "Kyoto/TToken.hpp"
 #ifdef TARGET_PC
 #include "Kyoto/Particles/CPortEffectSet.hpp"
+#include "port_gun_moves.h"
 #include <functional>
 #include <vector>
 #endif
@@ -181,6 +182,9 @@ public:
   // Performance mode's gun-first pass: the solid gun and suit arm, opaque, for their depth.
   void PortDrawDepth(const bool drawSuitArm, const CStateManager& mgr,
                      const CTransform4f& xf) const;
+  void PortRestGun();
+  // Whether the gun loaded is not the one the suit worn has (another character's, PortEchoesSuits::GunAncs).
+  bool PortGunStale(const CStateManager& mgr) const;
   CTransform4f PortDreadCannonXf(const CTransform4f& xf) const;
   CVector3f PortDreadMuzzleShift() const;
 #endif
@@ -285,6 +289,10 @@ protected:
   // xb0_suitArmModelData holds the Dread cannon (port_dread_samus_mod.h): it is drawn in place
   // of the gun model, which it carries along with the arm.
   bool mPortDreadCannon = false;
+  // The gun is a character's whole forearm (port_character_arms_mod.h): no suit arm with it.
+  bool mPortGunHasArm = false;
+  PortGunMoves mPortGunMoves; // of the parts of a gun from another game
+  uint mPortGunAncs = 0; // for PortCharacters::CloakAlpha
   // Separate owning locks survive retail Load/Unload, but end with this gun.
   void PortPinResource(const CToken& token);
   std::vector<CToken> mPortResidentResources, mPortResidentModelsPending;

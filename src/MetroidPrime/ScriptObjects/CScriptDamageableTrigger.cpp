@@ -14,6 +14,7 @@
 #include "Kyoto/Math/CloseEnough.hpp"
 
 #ifdef TARGET_PC
+#include "port_beam_colours.h"
 #include "port_beam_doors.h"
 #include "port_mods.h"
 #include "port_room_env.h"
@@ -255,6 +256,13 @@ void CScriptDamageableTrigger::Render(const CStateManager& mgr) const {
         CVector3f(x14c_bounds.GetMaxPoint().GetX(), x14c_bounds.GetMaxPoint().GetY(),
                   x14c_bounds.GetMaxPoint().GetZ()));
     const CAABox faceBounds = bounds.GetTransformedAABox(x214_faceDirInv);
+#ifdef TARGET_PC
+    PortBeamColours::Scope doorScope(
+        GetFluidPlane().HasColorTexture()
+            ? PortBeamColours::DoorOfTexture(
+                  CToken(GetFluidPlane().GetColorTexture()).GetTag().GetId())
+            : -1);
+#endif
     GetFluidPlane().Render(
         mgr, x1e0_alpha, faceBounds,
         GetTransform() * CTransform4f::Translate(x244_faceTranslate) * x1e4_faceDir,

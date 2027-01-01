@@ -193,14 +193,22 @@ void TestBodies() {
       CHECK(!IsBody(t.cmdl) && t.cmdl == DarkSamusId(t.cinf) && t.cskr == DarkSamusSkinId(t.cinf));
       continue;
     }
+    if (std::string(t.suit) == "Dark Samus, last form") {
+      CHECK(!IsBody(t.cmdl) && t.cmdl == DarkSamusId(t.cinf, 2) && t.cskr == DarkSamusSkinId(t.cinf, 2));
+      CHECK(t.cmdl != DarkSamusId(t.cinf) && t.cskr != DarkSamusSkinId(t.cinf));
+      continue;
+    }
     CHECK(IsBody(t.cmdl) == !arm);
     written += arm ? 0 : 1;
   }
   // Dark Samus is written on each skeleton kDarkBodies names, and covers every body the mod writes.
   for (const DarkBody& b : kDarkBodies) {
-    bool converted = false;
-    for (const Target& t : kTargets) converted |= std::string(t.suit) == "Dark Samus" && t.cinf == b.cinf;
-    CHECK(converted);
+    bool converted = false, last = false;
+    for (const Target& t : kTargets) {
+      converted |= std::string(t.suit) == "Dark Samus" && t.cinf == b.cinf;
+      last |= std::string(t.suit) == "Dark Samus, last form" && t.cinf == b.cinf;
+    }
+    CHECK(converted && last);
   }
   for (const uint32_t body : kBodies) {
     bool dark = false;

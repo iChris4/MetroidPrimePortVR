@@ -3,7 +3,15 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_beam_colours.h"
 #include "port_env.h"
+#include "port_prime3_suits_mod.h"
+#include "port_prime_pirates_mod.h"
+#include "port_characters_mod.h"
+#include "port_character_textures.h"
+#include "port_hunters_mod.h"
+#include "port_other_m_mod.h"
+#include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
 #include "port_pointer.h"
@@ -17,6 +25,7 @@
 #include "port_remastered_text.h"
 #include "port_savestate.h"
 #include "port_disc.h"
+#include "port_disc_verify.h"
 #include "port_log.h"
 #include "port_pal_languages.h"
 
@@ -24,6 +33,8 @@
 #include "Kyoto/Graphics/CCubeMaterial.hpp"
 #include "MetroidPrime/Player/CGameOptions.hpp"
 
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_video.h>
 #include <aurora/imgui.h>
 #include <dolphin/gx/GXExtra.h>
 #include <imgui_internal.h>
@@ -101,19 +112,21 @@ void DrawPalLanguages() {
   const PortPalLanguages::State state = PortPalLanguages::Status();
   const int installed = PortPalLanguages::Installed();
   ImGui::BeginDisabled(state.running);
-  if (ImGui::Button(installed > 0 ? "Import the PAL languages again..." : "Add languages from a PAL disc...")) {
+  if (ImGui::Button(installed > 0 ? "Import the languages again..." : "Add languages from a PAL or Trilogy disc...")) {
     OpenRemasteredDialog(kPalLanguagesPick);
   }
   ImGui::EndDisabled();
-  ItemHelp("For a USA disc: pick your PAL Metroid Prime image (GM8P01) to add its French, German, "
-           "Spanish and Italian text and fonts. The full Flaahgra boss theme is added too. Restart "
-           "afterwards.");
+  ImGui::TextWrapped("Metroid Prime Trilogy brings them too when you import it in Mods > Built-in mods, with its HUD and "
+                     "radial menus: there is no need to add them here as well.");
+  ItemHelp("For a USA disc: pick your PAL Metroid Prime (GM8P01) or Metroid Prime Trilogy image to add its French, "
+           "German, Spanish and Italian text and fonts. A PAL image adds the full Flaahgra boss theme too. "
+           "Restart afterwards.");
   if (installed > 0 && !state.running) {
     ImGui::SameLine();
     if (ImGui::Button("Remove")) {
       PortPalLanguages::Remove();
     }
-    ImGui::SetItemTooltip("Deletes the imported PAL languages. Text already loaded stays until a restart.");
+    ImGui::SetItemTooltip("Deletes the imported languages. Text already loaded stays until a restart.");
   }
   if (state.running) {
     ImGui::TextDisabled("%s...", state.message.c_str());
@@ -126,7 +139,7 @@ void DrawPalLanguages() {
   } else if (!sStartError.empty()) {
     ImGui::TextColored(ThemeWarnColor(), "%s", sStartError.c_str());
   } else if (installed > 0) {
-    ImGui::TextDisabled("PAL languages added (%d text tables).", installed);
+    ImGui::TextDisabled("Languages added (%d text tables).", installed);
   }
 }
 
@@ -216,17 +229,7 @@ void DrawRemasteredRoomModels(bool geoReady) {
 }
 
 namespace {
-// Whether a built-in mod's import is older than this build. port_mods marks an import made by the
-// Remastered importer on its ModInfo; the Dread and Echoes imports keep their own stamps instead
-// (port_dread_samus_mod.h, port_echoes_suits_mod.h), which the loader reports among the status messages.
-bool ModImportStale(const PortMods::Status& status, const char* modName) {
-  return std::any_of(status.messages.begin(), status.messages.end(), [modName](const std::string& message) {
-    return message.find(modName) != std::string::npos &&
-           message.find("imported by an older version") != std::string::npos;
-  });
-}
-
-// A built-in mod's switch, shared by the Remastered and Dread sections: the mods_disabled entry the
+// A built-in mod's switch, of the Remastered and Trilogy sections: the mods_disabled entry the
 // Mods page writes for every mod. Nothing to switch while the mod is not installed. Below it: the
 // switch's value (what the next reload loads) and, apart from it, whether this launch loaded it.
 void DrawBuiltinModToggle(const char* modName, const char* label, bool stale) {
@@ -331,15 +334,243 @@ void DrawRemasteredParts() {
   }
   ImGui::TreePop();
 }
+
+// How an import of the port's own goes, under its buttons. `started`: the shared state is this import's.
+void DrawImportState(const PortRemastered::ImportState& state, bool started) {
+  if (!started) {
+    return;
+  }
+  if (state.running) {
+    const float fraction = state.total > 0 ? float(state.done) / float(state.total) : 0.f;
+    ImGui::ProgressBar(fraction, ImVec2(-1.f, 0.f), state.cancelling ? "Cancelling..." : state.message.c_str());
+    ImGui::BeginDisabled(state.cancelling || state.installing);
+    if (ImGui::Button("Cancel##import")) {
+      PortRemastered::CancelImport();
+    }
+    ImGui::EndDisabled();
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
+    ImGui::TextWrapped("%s", state.cancelled ? "The import was cancelled." : state.message.c_str());
+    ImGui::PopStyleColor();
+    if (state.ok) {
+      DrawModReloadMessage();
+    }
+  }
+}
+
+// Beside an import's button, whether its mod is there.
+void DrawImported(const PortMods::Status& status, const char* modName) {
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  if (std::none_of(status.mods.begin(), status.mods.end(),
+                   [&](const PortMods::ModInfo& m) { return m.name == modName; })) {
+    ImGui::TextDisabled("Not imported");
+  } else if (ModImportStale(status, modName)) {
+    ImGui::TextColored(ThemeWarnColor(), "Import it again: made by an older version");
+  } else {
+    ImGui::TextColored(ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)), "Imported");
+  }
+}
+
+// A game's own tab: its disc image, picked, then imported. `disc` is the one playing when that has it too
+// (a Trilogy one), and no other is needed then.
+struct DiscImport {
+  std::string image;
+  bool started = false;
+  bool tookFile = false;
+};
+void DrawDiscImport(const PortMods::Status& status, const char* modName, const char* load, const char* import, int pick,
+                    std::string& picks, bool (*start)(const std::string&), DiscImport& own, const std::string& disc = {}) {
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+#if defined(__ANDROID__)
+    // A pick the previous process never saw (the game was killed behind the picker).
+    if (!own.tookFile) {
+      own.tookFile = true;
+      std::ifstream in(RemasteredPickFile(pick));
+      std::string uri;
+      if (picks.empty() && std::getline(in, uri) && !uri.empty()) {
+        picks = uri;
+      }
+    }
+#endif
+    if (!picks.empty()) {
+      own.image.swap(picks);
+      picks.clear();
+    }
+  }
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  const std::string& image = own.image.empty() ? disc : own.image;
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button(load)) {
+    OpenRemasteredDialog(pick);
+  }
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+#if defined(__ANDROID__)
+  const std::string name = own.image.empty() ? std::string() : RemasteredPickName(own.image);
+#else
+  const std::string name = own.image.substr(own.image.find_last_of("/\\") + 1);
+#endif
+  ImGui::TextDisabled("%s", !own.image.empty() ? name.c_str() : !disc.empty() ? "The disc you are playing" : "No disc loaded");
+  ImGui::BeginDisabled(image.empty());
+  if (ImGui::Button(import)) {
+    own.started = start(image) || !state.running;
+  }
+  ImGui::EndDisabled();
+  ImGui::EndDisabled();
+  DrawImported(status, modName);
+  DrawImportState(state, own.started);
+}
+
+#define kDiscFormats "Takes .iso, .gcm, .rvz, .wia, .gcz, .ciso, .wbfs and .tgc. No keys."
+// What a tab needs, under its header.
+void DrawNeeds(const char* text) {
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped("%s", text);
+  ImGui::PopStyleColor();
+}
+
+#if !defined(__ANDROID__)
+// Under a game's import, the HD textures of a pack for that game (PortCharacterTextures).
+void DrawTexturePack(const char* modName) {
+  static std::string sPicked, sFor; // sRemasteredPickMutex
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+    if (sFor == modName) {
+      picked.swap(sPicked);
+    }
+  }
+  if (!picked.empty()) {
+    PortCharacterTextures::Start(modName, picked);
+  }
+  const PortCharacterTextures::State state = PortCharacterTextures::Status();
+  const size_t installed = PortCharacterTextures::Installed(modName);
+  ImGui::PushID(modName);
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("HD texture pack...")) {
+    {
+      std::lock_guard lock(sRemasteredPickMutex);
+      sFor = modName;
+      sPicked.clear();
+    }
+    int count = 0;
+    SDL_Window** const windows = SDL_GetWindows(&count);
+    SDL_Window* const window = windows != nullptr && count > 0 ? windows[0] : nullptr;
+    SDL_free(windows);
+    SDL_ShowOpenFolderDialog(
+        [](void*, const char* const* folders, int) {
+          if (folders != nullptr && folders[0] != nullptr) {
+            std::lock_guard lock(sRemasteredPickMutex);
+            sPicked = folders[0];
+          }
+        },
+        nullptr, window, nullptr, false);
+  }
+  ItemHelp("Optional: the unpacked folder of a texture pack for this game, Dolphin's or a PC port's (tex1_... .dds or "
+           ".png). The characters imported from it take the pack's textures; only theirs are copied. Import the game "
+           "first, and pick the pack again after a new import. Prime's own characters take the pack in Video.");
+  if (installed != 0) {
+    ImGui::SameLine();
+    if (ImGui::Button("Remove##hd")) {
+      PortCharacterTextures::Remove(modName);
+    }
+  }
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  if (state.name == modName && (state.running || (state.finished && !state.ok))) {
+    ImGui::TextWrapped("%s", state.message.c_str());
+  } else if (installed != 0) {
+    ImGui::TextDisabled("%d HD textures", int(installed));
+  } else {
+    ImGui::TextDisabled("Optional");
+  }
+  ImGui::PopID();
+}
+#else
+void DrawTexturePack(const char*) {}
+#endif
+
+// The disc's own Space Pirates (port_prime_pirates_mod.h), from the disc being played.
+void DrawPrimePirates(const PortMods::Status& status) {
+  static bool sStarted = false;
+  const PortRemastered::ImportState state = PortRemastered::ImportStatus();
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Import##pirates")) {
+    sStarted = StartPrimePiratesImport() || !state.running;
+  }
+  ImGui::EndDisabled();
+  DrawImported(status, PortPrimePirates::kModName);
+  DrawImportState(state, sStarted);
+}
 } // namespace
 
 // The port's own mods, each with its import: Prime Remastered's models, Dread's Samus and Echoes' suits.
 void DrawBuiltinMods() {
   ImGui::SeparatorText("Built-in mods");
   const PortMods::Status& status = PortMods::CurrentStatus();
+  static DiscImport sEchoes, sPrime3, sHunters, sOtherM;
+  // Trilogy has Echoes and Corruption beside the game played from it.
+  const std::string trilogy = PortDisc::IsTrilogy(PortDisc::Current()) ? PortDiscVerify::ImagePath() : "";
   // One prod.keys serves both imports, so the page has one row for it, above both sections and
   // inside neither: it stays visible whichever of them is open, and neither section owns it.
   DrawImportKeys();
+  if (StartSection("Mods", "Metroid Prime")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime")) {
+    ImGui::Indent();
+    DrawNeeds("Needs nothing else: the Space Pirates come from the disc you are playing.");
+    DrawPrimePirates(status);
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime 2: Echoes")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes")) {
+    ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime 2: Echoes (GameCube) or Metroid Prime Trilogy (Wii), tested with the USA ones: "
+              "Samus' suits, Dark Samus and the pirates. " kDiscFormats);
+    DrawDiscImport(status, PortEchoesSuits::kModName, "Load disc##echoes", "Import##echoes", kEchoesPick, sEchoesPick,
+                   &StartEchoesSuitsImport, sEchoes, trilogy);
+    DrawTexturePack(PortEchoesSuits::kModName);
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime 3: Corruption")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime 3: Corruption")) {
+    ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime 3: Corruption or Metroid Prime Trilogy (both Wii), tested with the USA ones: "
+              "Samus' suits, the hunters, the Federation and the pirates. " kDiscFormats);
+    DrawDiscImport(status, PortPrime3Suits::kModName, "Load disc##prime3", "Import##prime3", kPrime3Pick, sPrime3Pick,
+                   &StartPrime3SuitsImport, sPrime3, trilogy);
+    DrawTexturePack(PortPrime3Suits::kModName);
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime Hunters")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime Hunters")) {
+    ImGui::Indent();
+    DrawNeeds("Needs Metroid Prime Hunters (Nintendo DS) as a .nds file: the seven hunters. No keys.");
+    DrawDiscImport(status, PortHunters::kModName, "Load disc##hunters", "Import##hunters", kHuntersPick, sHuntersPick,
+                   &StartHuntersImport, sHunters);
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid: Other M")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid: Other M")) {
+    ImGui::Indent();
+    DrawNeeds("Needs Metroid: Other M (Wii), tested with the USA one: Samus and the soldiers. " kDiscFormats);
+    DrawDiscImport(status, PortOtherM::kModName, "Load disc##other-m", "Import##other-m", kOtherMPick, sOtherMPick,
+                   &StartOtherMImport, sOtherM);
+    DrawTexturePack(PortOtherM::kModName);
+    ImGui::Unindent();
+  }
   // MP_DEBUG_TAB=Mods/<section>, and the old Remastered and Dread page names, open one of these.
   if (StartSection("Mods", "Prime Remastered")) {
     ImGui::SetNextItemOpen(true);
@@ -372,53 +603,21 @@ void DrawBuiltinMods() {
   // A sibling of the Prime section, at the same level: neither import sits under the other.
   if (ImGui::CollapsingHeader("Metroid Dread")) {
     ImGui::Indent();
-    DrawBuiltinModToggle(PortDreadSamus::kModName, "Use the Dread Suit models",
-                         ModImportStale(status, PortDreadSamus::kModName));
-    bool cannon = PortDreadSamus::FirstPersonCannonShown();
-    if (ImGui::Checkbox("Dread arm cannon in first person", &cannon)) {
-      PortDreadSamus::SetFirstPersonCannonShown(cannon);
-      MarkDirty();
-    }
-    ItemHelp("Off keeps Prime's own arm cannon in first person; the Dread Suit bodies stay. Applies at once.");
-    ImGui::SeparatorText("Import");
+    DrawNeeds("Needs Metroid Dread (Switch) as .nsp or .xci, and your console's prod.keys above: Samus' suits.");
     DrawDreadSamusImport();
     ImGui::Unindent();
   }
-  if (StartSection("Mods", "Metroid Prime 2: Echoes")) {
+  if (StartSection("Mods", "Metroid Prime Trilogy")) {
     ImGui::SetNextItemOpen(true);
   }
-  if (ImGui::CollapsingHeader("Metroid Prime 2: Echoes")) {
+  if (ImGui::CollapsingHeader("Metroid Prime Trilogy")) {
     ImGui::Indent();
-    DrawBuiltinModToggle(PortEchoesSuits::kModName, "Use the Echoes Suit models",
-                         ModImportStale(status, PortEchoesSuits::kModName));
-    bool cannon = PortEchoesSuits::FirstPersonCannonShown();
-    if (ImGui::Checkbox("Echoes arm cannon in first person", &cannon)) {
-      PortEchoesSuits::SetFirstPersonCannonShown(cannon);
-      MarkDirty();
-    }
-    ItemHelp("Off keeps Prime's own arm cannon in first person; the Echoes Suit bodies stay. Applies the next "
-             "time a beam is selected.");
-    bool dark = PortEchoesSuits::PlayAsDarkSamus();
-    if (ImGui::Checkbox("Play as Dark Samus", &dark)) {
-      PortEchoesSuits::SetPlayAsDarkSamus(dark);
-      MarkDirty();
-    }
-    ItemHelp("Dark Samus's body in place of every suit's, in third person, cutscenes and the pause screen. "
-             "The first-person arm and the Morph Ball stay the suit's.");
-    // A stale import has no Dark Samus to serve: its own note asks for the re-import.
-    const auto echoes = std::find_if(status.mods.begin(), status.mods.end(), [](const PortMods::ModInfo& m) {
-      return m.name == PortEchoesSuits::kModName;
-    });
-    if (echoes != status.mods.end() && echoes->enabled && !ModImportStale(status, PortEchoesSuits::kModName) &&
-        dark != PortEchoesSuits::DarkSamusServed()) {
-      ImGui::TextColored(ThemeWarnColor(), "Reload the mods to apply.");
-      ImGui::SameLine();
-      if (ImGui::SmallButton("Reload mods##echoes")) {
-        PortSaveState::RequestModReload();
-      }
-    }
-    ImGui::SeparatorText("Import");
-    DrawEchoesSuitsImport();
+    DrawBuiltinModToggle(PortTrilogyHud::kModName, "Use the Trilogy import", false);
+    DrawNeeds("Needs Metroid Prime Trilogy (Wii). Look then picks the classic game or the one the port shows from that "
+              "disc: HUD, crosshair, scan visor, pause screen, radial menus and widescreen videos. Its French, German, "
+              "Spanish and Italian text comes too if no languages were added before (F1 > Game > Language). About "
+              "400 MB. " kDiscFormats);
+    DrawTrilogyHudImport();
     ImGui::Unindent();
   }
 }

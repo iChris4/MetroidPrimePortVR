@@ -1,3 +1,7 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
+#include "port_characters_mod.h"
 #include "MetroidPrime/Player/CGrappleArm.hpp"
 
 #include "Kyoto/Animation/CSkinnedModel.hpp"
@@ -289,6 +293,7 @@ void CGrappleArm::Render(const CStateManager& mgr, const CVector3f& pos, const C
                          const CActorLights* lights) const {
   if (CanRender()) {
 #ifdef TARGET_PC
+    PortTrooperLights::SetLeftArm(mgr.GetPlayerState()->GetCurrentSuitRaw());
     const CVector3f probePos = mgr.GetPlayer()->GetTranslation();
     const float probeXyz[3] = {probePos.GetX(), probePos.GetY(), probePos.GetZ()};
     const PortRoomEnv::ProbeOverrideScope probeScope(probeXyz);
@@ -910,7 +915,11 @@ void CGrappleArm::ResetAuxParams(bool resetGunController) {
 
 void CGrappleArm::AsyncLoadSuit(CStateManager& mgr) {
 
+#ifdef TARGET_PC
+  const int suit = PortCharacters::LookSuit(PortCharacters::kLeftArm, NWeaponTypes::get_current_suit(mgr));
+#else
   const int suit = NWeaponTypes::get_current_suit(mgr);
+#endif
   if (suit == x3a8_loadedSuit) {
     return;
   }

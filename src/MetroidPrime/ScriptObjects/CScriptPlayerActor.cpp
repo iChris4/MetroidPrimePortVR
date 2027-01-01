@@ -1,3 +1,7 @@
+#ifdef TARGET_PC
+#include "port_trooper_lights.h"
+#endif
+#include "port_characters_mod.h"
 #include "MetroidPrime/ScriptObjects/CScriptPlayerActor.hpp"
 #include "port_dread_samus_mod.h"
 #include "port_shell.h"
@@ -200,6 +204,10 @@ void CScriptPlayerActor::Think(float dt, CStateManager& mgr) {
     x34c_phazonOffsetAngle = CMath::ClampRadians(x34c_phazonOffsetAngle);
   }
   CScriptActor::Think(dt, mgr);
+#ifdef TARGET_PC
+  mPortEyes.Update(GetActive() && HasModelData() ? PortDreadSamus::CutsceneBody(x2e8_suitRes.GetCharacterNodeId()) : 0,
+                   HasModelData() ? GetModelData() : nullptr, GetTransform(), dt);
+#endif
 }
 
 void CScriptPlayerActor::Render(const CStateManager& mgr) const {
@@ -212,6 +220,7 @@ void CScriptPlayerActor::Render(const CStateManager& mgr) const {
   if (phazonSuit && !shell) {
     GXSetDstAlpha(GX_TRUE, 255);
   }
+  PortTrooperLights::SetBody(PortDreadSamus::CutsceneBody(x2e8_suitRes.GetCharacterNodeId()));
   CPhysicsActor::Render(mgr);
   // The Dread Samus body (port_dread_samus_mod.h) carries its own cannon: Prime's is not drawn on it.
   const bool gun = HasGunModelData() && HasModelData() &&
@@ -283,6 +292,9 @@ void CScriptPlayerActor::AddToRenderer(const CFrustumPlanes& frustum,
   TouchModels_Internal(mgr);
   if (GetActive()) {
     CActor::AddToRenderer(frustum, mgr);
+#ifdef TARGET_PC
+    mPortEyes.AddToRenderer();
+#endif
   }
 }
 
@@ -414,7 +426,11 @@ int CScriptPlayerActor::GetNextSuitCharIdx(const CStateManager& mgr) const {
 
 int CScriptPlayerActor::GetSuitCharIdx(const CStateManager& mgr,
                                        CPlayerState::EPlayerSuit suit) const {
+#ifdef TARGET_PC
+  int charIdx = PortCharacters::LookSuit(PortCharacters::kBody, suit);
+#else
   int charIdx = suit;
+#endif
   if (mgr.GetPlayerState()->GetIsFusionEnabled()) {
     switch (suit) {
     case CPlayerState::kPS_Power:

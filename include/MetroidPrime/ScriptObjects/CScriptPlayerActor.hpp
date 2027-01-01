@@ -1,6 +1,9 @@
 #ifndef _CSCRIPTPLAYERACTOR
 #define _CSCRIPTPLAYERACTOR
 
+#ifdef TARGET_PC
+#include "port_pirate_eyes.h"
+#endif
 #include "MetroidPrime/ScriptObjects/CScriptActor.hpp"
 
 #include "MetroidPrime/CAnimRes.hpp"
@@ -87,6 +90,9 @@ private:
   bool x354_31_deferOnlineLoad : 1;
   bool x355_24_areaTrackingLoad : 1;
   TUniqueId x356_nextPlayerActor;
+#ifdef TARGET_PC
+  PortPirateEyes mPortEyes;
+#endif
 };
 CHECK_SIZEOF(CScriptPlayerActor, (VERSION >= VERSION_GM8P_00 ? 0x368 : 0x358))
 

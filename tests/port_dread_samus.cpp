@@ -645,8 +645,11 @@ void TestTables() {
         PortDreadSamus::CutsceneSkin(PortDreadSamus::kPhazonCutsceneBody));
   CHECK(PortDreadSamus::DreadCinf(PortDreadSamus::kPhazonCutsceneAlias) ==
         PortDreadSamus::DreadCinf(PortDreadSamus::kPhazonCutsceneBody));
-  CHECK(PortDreadSamus::InGameBody(4) == 0 && PortDreadSamus::CutsceneBody(4) == 0 &&
-        PortDreadSamus::DollBody(4) == 0);
+  // The Fusion Suit's place, the Flying Pirate's; none past it.
+  CHECK(PortDreadSamus::InGameBody(4) == 0x39801E33 && PortDreadSamus::CutsceneBody(4) == 0x33933FE9 &&
+        PortDreadSamus::DollBody(4) == 0x0950C79D);
+  CHECK(PortDreadSamus::InGameBody(5) == 0 && PortDreadSamus::CutsceneBody(5) == 0 &&
+        PortDreadSamus::DollBody(5) == 0);
 }
 
 void TestBallOwnership() {

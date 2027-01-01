@@ -420,6 +420,13 @@ CTextExecuteBuffer::BuildRenderBufferPages(const CVector2i& extent) const {
         ++pageEnd;
       }
     }
+#ifdef TARGET_PC
+    // Port: something taller than the pane (a button's picture in Trilogy's low message pane) never
+    // fits a page. It gets one of its own; retail would try it for ever.
+    if (pageEnd == it) {
+      ++pageEnd;
+    }
+#endif
     pages.push_back(BuildRenderBufferPage(x0_instructions.begin(), it, pageEnd));
     it = pageEnd;
   }
