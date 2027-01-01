@@ -19,6 +19,7 @@
 #include "MetroidPrime/Player/CPlayer.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptDock.hpp"
 #include "MetroidPrime/ScriptObjects/CScriptDoor.hpp"
+#include "MetroidPrime/ScriptObjects/CScriptRelay.hpp"
 #include "MetroidPrime/TCastTo.hpp"
 
 #include <cmath>
@@ -924,6 +925,12 @@ int ApplyEntityFields(CStateManager& mgr, CEntity& ent, const std::string& data)
   const int classes = r.U8();
   const size_t start = r.pos;
   const TUniqueId uid = ent.GetUniqueId();
+  // A relay its room fired while it loaded waits in the state manager's queue, which is empty in
+  // every save. It leaves it here, by its own link to the next: given the saved count (0) there, it
+  // never left, and CStateManager::Update went round it for ever.
+  if (CScriptRelay* relay = dynamic_cast< CScriptRelay* >(&ent)) {
+    relay->UpdateObjectRef(mgr);
+  }
   // The plain fields go in before the codecs too, so the saved state's Activate starts
   // from the saved fields (a path searched to the saved destination, a saved target),
   // and again after, over what entering the states changed. Counts the writes that changed
