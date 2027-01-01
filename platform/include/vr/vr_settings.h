@@ -56,6 +56,8 @@ struct PortVrSettings {
     int custom_move_hand = 0;
     int custom_look_hand = 1;
     int custom_visor_hand = 0;
+    int custom_gesture_hand = 0; // follow selector, left, right
+    int custom_disable_turn = 0; // preserve vertical stick bindings
     int custom_visor_mode = 0; // 0 near-head gesture; 1 hold selector; 2 physical buttons only
 #define VR_BIND(name, initial, group, label) int custom_##name = initial;
 #include "vr/vr_controller_bindings.inc"

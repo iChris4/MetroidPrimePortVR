@@ -91,14 +91,18 @@ void ShowControllerLayout(TabContext& ctx) {
   menuHoldNote->setWordWrap(true); group("System")->addRow(menuHoldNote);
   auto* move = row("vr_custom_move_hand", "Movement stick / trackpad", "On foot");
   auto* look = row("vr_custom_look_hand", "Look / turn stick / trackpad", "On foot");
+  auto* turn = row("vr_custom_disable_turn", "Stick turning", "On foot");
+  turn->addItem("Enabled", 0); turn->addItem("Off", 1);
+  auto* gesture = row("vr_custom_gesture_hand", "Controller near head", "Visors");
+  gesture->addItem("Same as visor stick", 0); gesture->addItem("Left", 1); gesture->addItem("Right", 2);
   auto* visor = row("vr_custom_visor_hand", "Visor selector stick / trackpad", "Visors");
   for (auto* combo : {move, look, visor}) { combo->addItem("Left", 0); combo->addItem("Right", 1); }
   auto* mode = row("vr_custom_visor_mode", "Visor selection method", "Visors");
   mode->addItem("Controller near head + visor stick", 0);
   mode->addItem("Hold visor selector button + visor stick", 1);
   mode->addItem("Physical D-pad / assigned visor buttons only", 2);
-  auto* visorNote = new QLabel(QObject::tr("Direct visor bindings below work in every mode. With Hold selected, moving "
-      "the visor stick changes visors only while its selector button is held. Its movement, turn and jump inputs are suppressed meanwhile."));
+  auto* visorNote = new QLabel(QObject::tr("Direct visor bindings work in every mode. To walk while selecting, assign movement and visors to different sticks. "
+      "Only the visor stick is reserved during selection."));
   visorNote->setStyleSheet("color: #f0a12a;");
   visorNote->setWordWrap(true); group("Visors")->addRow(visorNote);
   auto* beamNote = new QLabel(QObject::tr("Hold Beam select and swing the weapon controller to choose a beam."));
@@ -177,6 +181,7 @@ void ShowControllerLayout(TabContext& ctx) {
 #include "vr/vr_controller_bindings.inc"
 #undef VR_BIND
     values["vr_custom_move_hand"] = 0; values["vr_custom_look_hand"] = 1;
+    values["vr_custom_gesture_hand"] = 0; values["vr_custom_disable_turn"] = 0;
     values["vr_custom_visor_hand"] = 0; values["vr_custom_visor_mode"] = 0;
     const auto set = [&](const char* key, int value) { values[key] = value; };
     if (!ctx.model.Bool("vr_use_right_hand")) {

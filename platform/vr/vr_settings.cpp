@@ -186,6 +186,7 @@ const Field kFields[] = {
 
     VR_INT(custom_label_profile, 0, 6),
     VR_INT(custom_move_hand, 0, 1), VR_INT(custom_look_hand, 0, 1),
+    VR_INT(custom_gesture_hand, 0, 2), VR_INT(custom_disable_turn, 0, 1),
     VR_INT(custom_visor_hand, 0, 1), VR_INT(custom_visor_mode, 0, 2),
 #define VR_BIND(name, initial, group, label) VR_INT(custom_##name, 0, 36),
 #include "vr/vr_controller_bindings.inc"

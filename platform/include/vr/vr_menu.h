@@ -1416,7 +1416,7 @@ inline std::array<std::string,16> LayoutLines(const PortVrSettings& v) {
         "PAUSE: "+mapped(v.custom_pause,off+2), "VR MENU: "+menu,
         "HOLD CANNON: "+input(off+4), "LOCK/GRAPPLE: "+mapped(v.custom_lock,off+3),
         "MAP: "+mapped(v.custom_map,StickClickOpensMap(v) ? 21 : 0),
-        std::string("LOOK/TURN: ")+(lookRight ? "R STICK" : "L STICK"),
+        custom && v.custom_disable_turn ? std::string("STICK TURN: OFF") : std::string("LOOK/TURN: ")+(lookRight ? "R STICK" : "L STICK"),
         "BEAM SELECT: "+mapped(v.custom_beam,weapon+2),
         "SHOOT: "+mapped(v.custom_shoot,weapon+3),
         "MISSILES: "+mapped(v.custom_missile,v.grip_inputs_enabled ? weapon+4 : 0),
@@ -1426,21 +1426,27 @@ inline std::array<std::string,16> LayoutLines(const PortVrSettings& v) {
 inline std::array<std::string,3> LayoutHelp(const PortVrSettings& v) {
     auto panel = LayoutInput(v.custom_layout_enabled ? v.custom_height : 21,
                                   v.custom_layout_enabled ? v.custom_label_profile : 5);
+    std::string visorHelp;
+    if (v.custom_layout_enabled && v.custom_visor_mode == 0 && v.xr_dpad_enabled) {
+        const bool right = v.custom_gesture_hand ? v.custom_gesture_hand == 2 : v.custom_visor_hand == 1;
+        visorHelp = std::string("VISORS: ") + (right ? "R" : "L") + " HAND NEAR HEAD + " +
+                    (v.custom_visor_hand ? "R" : "L") + " STICK";
+    }
     if ((v.custom_layout_enabled ? v.custom_height : 21) == 0)
         return {"PANEL/HEIGHT: UNASSIGNED - ASSIGN IN CUSTOM CONTROLS",
                 "GRAPPLE: AIM OFFHAND AT A GRAPPLE POINT AND HOLD LOCK-ON.",
-                ""};
+                visorHelp};
     if (panel.size() >= 6 && panel.compare(panel.size()-6,6," CLICK")==0)
         panel.resize(panel.size()-6);
     if (StickClickOpensMap(v)) {
         const std::string off = v.use_right_hand ? "L" : "R";
         return {"CLICK "+panel+" FOR THE MAP - HOLD TO RESET HEIGHT",
                 "GRAPPLE: AIM OFFHAND AT A GRAPPLE POINT AND HOLD LOCK-ON.",
-                "VISORS: "+off+" STICK BESIDE YOUR HEAD - "+off+" TRIGGER THERE SCANS"};
+                v.custom_layout_enabled ? visorHelp : "VISORS: "+off+" STICK BESIDE YOUR HEAD - "+off+" TRIGGER THERE SCANS"};
     }
     return {"CLICK "+panel+" FOR VISORS/MAP - HOLD TO RESET HEIGHT",
             "GRAPPLE: AIM OFFHAND AT A GRAPPLE POINT AND HOLD LOCK-ON.",
-            ""};
+            visorHelp};
 }
 inline void DrawLayoutTextPage(Pixels& pixels, const PortVrSettings& v) {
     constexpr int width=kWidth, height=kMenuHeight;
@@ -1733,6 +1739,7 @@ inline void ResetCustomControllerLayout(PortVrSettings& v) {
 
     v.custom_label_profile = d.custom_label_profile;
     v.custom_move_hand = d.custom_move_hand; v.custom_look_hand = d.custom_look_hand;
+    v.custom_gesture_hand = d.custom_gesture_hand; v.custom_disable_turn = d.custom_disable_turn;
     v.custom_visor_hand = d.custom_visor_hand; v.custom_visor_mode = d.custom_visor_mode;
 #define VR_BIND(name, initial, group, label) v.custom_##name = d.custom_##name;
 #include "vr/vr_controller_bindings.inc"

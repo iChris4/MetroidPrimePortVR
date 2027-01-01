@@ -135,9 +135,12 @@ inline Words WordsFor(const Picture& shown, About about, bool again, const Contr
             words.instruction = PickVisor(c, *shown.toward, L"its icon");
         } else if (c.gesture_hold != 0) {
             words.instruction = L"hold " + NameAndPicture(c, c.gesture_hold) + L" and push " +
-                                StickName(c.gesture_right, c.labels);
+                                StickName(c.selector_right, c.labels);
         } else if (c.at_head) {
-            words.instruction = L"push " + StickName(c.gesture_right, c.labels) + L" beside your head";
+            words.instruction = L"push " + StickName(c.selector_right, c.labels);
+            words.instruction += c.gesture_right == c.selector_right ? L" beside your head" :
+                                 c.gesture_right ? L" with your right hand beside your head" :
+                                                   L" with your left hand beside your head";
         } else if (c.panel != 0) {
             words.instruction = L"click " + ControlName(c.panel, c.labels);
         }
@@ -300,7 +303,7 @@ inline int PicturedControl(const Picture& shown, About about, bool again, const 
     case Button::CStick: return ball ? 0 : c.beam;
     case Button::DPad:
         if (const int direct = shown.toward ? c.visors[static_cast<size_t>(*shown.toward)] : 0; direct != 0) return direct;
-        if (c.at_head || c.gesture_hold != 0) return StickControl(c.gesture_right, shown.toward);
+        if (c.at_head || c.gesture_hold != 0) return StickControl(c.selector_right, shown.toward);
         return c.panel;
     default: return WordsFor(shown, about, again, c).control;
     }

@@ -307,6 +307,8 @@ void TestDefaultsMatchGame() {
   expected.emplace_back("vr_custom_label_profile", FormatInt(s.custom_label_profile));
   expected.emplace_back("vr_custom_move_hand", FormatInt(s.custom_move_hand));
   expected.emplace_back("vr_custom_look_hand", FormatInt(s.custom_look_hand));
+  expected.emplace_back("vr_custom_gesture_hand", FormatInt(s.custom_gesture_hand));
+  expected.emplace_back("vr_custom_disable_turn", FormatInt(s.custom_disable_turn));
   expected.emplace_back("vr_custom_visor_hand", FormatInt(s.custom_visor_hand));
   expected.emplace_back("vr_custom_visor_mode", FormatInt(s.custom_visor_mode));
 #define VR_BIND(name, initial, group, label) expected.emplace_back("vr_custom_" #name, FormatInt(s.custom_##name));
@@ -449,6 +451,7 @@ void TestRangesInsideGameClamps() {
       {"vr_wrist_roll", -180.00f, 180.00f},
       {"vr_custom_label_profile", 0.f, 6.f},
       {"vr_custom_move_hand", 0.f, 1.f}, {"vr_custom_look_hand", 0.f, 1.f},
+      {"vr_custom_gesture_hand", 0.f, 2.f}, {"vr_custom_disable_turn", 0.f, 1.f},
       {"vr_custom_visor_hand", 0.f, 1.f}, {"vr_custom_visor_mode", 0.f, 2.f},
 #define VR_BIND(name, initial, group, label) {"vr_custom_" #name, 0.f, 36.f},
 #include "vr/vr_controller_bindings.inc"

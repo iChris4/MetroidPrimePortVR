@@ -92,9 +92,11 @@ object ControllerLayoutDialog {
         pages.getValue("Input sensitivity").addView(help("Lower values activate sooner; higher values need more travel or pressure. The stick threshold controls stick-up jump and other assigned stick directions, without changing movement or turning. Digital-only controls use their click instead."))
         val move = row(pages.getValue("On foot"), "vr_custom_move_hand", "Movement stick / trackpad", listOf("Left", "Right"))
         val look = row(pages.getValue("On foot"), "vr_custom_look_hand", "Look / turn stick / trackpad", listOf("Left", "Right"))
+        val turn = row(pages.getValue("On foot"), "vr_custom_disable_turn", "Stick turning", listOf("Enabled", "Off"))
+        val gesture = row(pages.getValue("Visors"), "vr_custom_gesture_hand", "Controller near head", listOf("Same as visor stick", "Left", "Right"))
         row(pages.getValue("Visors"), "vr_custom_visor_hand", "Visor selector stick / trackpad", listOf("Left", "Right"))
         val mode = row(pages.getValue("Visors"), "vr_custom_visor_mode", "Visor selection method", listOf("Controller near head + visor stick", "Hold visor selector button + visor stick", "Physical D-pad / assigned visor buttons only"))
-        pages.getValue("Visors").addView(help("Hold mode suppresses movement, turning and jumping from the visor stick while its button is held. Direct visor buttons work in all modes."))
+        pages.getValue("Visors").addView(help("To walk while selecting, assign movement and visors to different sticks. Only the visor stick is reserved during selection. Direct visor buttons work in all modes."))
         sectionPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val active = groups.keys.toList()[position]; pages.forEach { (name, page) -> page.visibility = if (name == active) View.VISIBLE else View.GONE }
@@ -105,6 +107,7 @@ object ControllerLayoutDialog {
             thresholds.values.forEach { it.progress = 50 }
             menuLongPress.isChecked = false; menuHold.progress = 99
             bindings.forEach { rows.getValue(it.key).setSelection(it.initial) }
+            turn.setSelection(0); gesture.setSelection(0)
             move.setSelection(0); look.setSelection(1); mode.setSelection(0); rows.getValue("vr_custom_visor_hand").setSelection(0)
             if (!LauncherSettings.bool("vr_use_right_hand")) {
                 for (name in listOf("shoot", "lock", "missile", "map", "morph", "pause", "beam", "bomb", "unmorph")) {

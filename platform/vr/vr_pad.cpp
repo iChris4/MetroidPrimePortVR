@@ -394,7 +394,10 @@ float ApplyGameplay(const OpenXRControllerState& left, const OpenXRControllerSta
         pad.stickX = ToStick(move.thumbstick_x);
     } else {
         float turn = settings.directional_movement_enabled && !grapple ? 0.0f : move.thumbstick_x;
-        if (!settings.snap_turn_enabled && !modifier) {
+        const bool turnDisabled = custom && settings.custom_disable_turn && !grapple;
+        if (turnDisabled) {
+            turn = 0.f;
+        } else if (!settings.snap_turn_enabled && !modifier) {
             // Grapple steering stays on the game's ordinary swing input.
             const float sensitivity = grapple ? std::min(settings.look_yaw_sensitivity, 1.0f)
                                               : settings.look_yaw_sensitivity;
@@ -660,10 +663,12 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     VisorDpad::Output visor;
     {
         const OpenXRControllerState& hand = snapshot.controllers[visor_hand];
+        const auto& gesture = settings.custom_layout_enabled && settings.custom_gesture_hand != 0
+            ? snapshot.controllers[settings.custom_gesture_hand == 2 ? 1 : 0] : hand;
         VisorDpad::Input in;
-        in.armed = settings.xr_dpad_enabled && gameplay && hand.connected && hand.aim_pose.valid &&
+        in.armed = settings.xr_dpad_enabled && gameplay && hand.connected && gesture.connected && gesture.aim_pose.valid &&
                    snapshot.head_pose.valid;
-        in.near_head = in.armed && VisorDpad::HandNearHead(hand.aim_pose.position, snapshot.head_pose.position,
+        in.near_head = in.armed && VisorDpad::HandNearHead(gesture.aim_pose.position, snapshot.head_pose.position,
                                                            settings.xr_dpad_head_radius,
                                                            settings.xr_dpad_head_y_below);
         in.stick_x = hand.thumbstick_x;
@@ -675,7 +680,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
             const bool holdMode = settings.custom_visor_mode == 1;
             const bool held = ControllerLayout::Pressed(snapshot.controllers, settings.custom_visor_hold, ControllerLayout::Thresholds(settings));
             in.armed = gameplay && hand.connected && settings.custom_visor_mode != 2 &&
-                       (holdMode ? held : (settings.xr_dpad_enabled && hand.aim_pose.valid && snapshot.head_pose.valid));
+                       (holdMode ? held : (gesture.connected && settings.xr_dpad_enabled && gesture.aim_pose.valid && snapshot.head_pose.valid));
             if (holdMode) {
                 in.near_head = held;
                 if (!held) g_visor.Reset();
@@ -755,7 +760,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
         const uint32_t look_hand = settings.custom_layout_enabled ? settings.custom_look_hand : settings.directional_movement_use_right_stick ? 0u : 1u;
         const OpenXRControllerState& hand = snapshot.controllers[look_hand];
         SnapTurn::Input in;
-        in.enabled = settings.snap_turn_enabled;
+        in.enabled = settings.snap_turn_enabled && !(settings.custom_layout_enabled && settings.custom_disable_turn);
         in.connected = hand.connected;
         in.stick_x = hand.thumbstick_x;
         in.near_head = (look_hand == visor_hand && visor.zone) ||
@@ -775,9 +780,8 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
     // Directional movement: the move stick read along its controller's heading
     // (or the head's), for the ticks' CPlayer::ComputeMovement. In an orbit
     // lock the stick is the game's orbit strafe, as PrimedGun stood down while
-    // the lock was held on a target, and in a grapple the swing's. With the
-    // off hand at the head nothing walks, whichever stick moves: PrimedGun's
-    // rule too.
+    // the lock was held on a target, and in a grapple the swing's. Custom layouts reserve only the visor
+    // selector stick, independently of which controller is beside the head.
     {
         const OpenXRControllerState& hand = settings.directional_movement_use_right_stick ? right : left;
         const OpenXRPoseState& pose =
@@ -787,7 +791,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
                       pose.valid;
         if (g_move.owns) {
             g_move.heading = DirectionalMove::Heading(pose.orientation);
-            if (!visor.zone) {
+            if (!visor.zone || (settings.custom_layout_enabled && settings.custom_move_hand != settings.custom_visor_hand)) {
                 g_move.wish = DirectionalMove::FromStick(g_move.heading, hand.thumbstick_x, hand.thumbstick_y,
                                                          settings.directional_movement_deadzone);
             }
@@ -796,7 +800,7 @@ void VrPadUpdate(const CStateManager* mgr) noexcept {
             g_move.air_accel = settings.directional_movement_air_accel;
         }
     }
-    // While the hand is at the head its stick is the D-pad's alone: no walking,
+    // During selection the visor stick is the D-pad's alone: no walking,
     // strafing, turning or jumping from it.
     if (visor.zone) {
         OpenXRControllerState& hand = visor_hand == 0 ? left : right;

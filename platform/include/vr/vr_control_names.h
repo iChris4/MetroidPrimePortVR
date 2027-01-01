@@ -123,6 +123,7 @@ struct Controls {
     bool off_right = false;  // the hand without the cannon is the right one
     // The visors.
     bool at_head = false;               // the visor gesture works at the head
+    bool selector_right = false;
     bool gesture_right = false;         // with the right hand
     int gesture_hold = 0;               // a custom layout's control to hold for it instead
     std::array<int, 4> visors{};        // a custom layout's controls for the visors, by Toward
@@ -165,7 +166,7 @@ inline Controls ControlsFor(const PortVrSettings& s, int family = 0) noexcept {
         c.pause = off + 2;
         c.move_right = s.directional_movement_use_right_stick;
         c.at_head = s.xr_dpad_enabled;
-        c.gesture_right = c.off_right;
+        c.selector_right = c.gesture_right = c.off_right;
         (StickClickOpensMap(s) ? c.map : c.panel) = 21; // the right stick's click
         c.bomb = weapon + 1;
         c.unmorph = off + 1;
@@ -190,7 +191,8 @@ inline Controls ControlsFor(const PortVrSettings& s, int family = 0) noexcept {
     c.pause = s.custom_pause;
     c.move_right = s.custom_move_hand == 1;
     c.at_head = s.xr_dpad_enabled && s.custom_visor_mode == 0;
-    c.gesture_right = s.custom_visor_hand == 1;
+    c.selector_right = s.custom_visor_hand == 1;
+    c.gesture_right = s.custom_gesture_hand ? s.custom_gesture_hand == 2 : c.selector_right;
     c.gesture_hold = s.custom_visor_mode == 1 ? s.custom_visor_hold : 0;
     c.visors = {s.custom_visor_up, s.custom_visor_right, s.custom_visor_down, s.custom_visor_left};
     c.panel = s.custom_height;
@@ -233,11 +235,13 @@ inline std::wstring NameAndPicture(const Controls& c, int binding) {
 // How to put a visor up, as an instruction: "press the left grip". `icon` is what to touch on the
 // quick panel. Empty when no control does it.
 inline std::wstring PickVisor(const Controls& c, Toward toward, std::wstring_view icon) {
-    const std::wstring stick = L"push " + StickName(c.gesture_right, c.labels) + L" " + Name(toward);
+    const std::wstring stick = L"push " + StickName(c.selector_right, c.labels) + L" " + Name(toward);
     if (const std::wstring direct = NameAndPicture(c, c.visors[static_cast<size_t>(toward)]); !direct.empty()) {
         return L"press " + direct;
     }
     if (c.gesture_hold != 0) return L"hold " + NameAndPicture(c, c.gesture_hold) + L" and " + stick;
+    if (c.at_head && c.gesture_right != c.selector_right)
+        return std::wstring(L"raise the ") + (c.gesture_right ? L"right" : L"left") + L" controller beside your head and " + stick;
     if (c.at_head) return stick + L" beside your head";
     if (c.panel != 0) {
         return L"click " + ControlName(c.panel, c.labels) + L" and touch " + std::wstring(icon) + L" with your " +

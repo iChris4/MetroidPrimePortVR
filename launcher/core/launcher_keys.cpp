@@ -37,6 +37,8 @@ constexpr KeyInfo kKeys[] = {
     {"vr_custom_label_profile", K::Int, "0", 0, 6, 1},
     {"vr_custom_move_hand", K::Int, "0", 0, 1, 1},
     {"vr_custom_look_hand", K::Int, "1", 0, 1, 1},
+    {"vr_custom_gesture_hand", K::Int, "0", 0, 2, 1},
+    {"vr_custom_disable_turn", K::Int, "0", 0, 1, 1},
     {"vr_custom_visor_hand", K::Int, "0", 0, 1, 1},
     {"vr_custom_visor_mode", K::Int, "0", 0, 2, 1},
 #define VR_BIND(name, initial, group, label) {"vr_custom_" #name, K::Int, #initial, 0, 36, 1},
