@@ -1,4 +1,7 @@
 #include "MetroidPrime/Enemies/CChozoGhost.hpp"
+#ifdef TARGET_PC
+#include "port_debug.h"
+#endif
 
 #include "Kyoto/Animation/CInt32POINode.hpp"
 #include "Kyoto/Animation/CPASAnimParmData.hpp"
@@ -626,7 +629,13 @@ void CChozoGhost::Run(CStateManager& mgr, EStateMsg msg, float arg) {
       break;
     }
 
-    const float movement = arg * x138_velocity.Magnitude();
+    // The slide starts 2.5 retail frames before arrival. A shorter lookahead
+    // at high Sim Hz can leave the ghost steering around the cover point.
+    float frameTime = arg;
+#ifdef TARGET_PC
+    frameTime /= PortDebug::TickFrames();
+#endif
+    const float movement = frameTime * x138_velocity.Magnitude();
     const float range = x66c_ + movement * 2.5f;
     // TODO: These two vector temporaries use reversed stack slots.
     const CVector3f& translation = GetTranslation();

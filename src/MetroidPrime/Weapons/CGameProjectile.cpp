@@ -1,4 +1,7 @@
 #include "MetroidPrime/Weapons/CGameProjectile.hpp"
+#ifdef TARGET_PC
+#include "port_debug.h"
+#endif
 #include "Collision/CCollidableAABox.hpp"
 #include "Collision/CMaterialList.hpp"
 #include "Kyoto/Audio/CSfxManager.hpp"
@@ -350,7 +353,13 @@ CRayCastResult CGameProjectile::DoCollisionCheck(TUniqueId& idOut, CStateManager
 void CGameProjectile::UpdateProjectileMovement(float dt, CStateManager& mgr) {
   float useDt = dt;
   if (x2e4_26_waterUpdate) {
-    useDt = 37.5f * (dt * dt);
+    // One factor advances time, the other sets water drag at the retail
+    // 60 Hz rate. Normalize only the latter so local time scaling survives.
+    float frameTime = dt;
+#ifdef TARGET_PC
+    frameTime /= PortDebug::TickFrames();
+#endif
+    useDt = 37.5f * (dt * frameTime);
   }
   x298_previousPos = GetTranslation();
   x170_projectile.Update(useDt);
