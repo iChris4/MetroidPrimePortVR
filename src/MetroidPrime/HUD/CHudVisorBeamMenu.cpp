@@ -18,7 +18,7 @@
 #include "MetroidPrime/HUD/CSamusHud.hpp"
 #include "port_debug.h"
 #include "vr/vr_view.h"
-#include "port_disc.h"
+#include "port_trilogy_hud.h"
 #endif
 
 static const char* const skBaseWidgetNames[] = {"BaseWidget_VisorMenu", "BaseWidget_BeamMenu"};
@@ -38,7 +38,7 @@ static const int skMenuStringIndices[2][4] = {{0, 2, 1, 3}, {4, 5, 6, 7}};
 #ifdef TARGET_PC
 // @ fn_800E7DC0 / fn_800E8264: Trilogy reads the menu titles from STRG_Hud (CSamusHud+0x494).
 static const wchar_t* MenuString(int idx) {
-  return PortDisc::IsTrilogy(PortDisc::Current()) ? CSamusHud::PortHudStringAt(idx)
+  return PortTrilogyHud::Shown() ? CSamusHud::PortHudStringAt(idx)
                                                    : gpStringTable->GetString(idx);
 }
 #else
@@ -94,7 +94,7 @@ CHudVisorBeamMenu::CHudVisorBeamMenu(CGuiFrame& frame, EVisorBeamMenu type,
   }
 #ifdef TARGET_PC
   // @ fn_800E7DC0: Trilogy turns the title pane's depth test off (+0xB6 &= ~1).
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::Shown()) {
     x20_textpane_menu->SetDepthTest(false);
   }
 #endif
@@ -207,7 +207,7 @@ void CHudVisorBeamMenu::Update(float dt, const bool init) {
   // @ fn_800E84DC (800E8630..800E867C): Trilogy takes the inactive and lozenge colours with alpha
   // 0, so only the selected icon shows once the menu settles. Keep the full
   // corner menus available when the port's optional radial menus are disabled.
-  const bool trilogy = PortDisc::IsTrilogy(PortDisc::Current());
+  const bool trilogy = PortTrilogyHud::Shown();
   const CColor triInactive = inactiveColor->WithAlphaOf(0.f);
   const CColor triLoz = lozColor->WithAlphaOf(0.f);
   if (trilogy && PortDebug::RadialMenus()) {
@@ -348,7 +348,7 @@ void CHudVisorBeamMenu::UpdateMenuWidgetTransform(int idx, CGuiWidget& widget, f
   // layout never shows there; without the radial menus every owned item shows, so they
   // take GC's D-pad / C-stick directions (Power and Combat up), not Power at the bottom.
   static const int skTrilogyItemSlots[2][4] = {{2, 1, 0, 3}, {2, 3, 0, 1}};
-  if (PortDisc::IsTrilogy(PortDisc::Current()) && PortDebug::RadialMenus()) {
+  if (PortTrilogyHud::Shown() && PortDebug::RadialMenus()) {
     idx = skTrilogyItemSlots[x4_type][idx];
   } else
 #endif

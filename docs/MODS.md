@@ -263,7 +263,7 @@ each), named by Remastered's language codes (`EUFR`, `EUSP`, `EUGE`, `EUIT`, `EU
   the disc's wording: a PAL disc's own translation where it has one, else English.
 - A PAL disc's French, German, Spanish and Italian work without the mod too.
 - Without the mod a USA disc stays in English unless a PAL image's languages are added: F1 > Game
-  > Language > "Add languages from a PAL disc..." (or `--import-pal-languages <image>`) reads the
+  > Language > "Add languages from a PAL or Trilogy disc..." (or `--import-pal-languages <image>`) reads the
   PAL image once and copies its French, German, Spanish and Italian text tables and fonts to
   `<user>/languages/`. The game keeps running from the USA disc, and the PAL image isn't needed
   afterwards. "Remove" deletes the copy. The same pass adds the PAL disc's
@@ -344,6 +344,26 @@ camera.
   only.
 
 See [`docs/DREAD_SAMUS.md`](DREAD_SAMUS.md) for the import and its limits.
+
+### Metroid Prime Trilogy HUD, radial menus and languages
+
+Under F1 > Mods > Built-in mods > Metroid Prime Trilogy: the Wii version's HUD and radial beam and
+visor menus on a GameCube disc, from your own Trilogy image (USA `R3ME01` or PAL `R3MP01`). The port
+has their code; the import copies their frames, the HUD's text and the models, textures and fonts
+they use into the mod `trilogy-hud`. A resource whose id the GameCube disc has with other contents
+gets an id of its own, so the rest of the game is unchanged.
+
+- **Look** picks Classic (GameCube) or Trilogy (Wii), all of it at once (`trilogy_hud`, and the mod `trilogy-menu`):
+  as the port shows the game from a Trilogy disc. That is the HUD, the scan visor's lens and reticle, the aiming
+  cursor and the lock-on with its zones, the beam and visor menus, the pause screen's panels and its Wii, `???` in
+  the map's legend for the doors whose beam is not there yet, and the videos: title, file select, demos, game over
+  and endings. The visors change at once; the rest with the next game loaded, or **Apply**; the title's videos from
+  the next start.
+- The HUD's button pictures are the disc's, so they show the key or button in use, not the Wii
+  Remote's. An import made before this needs importing again.
+- **Use the radial menus**: bind Beam menu and Visor menu (Controls > Remap); see "Radial beam and
+  visor menus" in [`SETTINGS.md`](SETTINGS.md).
+- The image's [languages](#languages) are added too, unless some were imported already.
 
 ### Metroid Prime 2: Echoes suits
 

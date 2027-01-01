@@ -12,7 +12,9 @@
 #include "MetroidPrime/Player/CPlayerState.hpp"
 #include "MetroidPrime/SFX/UI.h"
 
+#include "port_disc.h"
 #include "port_radial.h"
+#include "port_trilogy_hud.h"
 
 #include <math.h>
 
@@ -52,7 +54,10 @@ static void Approach(bool on, float& value, float step) {
 // @ fn_800E04B4 / fn_800E8EDC
 CHudRadialSelect::CHudRadialSelect(EType type)
 : xPortType(type)
-, x0_token(rs_new TCachedToken< CGuiFrame >(gpSimplePool->GetObj(skFrameNames[type])))
+, x0_token(rs_new TCachedToken< CGuiFrame >(PortDisc::IsTrilogy(PortDisc::Current())
+                                                ? gpSimplePool->GetObj(skFrameNames[type])
+                                                // From the trilogy-hud mod.
+                                                : gpSimplePool->GetObj(SObjectTag('FRME', PortTrilogyHud::FindRoot(skFrameNames[type])->id))))
 , x4_frame(nullptr)
 , x8_open(0.f)
 , xC_hold(0.f)

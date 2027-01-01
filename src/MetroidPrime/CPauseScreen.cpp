@@ -33,7 +33,10 @@
 #include "MetroidPrime/Tweaks/CTweakPlayerRes.hpp"
 #include "rstl/StringExtras.hpp"
 #include "rstl/math.hpp"
+#include "port_disc.h"
+#include "port_mods.h"
 #include "port_photo.h"
+#include "port_trilogy_hud.h"
 #ifdef TARGET_PC
 #include "port_pause_lighting.h"
 #include "port_pointer_menu.h"
@@ -83,6 +86,17 @@ CPauseScreen::ESubScreen CPauseScreen::GetNextSubscreen(ESubScreen screen) {
   return kSS_ToGame;
 }
 
+#ifdef TARGET_PC
+// Port: with Trilogy's look, its panels, which let the game through. A mod's own frame goes first.
+static CAssetId PortPauseFrame() {
+  const CAssetId id = gpResourceFactory->GetResourceIdByName("FRME_PauseScreen")->GetId();
+  const bool trilogy = PortTrilogyHud::Shown() && !PortDisc::IsTrilogy(PortDisc::Current()) &&
+                       PortTrilogyHud::Has(PortTrilogyHud::kPause) &&
+                       PortMods::ResourceProvider(PortTrilogyHud::kPause.type, id).empty();
+  return trilogy ? PortTrilogyHud::kPause.id : id;
+}
+#endif
+
 CPauseScreen::CPauseScreen(int subscreen, const CDependencyGroup& suitDgrp,
                            const CDependencyGroup& ballDgrp)
 : x0_initialSubscreen(static_cast< ESubScreen >(subscreen))
@@ -102,7 +116,11 @@ CPauseScreen::CPauseScreen(int subscreen, const CDependencyGroup& suitDgrp,
 , x48_textpane_return(nullptr)
 , x4c_textpane_next(nullptr)
 , x50_textpane_back(nullptr)
+#ifdef TARGET_PC
+, x54_frmePauseScreenId(PortPauseFrame())
+#else
 , x54_frmePauseScreenId(gpResourceFactory->GetResourceIdByName("FRME_PauseScreen")->GetId())
+#endif
 , x58_frmePauseScreenBufSz(
       gpResourceFactory->ResourceSize(SObjectTag('FRME', x54_frmePauseScreenId)))
 , x5c_frmePauseScreenBuf(

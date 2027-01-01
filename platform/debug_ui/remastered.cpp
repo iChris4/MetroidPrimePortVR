@@ -4,6 +4,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_trilogy_hud.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
 #include "port_pointer.h"
@@ -101,19 +102,19 @@ void DrawPalLanguages() {
   const PortPalLanguages::State state = PortPalLanguages::Status();
   const int installed = PortPalLanguages::Installed();
   ImGui::BeginDisabled(state.running);
-  if (ImGui::Button(installed > 0 ? "Import the PAL languages again..." : "Add languages from a PAL disc...")) {
+  if (ImGui::Button(installed > 0 ? "Import the languages again..." : "Add languages from a PAL or Trilogy disc...")) {
     OpenRemasteredDialog(kPalLanguagesPick);
   }
   ImGui::EndDisabled();
-  ItemHelp("For a USA disc: pick your PAL Metroid Prime image (GM8P01) to add its French, German, "
-           "Spanish and Italian text and fonts. The full Flaahgra boss theme is added too. Restart "
-           "afterwards.");
+  ItemHelp("For a USA disc: pick your PAL Metroid Prime (GM8P01) or Metroid Prime Trilogy image to add its French, "
+           "German, Spanish and Italian text and fonts. A PAL image adds the full Flaahgra boss theme too. "
+           "Restart afterwards.");
   if (installed > 0 && !state.running) {
     ImGui::SameLine();
     if (ImGui::Button("Remove")) {
       PortPalLanguages::Remove();
     }
-    ImGui::SetItemTooltip("Deletes the imported PAL languages. Text already loaded stays until a restart.");
+    ImGui::SetItemTooltip("Deletes the imported languages. Text already loaded stays until a restart.");
   }
   if (state.running) {
     ImGui::TextDisabled("%s...", state.message.c_str());
@@ -126,7 +127,7 @@ void DrawPalLanguages() {
   } else if (!sStartError.empty()) {
     ImGui::TextColored(ThemeWarnColor(), "%s", sStartError.c_str());
   } else if (installed > 0) {
-    ImGui::TextDisabled("PAL languages added (%d text tables).", installed);
+    ImGui::TextDisabled("Languages added (%d text tables).", installed);
   }
 }
 
@@ -419,6 +420,15 @@ void DrawBuiltinMods() {
     }
     ImGui::SeparatorText("Import");
     DrawEchoesSuitsImport();
+    ImGui::Unindent();
+  }
+  if (StartSection("Mods", "Metroid Prime Trilogy")) {
+    ImGui::SetNextItemOpen(true);
+  }
+  if (ImGui::CollapsingHeader("Metroid Prime Trilogy")) {
+    ImGui::Indent();
+    DrawBuiltinModToggle(PortTrilogyHud::kModName, "Use the Trilogy import", false);
+    DrawTrilogyHudImport();
     ImGui::Unindent();
   }
 }

@@ -216,6 +216,17 @@ void TestImportedImageTextureIds() {
             "partial or embedded ids unchanged");
 }
 
+void TestImportedImages() {
+  const auto has = [](uint32_t id) { return id != 0xDE11525A && id != 0xFD49A515; };
+  std::wstring text = L"a &image=SI,1.0,0.68,FD49A515; b &image=DE11525A; c &image=SA,3.0,1.0,1.0,46434ED3,34E79314;";
+  CHECK_MSG(PortPalLanguages::AdaptImportedImages(text, has) &&
+                text == L"a &image=SI,0.70,0.68,05AF9CAA; b  c &image=SA,3.0,1.0,1.0,46434ED3,34E79314;",
+            "Wii buttons mapped, missing images taken out");
+  std::wstring same = L"&image=SI,0.70,0.68,05AF9CAA; x &image=DE11525A";
+  const std::wstring before = same;
+  CHECK_MSG(!PortPalLanguages::AdaptImportedImages(same, has) && same == before, "others unchanged");
+}
+
 }  // namespace
 
 int main() {
@@ -223,6 +234,7 @@ int main() {
   TestIsStringTable();
   TestFontTexture();
   TestImportedImageTextureIds();
+  TestImportedImages();
   if (port_test::Failures() == 0) {
     std::printf("port_pal_languages: ok\n");
   }

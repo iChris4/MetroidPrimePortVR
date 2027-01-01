@@ -120,8 +120,9 @@ void DrawControlsOptions() {
   if (ImGui::Checkbox("Radial beam and visor menus (Trilogy)", &radialMenus)) {
     SetRadialMenus(radialMenus);
   }
-  ItemHelp("With a Metroid Prime Trilogy disc: hold Beam menu or Visor menu (Remap) to open the "
-           "Wii's radial menu, point with the mouse, stick or C-stick, and let go to pick.");
+  ItemHelp("With a Metroid Prime Trilogy disc, or its menus imported (F1 > Mods > Built-in mods): hold Beam "
+           "menu or Visor menu (Remap) to open the Wii's radial menu, point with the mouse, stick or C-stick, "
+           "and let go to pick.");
 
   ImGui::SeparatorText("Aiming");
   if (ImGui::Checkbox("Auto-aim", &sAutoAim)) {

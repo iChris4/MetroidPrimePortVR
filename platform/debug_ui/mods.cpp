@@ -7,6 +7,7 @@
 #include "port_debug.h"
 #include "port_pointer.h"
 #include "port_mods.h"
+#include "port_trilogy_hud.h"
 #include "port_importers.h"
 #include "port_remastered_import.h"
 #include "port_remastered_storage.h"
@@ -532,6 +533,110 @@ void DrawDreadSamusImport() {
       ImGui::TextWrapped("%s", line.c_str());
     }
     ImGui::TreePop();
+  }
+}
+
+// Trilogy's HUD, radial beam and visor menus and languages for a GameCube disc (port_trilogy_hud.h).
+void DrawTrilogyHudImport() {
+  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+    ImGui::TextWrapped("This Trilogy disc has its own HUD, languages and radial menus (F1 > Controls > Options).");
+    return;
+  }
+  std::string picked;
+  {
+    std::lock_guard lock(sRemasteredPickMutex);
+#if defined(__ANDROID__)
+    // A pick the previous process never saw (the game was killed behind the picker).
+    static bool sTookFile = false;
+    if (!sTookFile) {
+      sTookFile = true;
+      std::ifstream in(RemasteredPickFile(kTrilogyPick));
+      std::string uri;
+      if (std::getline(in, uri) && !uri.empty()) {
+        sTrilogyPick = uri;
+      }
+    }
+#endif
+    picked.swap(sTrilogyPick);
+  }
+  if (!picked.empty()) {
+#if defined(__ANDROID__)
+    std::remove(RemasteredPickFile(kTrilogyPick).c_str());
+#endif
+    if (PortTrilogyHud::Start(picked)) {
+      SetTrilogyHud(true);
+      SetRadialMenus(true);
+    }
+  }
+  ImGui::TextWrapped(
+      "Adds Metroid Prime Trilogy's HUD, its radial beam and visor menus and its French, German, Italian and Spanish "
+      "text to the GameCube game, from your own Trilogy disc image. It is the trilogy-hud mod.");
+  const PortTrilogyHud::State state = PortTrilogyHud::Status();
+  const bool installed = PortTrilogyHud::Installed();
+  // One choice for all of it, the HUD's parts and the videos' mod.
+  std::vector<std::string> disabled = PortMods::SplitDisabled(sModsDisabled);
+  const auto menuOff = std::find(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName);
+  int look = TrilogyHudPart(PortTrilogyHud::kPart_Combat) ? 1 : 0;
+  const bool mixed = installed && ((sInput.trilogyHud && sInput.trilogyHudParts != 0x3f) ||
+                                   (menuOff == disabled.end()) != (look == 1));
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Combo("Look", &look, "Classic (GameCube)\0Trilogy (Wii)\0") || mixed) {
+    SetTrilogyHud(look == 1);
+    if (look == 1) {
+      disabled.erase(std::remove(disabled.begin(), disabled.end(), PortTrilogyHud::kMenuModName), disabled.end());
+    } else if (menuOff == disabled.end()) {
+      disabled.push_back(PortTrilogyHud::kMenuModName);
+    }
+    SetModsDisabled(PortMods::JoinDisabled(disabled));
+  }
+  ItemHelp("The game as on its GameCube disc, or as the port shows it from a Trilogy one: the HUD, the scan visor, the "
+           "crosshair and lock-on, the beam and visor menus, the pause screen with its Wii, the map's legend and the "
+           "widescreen videos. The visors change at once; the rest with Apply, and the title's videos from the next start.");
+  // The helmet, the menus and the crosshair are made with the game.
+  if (installed && StateManager() != nullptr &&
+      PortTrilogyHud::Shown() != TrilogyHudPart(PortTrilogyHud::kPart_Base)) {
+    if (ImGui::Button("Apply##trilogy-hud")) {
+      PortSaveState::RequestModReload();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("Part of it changes when the game is loaded again.");
+  }
+  ImGui::EndDisabled();
+  if (installed && !PortTrilogyHud::Complete()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ThemeWarnColor());
+    ImGui::TextWrapped("Imported by an older version: import the disc again for the crosshair and lock-on, the pause "
+                       "screen's Wii and the rest of the videos.");
+    ImGui::PopStyleColor();
+  }
+  bool radial = sInput.radialMenus;
+  ImGui::BeginDisabled(!installed);
+  if (ImGui::Checkbox("Use the radial menus", &radial)) {
+    SetRadialMenus(radial);
+  }
+  ImGui::EndDisabled();
+  ItemHelp("Hold Beam menu or Visor menu (F1 > Controls > Remap), point with the mouse, stick or C-stick, and let go "
+           "to pick.");
+  ImGui::BeginDisabled(state.running);
+  if (ImGui::Button("Load Trilogy disc image")) {
+    OpenRemasteredDialog(kTrilogyPick);
+  }
+  if (installed) {
+    ImGui::SameLine();
+    if (ImGui::Button("Remove##trilogy-hud")) {
+      PortTrilogyHud::Remove();
+    }
+    ImGui::SetItemTooltip("Deletes the imported menus. Reload mods or restart to be rid of them.");
+  }
+  ImGui::EndDisabled();
+  if (state.running) {
+    ImGui::TextDisabled("%s...", state.message.c_str());
+  } else if (state.finished) {
+    ImGui::PushStyleColor(ImGuiCol_Text, state.ok ? ThemeGoodColor(ImVec4(0.5f, 1.f, 0.5f, 1.f)) : ThemeBadColor());
+    ImGui::TextWrapped("%s", state.message.c_str());
+    ImGui::PopStyleColor();
+    if (state.ok) {
+      DrawModReloadMessage();
+    }
   }
 }
 

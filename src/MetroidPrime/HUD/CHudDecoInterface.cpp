@@ -23,7 +23,7 @@
 #ifdef TARGET_PC
 #include "MetroidPrime/Factories/CScannableObjectInfo.hpp"
 #include "port_debug.h"
-#include "port_disc.h"
+#include "port_trilogy_hud.h"
 #endif
 
 // The scan HUD's status text: STRG_Main idx on GC, STRG_Hud idx - 1 on Trilogy (fn_800E2864).
@@ -84,7 +84,7 @@ CHudDecoInterfaceCombat::CHudDecoInterfaceCombat(CGuiFrame& hud)
 #ifdef TARGET_PC
   // @ fn_800E0F8C (800E10D4..800E1134): Trilogy labels the combat HUD's energy word, as the scan
   // HUD does (fn_800E1AB0).
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::VisorShown()) {
     if (CGuiTextPane* pane = static_cast< CGuiTextPane* >(hud.FindWidget("textpane_energyword"))) {
       pane->TextSupport().SetExtraCharacterSpace(2); // stw 2, 0x104(pane) = textSupport+0x30
       // GetString(0x57) "ENERGY", in the port's 1.00 order (see the scan HUD).
@@ -286,7 +286,11 @@ void CHudDecoInterfaceXRay::UpdateCameraDebugSettings(float fov, float y, float 
 CScanDisplay::~CScanDisplay() {}
 
 CHudDecoInterfaceScan::CHudDecoInterfaceScan(CGuiFrame& hud)
+#ifdef TARGET_PC
+: x4_scanHudFlat(CSamusHud::PortHudObj("FRME_ScanHudFlat"))
+#else
 : x4_scanHudFlat(gpSimplePool->GetObj("FRME_ScanHudFlat"))
+#endif
 , x10_loadedScanHudFlat(nullptr)
 , x14_selHud(hud)
 , x18_scanDisplay(&hud)
@@ -321,7 +325,7 @@ CHudDecoInterfaceScan::CHudDecoInterfaceScan(CGuiFrame& hud)
 #ifdef TARGET_PC
   // @ fn_800E1AB0 (800E1CE8..800E1D38): Trilogy labels the scan HUD's energy word. The asm
   // has no null check; GC's FRME_ScanHudFlat may lack the pane.
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::VisorShown()) {
     if (CGuiTextPane* pane = static_cast< CGuiTextPane* >(hud.FindWidget("textpane_energyword"))) {
       pane->TextSupport().SetExtraCharacterSpace(2); // stw 2, 0x104(pane) = textSupport+0x30
       // Trilogy's GetString(0x57) "ENERGY"; the port puts STRG_Main in 1.00 order
@@ -446,7 +450,7 @@ void CHudDecoInterfaceScan::InitializeFlatFrame() {
   x260_flat_basewidget_textgroup->SetVisibility(false, kTM_Children);
 #ifdef TARGET_PC
   // @ fn_800E2280: Trilogy draws the status text without a depth test (800E23F0).
-  if (PortDisc::IsTrilogy(PortDisc::Current())) {
+  if (PortTrilogyHud::VisorShown()) {
     x254_flat_textpane_scanning->SetDepthTest(false);
   }
 #endif
