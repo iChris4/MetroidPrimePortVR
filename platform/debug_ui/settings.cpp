@@ -512,6 +512,45 @@ const SettingKey kSettingKeys[] = {
      },
      true, "keep_depth", "unmonitored_fence,validation"},
     BoolKey< &sSpeedrunTimer >("speedrun_timer"),
+    BoolKey< &sAchievements >("achievements"),
+    BoolKey< &sAchievementEncore >("achievement_encore"),
+    BoolKey< &sAchievementSpectator >("achievement_spectator"),
+    {"achievement_place",
+     [](const std::string& value) {
+       const int place = std::atoi(value.c_str());
+       sAchievementPlace = place >= 0 && place < PortDebug::kAchievementPlace_Count
+                               ? place
+                               : PortDebug::kAchievementPlace_BottomLeft;
+     },
+     [](std::ostream& out) { out << sAchievementPlace; }, false, "4", "2"},
+    {"achievement_order",
+     [](const std::string& value) {
+       sAchievementOrder = std::atoi(value.c_str()) == PortDebug::kAchievementOrder_State
+                               ? PortDebug::kAchievementOrder_State
+                               : PortDebug::kAchievementOrder_Kind;
+     },
+     [](std::ostream& out) { out << sAchievementOrder; }, false, "1", "0"},
+    {"achievement_show",
+     [](const std::string& value) {
+       const int show = std::atoi(value.c_str());
+       sAchievementShow =
+           show >= 0 && show < PortDebug::kAchievementShow_Count ? show : PortDebug::kAchievementShow_All;
+     },
+     [](std::ostream& out) { out << sAchievementShow; }, false, "1", "2"},
+    {"achievement_reminder",
+     [](const std::string& value) {
+       const int mode = std::atoi(value.c_str());
+       sAchievementReminder =
+           mode >= 0 && mode < PortDebug::kAchievementReminder_Count ? mode : PortDebug::kAchievementReminder_Stay;
+     },
+     [](std::ostream& out) { out << sAchievementReminder; }, false, "0", "1"},
+    {"achievement_size",
+     [](const std::string& value) {
+       const int size = std::atoi(value.c_str());
+       sAchievementSize =
+           size >= 0 && size < PortDebug::kAchievementSize_Count ? size : PortDebug::kAchievementSize_Medium;
+     },
+     [](std::ostream& out) { out << sAchievementSize; }, false, "0", "2"},
     BoolKey< &sLiveSplit >("livesplit"),
     {"livesplit_address",
      [](const std::string& value) {

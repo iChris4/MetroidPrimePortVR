@@ -505,6 +505,7 @@ void DrawUI() {
   DrawShaderCompilationToast();
   DrawUpdateToast();
   DrawNoteToast();
+  DrawAchievementToast();
   DrawPhotoUI();
   DrawResumePrompt();
 #if defined(PORT_TOUCH_OVERLAY)

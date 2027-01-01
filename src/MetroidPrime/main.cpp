@@ -67,6 +67,7 @@
 extern "C" void AIPortPoll(void);
 #include "port_console.h"
 #include "port_speedrun_timer.h"
+#include "port_achievements.h"
 #ifdef MP_ENABLE_SMOKE_DRIVER
 #include "port_smoke.h"
 extern bool PortSmokeFrame(unsigned frame);
@@ -1312,6 +1313,8 @@ int CMain::RsMain(int argc, const char* const* argv) {
         CGraphics::SetSimTimePresentLag(0.f);
         CGraphics::SetRenderTimePresentLag(0.f);
         PortSpeedrunTimer::Draw();
+        PortAchievements::Tick();
+        PortAchievements::Draw();
         DrawDebugMetrics(t1, archSupport->GetStopwatch2());
 
         double t2 = archSupport->GetStopwatch2().GetElapsedTime();
@@ -1642,6 +1645,9 @@ void CMain::RefreshGameState() {
   }
   gpGameState = x128_gameGlobalObjects->GameState().get();
 #ifdef TARGET_PC
+  PortAchievements::OnGameLoaded();
+#endif
+#ifdef TARGET_PC
   // The open beam doorways aren't in the buffer (#174: a continue after death
   // lost them all): back to the ones of the save it holds.
   for (int i = 0; i < PortBeamDoors::kWords; ++i)
@@ -1665,6 +1671,9 @@ void CMain::PortLoadGameState(CInputStream& in) {
   gpGameState = nullptr;
   x128_gameGlobalObjects->GameState() = rs_new CGameState(in, saveIdx);
   gpGameState = x128_gameGlobalObjects->GameState().get();
+#ifdef TARGET_PC
+  PortAchievements::OnGameLoaded();
+#endif
   gpGameState->SystemState() = systemState;
   gpGameState->GameOptions() = gameOptions;
   gpGameState->GameOptions().EnsureOptions();
@@ -1684,6 +1693,9 @@ void CMain::StreamNewGameState(CInputStream& in, int saveIdx) {
   x128_gameGlobalObjects->GameState() = rs_new CGameState(in, saveIdx);
   gpGameState = x128_gameGlobalObjects->GameState().get();
 #ifdef TARGET_PC
+  PortAchievements::OnGameLoaded();
+#endif
+#ifdef TARGET_PC
   gpGameState->GameOptions() = gameOptions;
   gpGameState->GameOptions().EnsureOptions();
 #endif
@@ -1699,6 +1711,9 @@ void CMain::ResetGameState() {
   gpGameState = nullptr;
   x128_gameGlobalObjects->GameState() = rs_new CGameState();
   gpGameState = x128_gameGlobalObjects->GameState().get();
+#ifdef TARGET_PC
+  PortAchievements::OnGameLoaded();
+#endif
   gpGameState->SystemState() = systemState;
   gpGameState->GameOptions() = gameOptions;
   gpGameState->GameOptions().EnsureOptions();

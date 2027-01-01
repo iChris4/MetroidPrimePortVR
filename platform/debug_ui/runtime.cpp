@@ -5,6 +5,7 @@
 #include "debug_ui_internal.h"
 
 #include "port_env.h"
+#include "port_achievements.h"
 #include "port_debug.h"
 #include "port_gyro_motion.h"
 #include "port_freecam.h"
@@ -301,7 +302,10 @@ void SetPbrView(int view) {
   GXPortSetDrawIdMode(sPbrView == kDrawIdView ? GX_TRUE : GX_FALSE);
   PortDebug::NoteDrawIdMode(sPbrView == kDrawIdView);
 }
-void RequestTeleport(int areaId) { sPendingTeleport = areaId; }
+void RequestTeleport(int areaId) {
+  PortAchievements::NoteCheat();
+  sPendingTeleport = areaId;
+}
 bool ConsumeTeleportRequest(int& areaId) {
   if (sPendingTeleport < 0) {
     return false;
@@ -311,6 +315,7 @@ bool ConsumeTeleportRequest(int& areaId) {
   return true;
 }
 void RequestWorldTeleport(uint32_t worldId, uint32_t areaAssetId) {
+  PortAchievements::NoteCheat();
   sWorldTeleportWorld = worldId;
   sWorldTeleportArea = areaAssetId;
   sHasWorldTeleport = true;

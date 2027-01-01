@@ -194,6 +194,24 @@ std::string ImagePath() {
   return sImage;
 }
 
+void* OpenDisc(const std::string& path) {
+  SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "rb");
+  if (io == nullptr) {
+    return nullptr;
+  }
+  const NodDiscStream stream{.user_data = io, .read_at = ReadAt, .stream_len = Len, .close = Close};
+  const NodDiscOptions options{.preloader_threads = 1};
+  NodHandle* disc = nullptr;
+  return nod_disc_open_stream(&stream, &options, &disc) == NOD_RESULT_OK ? disc : nullptr;
+}
+
+size_t ReadDisc(void* disc, int64_t offset, void* out, size_t size) {
+  auto* handle = static_cast<NodHandle*>(disc);
+  return nod_seek(handle, offset, SEEK_SET) == offset ? ReadFull(handle, static_cast<uint8_t*>(out), size) : 0;
+}
+
+void CloseDisc(void* disc) { nod_free(static_cast<NodHandle*>(disc)); }
+
 std::string ReadDiscHeader(const std::string& path, uint8_t out[8]) {
   SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "rb");
   if (io == nullptr) {

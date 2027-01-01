@@ -38,6 +38,7 @@ const DebugPage kDebugPages[] = {
     {"Mods", DrawModsTab},
     {"Randomizer", DrawRandomizerTab},
     {"Archipelago", DrawArchipelagoTab},
+    {"Achievements", DrawAchievementsTab},
     {"Tracker", DrawTrackerTab},
     {"Save states", DrawSaveStatesTab},
     {"System", DrawSystemTab},

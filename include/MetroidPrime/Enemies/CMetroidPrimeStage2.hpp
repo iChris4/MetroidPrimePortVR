@@ -21,6 +21,9 @@ class CShockWaveInfo;
 class CRayCastResult;
 
 class CMetroidPrimeStage2 : public CPatterned {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
   friend struct PortEntitySchema; // save-state field schema (platform/include/port_entity_schema.h)
 #ifdef TARGET_PC
   friend struct PortBossState; // save-state fight state (platform/port_savestate_boss.h)

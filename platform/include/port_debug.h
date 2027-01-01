@@ -695,6 +695,43 @@ void SetMouseAction(int button, int action);
 // "host:port" while enabled.
 bool SpeedrunTimer();
 void SetSpeedrunTimer(bool enabled);
+// Achievements, kept on this PC (port_achievements.h). Off under Original experience.
+bool Achievements();
+void SetAchievements(bool enabled);
+// Encore: the notice again for ones already earned. Spectator: nothing earned is sent to
+// RetroAchievements while it's on.
+bool AchievementEncore();
+void SetAchievementEncore(bool enabled);
+bool AchievementSpectator();
+void SetAchievementSpectator(bool enabled);
+// Where the overlay shows their notice, and how large.
+enum EAchievementPlace {
+  kAchievementPlace_BottomLeft,
+  kAchievementPlace_BottomCenter,
+  kAchievementPlace_BottomRight,
+  kAchievementPlace_TopLeft,
+  kAchievementPlace_TopCenter,
+  kAchievementPlace_TopRight,
+  kAchievementPlace_Count
+};
+enum EAchievementSize { kAchievementSize_Small, kAchievementSize_Medium, kAchievementSize_Large, kAchievementSize_Count };
+void SetAchievementPlace(int place);
+void SetAchievementSize(int size);
+// The challenges under way (achievements that can be lost) and the progress of the counted ones:
+// not at all, a notice as one starts, or that and a reminder that stays while it lasts.
+enum EAchievementReminder {
+  kAchievementReminder_Off,
+  kAchievementReminder_Notice,
+  kAchievementReminder_Stay,
+  kAchievementReminder_Count
+};
+void SetAchievementReminder(int mode);
+// The F1 list: by kind or by locked and unlocked, and which of the two it shows.
+enum EAchievementOrder { kAchievementOrder_Kind, kAchievementOrder_State, kAchievementOrder_Count };
+enum EAchievementShow { kAchievementShow_All, kAchievementShow_Locked, kAchievementShow_Unlocked, kAchievementShow_Count };
+void SetAchievementOrder(int order);
+void SetAchievementShow(int show);
+bool AchievementReminders();
 bool LiveSplit();
 void SetLiveSplit(bool enabled);
 std::string LiveSplitAddress();
@@ -711,6 +748,9 @@ void SetModsEnabled(bool enabled);
 // port's additions (render scale, MSAA, aspect, wide HUD, FOV, interpolation,
 // sim rate, mods, unlocks, the gameplay assists, turbo, ...) return retail's
 // values; the saved settings are not changed, so turning it off restores them.
+// A cheat that changes play is on, or the custom difficulty is easier than the game's: no
+// achievements meanwhile (port_achievements.h).
+bool CheatsOn();
 // Input aids, cheats, save states, the randomizer/Archipelago, timers and
 // Discord follow their own settings.
 bool OriginalExperience();

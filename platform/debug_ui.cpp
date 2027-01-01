@@ -237,6 +237,14 @@ unsigned ParseDriverWorkarounds(std::string_view rest) {
 bool sUnlockFusionSuit = false;
 bool sUnlockGalleries = false;
 bool sSpeedrunTimer = false;
+bool sAchievements = false;
+bool sAchievementEncore = false;
+bool sAchievementSpectator = false;
+int sAchievementPlace = PortDebug::kAchievementPlace_BottomLeft;
+int sAchievementSize = PortDebug::kAchievementSize_Medium;
+int sAchievementOrder = PortDebug::kAchievementOrder_Kind;
+int sAchievementShow = PortDebug::kAchievementShow_All;
+int sAchievementReminder = PortDebug::kAchievementReminder_Stay;
 bool sLiveSplit = false;
 std::string sLiveSplitAddress = "127.0.0.1:16834";
 bool sLiveSplitSplitUpgrades = true;

@@ -144,6 +144,10 @@ public:
   bool HttpGet(const std::string& host, uint16_t port, const std::string& path, int timeoutMs, bool secure,
                const std::string& extraHeaders, int& status, std::string& body, size_t maxBody,
                const TlsOptions& tls = TlsOptions());
+  // The same with a POST; `extraHeaders` names the Content-Type.
+  bool HttpPost(const std::string& host, uint16_t port, const std::string& path, int timeoutMs, bool secure,
+                const std::string& extraHeaders, const std::string& post, int& status, std::string& body,
+                size_t maxBody, const TlsOptions& tls = TlsOptions());
   void Close();
   bool IsOpen() const { return mSocket >= 0; }
   // Whether the server accepted permessage-deflate on this connection.
@@ -166,6 +170,10 @@ public:
   void SetCancelFlag(const std::atomic<bool>* cancel) { mCancel = cancel; }
 
 private:
+  // HttpGet with `post` null, else HttpPost.
+  bool HttpExchange(const std::string& host, uint16_t port, const std::string& path, int timeoutMs, bool secure,
+                    const std::string& extraHeaders, const std::string* post, int& status, std::string& body,
+                    size_t maxBody, const TlsOptions& tls);
   bool OpenTransport(const std::string& host, uint16_t port, bool secure, const TlsOptions& tls,
                      std::chrono::steady_clock::time_point deadline, bool infinite);
   bool SendRaw(const std::string& data);

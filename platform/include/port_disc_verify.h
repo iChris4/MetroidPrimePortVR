@@ -95,6 +95,11 @@ std::string ImagePath();
 // The first eight bytes of the disc (game id, maker, disc number, revision) of a plain image or a
 // container (RVZ, WIA, WBFS, CISO, GCZ), read through its own handle. "" on success, else why not.
 std::string ReadDiscHeader(const std::string& path, uint8_t out[8]);
+// An image of any of those kinds as the plain disc, through its own handle: any thread. Null when
+// it can't be opened; ReadDisc returns how many bytes it read.
+void* OpenDisc(const std::string& path);
+size_t ReadDisc(void* disc, int64_t offset, void* out, size_t size);
+void CloseDisc(void* disc);
 // Starts a check on its own thread; false if one is running or no disc is set.
 bool Start();
 void Cancel();

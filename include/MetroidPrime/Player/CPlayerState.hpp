@@ -16,6 +16,9 @@
 class CStateManager;
 
 class CPlayerState {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
 public:
   enum EItemType {
     kIT_Invalid = -1,

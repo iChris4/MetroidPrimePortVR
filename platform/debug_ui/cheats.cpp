@@ -3,6 +3,7 @@
 
 #include "debug_ui_internal.h"
 
+#include "port_achievements.h"
 #include "port_collision_view.h"
 #include "port_suit_choices.h"
 #include "MetroidPrime/Player/CMorphBall.hpp"
@@ -39,6 +40,7 @@
 namespace PortDebug {
 
 void GrantItem(CPlayerState& ps, CPlayerState::EItemType type, int amount, int capacity) {
+  PortAchievements::NoteCheat();
   ps.SetPowerUp(type, capacity);
   ps.SetPickup(type, amount);
 }
@@ -52,6 +54,7 @@ bool CheatFullHealth() {
   if (ps == nullptr) {
     return false;
   }
+  PortAchievements::NoteCheat();
   ps->HealthInfo()->SetHP(ps->CalculateHealth());
   return true;
 }
@@ -66,6 +69,7 @@ bool CheatWearSuit(int choice) {
   if (choice<1 || choice>=PortSuitChoices::Count || !sStateManager || !sStateManager->Player()) return false;
   auto* state=CheatPlayerState();
   if (!state) return false;
+  PortAchievements::NoteCheat();
   const int native=PortSuitChoices::Native[choice];
   state->PortEquipSuit(static_cast<CPlayerState::EPlayerSuit>(native%4),native>=4);
   auto* player=sStateManager->Player();
@@ -490,6 +494,7 @@ void DrawFreeCam() {
   }
   ImGui::BeginDisabled(mgr == nullptr);
   if (ImGui::Button("Move Samus here") && mgr != nullptr) {
+    PortAchievements::NoteCheat();
     PortFreeCam::MovePlayerHere(*mgr);
   }
   ImGui::EndDisabled();

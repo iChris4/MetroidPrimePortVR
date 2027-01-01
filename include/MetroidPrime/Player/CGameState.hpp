@@ -20,6 +20,9 @@
 #include "rstl/vector.hpp"
 
 class CGameState {
+#ifdef TARGET_PC
+  friend struct PortGuestAccess; // the memory RetroAchievements reads (platform/port_guest_memory.cpp)
+#endif
 public:
   CGameState();
   CGameState(CInputStream& in, int saveIdx);

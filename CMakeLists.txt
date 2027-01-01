@@ -351,6 +351,8 @@ set(MP_PORT_SOURCES
     platform/debug_ui/debug.cpp
     platform/debug_ui/file_dialogs.cpp
     platform/debug_ui/gallery.cpp
+    platform/debug_ui/achievement_toast.cpp
+    platform/debug_ui/achievements_tab.cpp
     platform/debug_ui/game_sections.cpp
     platform/debug_ui/input.cpp
     platform/debug_ui/mods.cpp
@@ -403,6 +405,10 @@ set(MP_PORT_SOURCES
     platform/port_discord.cpp
     platform/port_update_check.cpp
     platform/port_livesplit.cpp
+    platform/port_achievements.cpp
+    platform/port_guest_memory.cpp
+    platform/port_retroach.cpp
+    platform/port_retroach_disc.cpp
     platform/port_tracker.cpp
     platform/port_beam_doors.cpp
     platform/port_beam_doors_side.cpp
@@ -809,6 +815,10 @@ else()
     message(STATUS "OpenSSL not found: wss:// disabled")
 endif()
 mp_websocket_tls(metroid_prime_port)
+# The RetroAchievements requests (platform/port_retroach.cpp).
+target_link_libraries(metroid_prime_port PRIVATE rcheevos)
+# Its badges (platform/debug_ui/achievement_toast.cpp).
+target_link_libraries(metroid_prime_port PRIVATE PNG::PNG)
 if(ANDROID AND OpenSSL_FOUND)
     # The OpenSSL linked in is private to the game library. Exporting its
     # symbols would let them interpose on, or be interposed by, another copy in
@@ -983,6 +993,48 @@ endif()
 if(MP_BUILD_QUEST_LAUNCHER)
     add_subdirectory(launcher/jni)
 endif()
+
+# RetroAchievements' library (extern/rcheevos/README.md).
+add_library(rcheevos STATIC EXCLUDE_FROM_ALL
+    extern/rcheevos/src/api/rc_api_common.c
+    extern/rcheevos/src/api/rc_api_info.c
+    extern/rcheevos/src/api/rc_api_runtime.c
+    extern/rcheevos/src/api/rc_api_user.c
+    extern/rcheevos/src/client/rc_client.c
+    extern/rcheevos/src/client/rc_client_async.c
+    extern/rcheevos/src/client/rc_client_do_frame.c
+    extern/rcheevos/src/client/rc_client_external.c
+    extern/rcheevos/src/client/rc_client_game.c
+    extern/rcheevos/src/client/rc_client_info.c
+    extern/rcheevos/src/client/rc_client_load.c
+    extern/rcheevos/src/client/rc_client_raintegration.c
+    extern/rcheevos/src/client/rc_client_server.c
+    extern/rcheevos/src/client/rc_client_user.c
+    extern/rcheevos/src/hash/rc_cdreader.c
+    extern/rcheevos/src/hash/rc_hash.c
+    extern/rcheevos/src/hash/rc_hash_disc.c
+    extern/rcheevos/src/hash/rc_hash_rom.c
+    extern/rcheevos/src/hash/rc_hash_zip.c
+    extern/rcheevos/src/runtime/rc_alloc.c
+    extern/rcheevos/src/runtime/rc_condition.c
+    extern/rcheevos/src/runtime/rc_condset.c
+    extern/rcheevos/src/runtime/rc_consoleinfo.c
+    extern/rcheevos/src/runtime/rc_format.c
+    extern/rcheevos/src/runtime/rc_lboard.c
+    extern/rcheevos/src/runtime/rc_memref.c
+    extern/rcheevos/src/runtime/rc_operand.c
+    extern/rcheevos/src/runtime/rc_richpresence.c
+    extern/rcheevos/src/runtime/rc_runtime.c
+    extern/rcheevos/src/runtime/rc_runtime_progress.c
+    extern/rcheevos/src/runtime/rc_trigger.c
+    extern/rcheevos/src/runtime/rc_typed_value.c
+    extern/rcheevos/src/runtime/rc_value.c
+    extern/rcheevos/src/util/md5.c
+    extern/rcheevos/src/util/rc_compat.c
+    extern/rcheevos/src/util/rc_util.c
+    extern/rcheevos/src/util/rc_version.c)
+target_include_directories(rcheevos PUBLIC extern/rcheevos/include)
+target_compile_definitions(rcheevos PUBLIC RC_HASH_NO_ENCRYPTED)
 
 # Source-derived Remastered box/triangle contact geometry (0xc0a180) and its
 # adapter. Linked into the game by the Remastered mover; the tests use it
@@ -1809,6 +1861,16 @@ if(MP_BUILD_TESTS)
         target_link_libraries(port_update_check_tests PRIVATE ws2_32)
     endif()
     mp_websocket_tls(port_update_check_tests)
+    mp_port_test(port_guest_memory_tests SOURCES tests/port_guest_memory.cpp INCLUDES platform/include)
+    mp_port_test(port_retroach_tests
+        SOURCES tests/port_retroach.cpp platform/port_retroach.cpp platform/port_retroach_disc.cpp platform/port_ws.cpp
+        INCLUDES platform/include
+        DEFINITIONS TARGET_PC)
+    target_link_libraries(port_retroach_tests PRIVATE rcheevos)
+    if(WIN32)
+        target_link_libraries(port_retroach_tests PRIVATE ws2_32)
+    endif()
+    mp_websocket_tls(port_retroach_tests)
     mp_port_test(port_livesplit_tests SOURCES tests/port_livesplit.cpp INCLUDES platform/include)
     mp_port_test(port_savestate_tests
         SOURCES tests/port_savestate.cpp platform/port_savestate_format.cpp

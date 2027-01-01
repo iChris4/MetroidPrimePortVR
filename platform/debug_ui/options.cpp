@@ -1373,6 +1373,40 @@ void SetMouseAction(int button, int action) {
 bool SpeedrunTimer() { return Loaded(sSpeedrunTimer); }
 void SetSpeedrunTimer(bool enabled) { StoreSetting(sSpeedrunTimer, enabled); }
 
+bool Achievements() {
+  EnsureInitialized();
+  return sAchievements && !sOriginalExperience;
+}
+
+void SetAchievements(bool enabled) { StoreSetting(sAchievements, enabled); }
+
+bool AchievementEncore() { return Loaded(sAchievementEncore); }
+void SetAchievementEncore(bool enabled) { StoreSetting(sAchievementEncore, enabled); }
+
+bool AchievementSpectator() { return Loaded(sAchievementSpectator); }
+void SetAchievementSpectator(bool enabled) { StoreSetting(sAchievementSpectator, enabled); }
+
+void SetAchievementPlace(int place) {
+  StoreSetting(sAchievementPlace, place >= 0 && place < kAchievementPlace_Count ? place : kAchievementPlace_BottomLeft);
+}
+
+void SetAchievementOrder(int order) {
+  StoreSetting(sAchievementOrder, order >= 0 && order < kAchievementOrder_Count ? order : kAchievementOrder_Kind);
+}
+void SetAchievementShow(int show) {
+  StoreSetting(sAchievementShow, show >= 0 && show < kAchievementShow_Count ? show : kAchievementShow_All);
+}
+
+void SetAchievementReminder(int mode) {
+  StoreSetting(sAchievementReminder,
+               mode >= 0 && mode < kAchievementReminder_Count ? mode : kAchievementReminder_Stay);
+}
+bool AchievementReminders() { return Loaded(sAchievementReminder) != kAchievementReminder_Off; }
+
+void SetAchievementSize(int size) {
+  StoreSetting(sAchievementSize, size >= 0 && size < kAchievementSize_Count ? size : kAchievementSize_Medium);
+}
+
 bool LiveSplit() { return Loaded(sLiveSplit); }
 
 void SetLiveSplit(bool enabled) {
@@ -1504,6 +1538,12 @@ void SetBoostAnywhere(bool enabled) { sBoostAnywhere = enabled; }
 bool BoostSteerSet() { return sBoostSteer; }
 bool BoostSteer() { return sBoostSteer && CheatsApply(); }
 void SetBoostSteer(bool enabled) { sBoostSteer = enabled; }
+
+bool CheatsOn() {
+  return CheatsApply() && (Invulnerable() || PhazonBeamCheat() || InfiniteAmmoSet() != 0 || sMoonJump || sBoostAnywhere ||
+                           sBoostSteer || sBoostSpeedScale != 1.f || sBoostDurationScale != 1.f ||
+                           DamageTakenMultiplier() < 1.f || DamageDealtMultiplier() > 1.f);
+}
 
 bool LogFile() { return Loaded(sLogFile); }
 void SetLogFile(bool enabled) { StoreSetting(sLogFile, enabled); }
